@@ -180,11 +180,12 @@ sdist = { url = "https://files.pythonhosted.org/packages/pkg.tar.gz", hash = "sh
 class ScannerSummaryTest(unittest.TestCase):
     def test_summary_omits_values_paths_and_untrusted_rule(self):
         from scan_summary import summarize
-        result = summarize([{"RuleID":"generic-api-key","Secret":"synthetic demo","File":"some private filename","Match":"synthetic matched value"},{"RuleID":"bad\nrule"}])
+        result = summarize([{"RuleID":"generic-api-key","Secret":"synthetic demo","File":"some private filename","StartLine": 12,"Match":"synthetic matched value"},{"RuleID":"bad\nrule"}])
         self.assertIn("generic-api-key=1", result)
         self.assertIn("(redacted rule)=1", result)
         self.assertNotIn("synthetic", result)
         self.assertNotIn("filename", result)
+        self.assertIn(":12", result)
 
 
 if __name__ == "__main__":
