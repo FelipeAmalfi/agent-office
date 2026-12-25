@@ -1,17 +1,33 @@
 import { useState } from 'react';
 import { App } from '../app/App';
 import { demoSessions, parseDemoKey } from './fixtures';
+import { demoRunsFor, demoRunsLabels, parseDemoRunsKey } from './run-fixtures';
+
+function readParam(name: string) {
+  return new URLSearchParams(window.location.search).get(name);
+}
+
+function writeParam(name: string, value: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.set(name, value);
+  window.history.replaceState(window.history.state, '', url);
+}
 
 /** Development-only viewer. Its entry (demo.html) is not an input of the production build. */
 export function DemoApp() {
-  const [key, setKey] = useState(() => parseDemoKey(new URLSearchParams(window.location.search).get('estado')));
+  const [key, setKey] = useState(() => parseDemoKey(readParam('estado')));
+  const [runsKey, setRunsKey] = useState(() => parseDemoRunsKey(readParam('execucoes')));
 
   function select(value: string) {
     const next = parseDemoKey(value);
-    const url = new URL(window.location.href);
-    url.searchParams.set('estado', next);
-    window.history.replaceState(window.history.state, '', url);
+    writeParam('estado', next);
     setKey(next);
+  }
+
+  function selectRuns(value: string) {
+    const next = parseDemoRunsKey(value);
+    writeParam('execucoes', next);
+    setRunsKey(next);
   }
 
   return (
@@ -24,8 +40,15 @@ export function DemoApp() {
             {Object.entries(demoSessions).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
+        <label>
+          Execuções
+          <select name="demo-runs" value={runsKey} onChange={(event) => { selectRuns(event.target.value); }}>
+            {Object.entries(demoRunsLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
       </aside>
-      <App session={demoSessions[key].session} />
+      {/* Blocked sessions still receive the chosen runs, to show that the page refuses them. */}
+      <App session={demoSessions[key].session} runs={demoRunsFor(runsKey, key === 'authorized-second' ? 'demo-b' : 'demo-a')} />
     </>
   );
 }

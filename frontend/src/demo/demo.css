@@ -1,5 +1,5 @@
 /* Keep focused controls clear of the sticky banner, which wraps to more lines on narrow screens. */
-html { scroll-padding-top: 110px; }
+html { scroll-padding-top: 160px; }
 .demo-banner { position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 18px; padding: 8px 16px; background: #fff0db; color: #7a430b; border-bottom: 2px solid #a65d14; font-size: 13px; }
 .demo-banner p { margin: 0; }
 .demo-banner label { display: flex; align-items: center; gap: 8px; font-weight: 700; }
