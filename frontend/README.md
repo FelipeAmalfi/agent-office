@@ -44,10 +44,19 @@ npm run test:e2e:integration
 
 O teste usa o build estático servido por Vite e Uvicorn/FastAPI reais, ambos presos ao loopback. A fixture inicia somente seu próprio subprocesso do backend e termina-o inclusive em falha. Verifica contrato HTTP de liveness, CORS restrito à origem 4173, indisponibilidade após parar o processo e recuperação por retry após reiniciá-lo. O workflow `integration-gate` executa esta suíte separadamente; ela não comprova readiness, autenticação, banco de dados ou deploy. Para voltar ao teste de modo local, refaça o build com `VITE_API_BASE_URL=''` e rode `npm run test:e2e`.
 
+## Sessão, Space e orçamento (AO-203)
+
+O contrato v0.1.0 ainda não define sessão, Space nem orçamento. Por isso o app real sempre informa **Sessão ainda indisponível** em `/#/sessao` e `/#/orcamento`: não há login, chamada de rede ou dado de Space. Os demais estados (não autenticada, autorização pendente ou negada, erro e Space autorizado) chegam a `App` pela prop `session`.
+
+Para vê-los, rode `npm run dev` e abra `http://localhost:5173/demo.html`. Uma faixa fixa identifica o **Modo demonstração** e permite trocar o estado sintético. `demo.html` não é entrada do build. Evidências e limites em [docs/evidence/AO-203](docs/evidence/AO-203/README.md).
+
 ## Estrutura
 
 - `src/app/`: composição, catálogo de rotas, shell de navegação.
 - `src/features/home/`: primeira fatia, dashboard/mesa sem dados de domínio.
+- `src/features/session/`: estados de sessão/autorização e Space em uso.
+- `src/features/budget/`: preferência de orçamento, com valores exatos em centavos.
+- `src/demo/` e `demo.html`: estados sintéticos para testes e demonstração; fora do build de produção.
 - `src/components/`: controles compartilhados, ícones e estados vazios.
 - `src/api/`: cliente tipado de liveness; futuros clientes seguirão OpenAPI/SSE.
 - `src/test/`, testes próximos ao código e `e2e/`: fixtures sintéticas e navegação real.

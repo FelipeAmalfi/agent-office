@@ -38,6 +38,8 @@ export const sections: readonly NavigationSection[] = [
   ] },
   { id: 'settings', label: 'Configurações', icon: 'settings', pages: [
     { path: '/configuracoes', label: 'Configurações gerais', description: 'Consulte preferências e integrações.' },
+    { path: '/sessao', label: 'Sessão e Space', description: 'Confira o estado do seu acesso e o Space em uso.' },
+    { path: '/orcamento', label: 'Orçamento', description: 'Consulte o limite de gastos definido para o Space.' },
   ] },
 ];
 

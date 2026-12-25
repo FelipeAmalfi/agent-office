@@ -16,10 +16,19 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
   ],
-  webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: false,
-    timeout: 15000,
-  },
+  webServer: [
+    {
+      command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
+      url: 'http://127.0.0.1:4173',
+      reuseExistingServer: false,
+      timeout: 15000,
+    },
+    {
+      // demo.html exists only on the dev server; the production build does not include it.
+      command: 'npm run dev -- --port 4174 --strictPort',
+      url: 'http://127.0.0.1:4174/demo.html',
+      reuseExistingServer: false,
+      timeout: 15000,
+    },
+  ],
 });

@@ -4,7 +4,10 @@ import { findNavigationMatch, sections, type NavigationPage } from './navigation
 import { Icon } from '../components/Icon';
 import { ConnectionStatus } from '../components/ConnectionStatus';
 import { EmptyState } from '../components/EmptyState';
+import { BudgetPage } from '../features/budget/BudgetPage';
 import { Home } from '../features/home/Home';
+import { SessionPage } from '../features/session/SessionPage';
+import { SESSION_UNAVAILABLE, type SessionState } from '../features/session/session';
 
 function PagePlaceholder({ page }: { readonly page: NavigationPage }) {
   return (
@@ -14,7 +17,21 @@ function PagePlaceholder({ page }: { readonly page: NavigationPage }) {
   );
 }
 
-export function App({ apiBaseUrl }: { readonly apiBaseUrl?: string }) {
+interface AppProps {
+  readonly apiBaseUrl?: string;
+  readonly session?: SessionState;
+}
+
+function PageContent({ page, session }: { readonly page: NavigationPage; readonly session: SessionState }) {
+  switch (page.path) {
+    case '/': return <Home />;
+    case '/sessao': return <SessionPage session={session} />;
+    case '/orcamento': return <BudgetPage session={session} />;
+    default: return <PagePlaceholder page={page} />;
+  }
+}
+
+export function App({ apiBaseUrl, session = SESSION_UNAVAILABLE }: AppProps) {
   const { pathname } = useLocation();
   const match = findNavigationMatch(pathname);
   const section = match?.section;
@@ -68,9 +85,8 @@ export function App({ apiBaseUrl }: { readonly apiBaseUrl?: string }) {
             <p>{page?.description ?? 'O endereço não corresponde a uma página do escritório.'}</p>
           </div>
           <Routes>
-            <Route path="/" element={<Home />} />
-            {sections.flatMap((item) => item.pages).filter((item) => item.path !== '/').map((item) => (
-              <Route key={item.path} path={item.path} element={<PagePlaceholder page={item} />} />
+            {sections.flatMap((item) => item.pages).map((item) => (
+              <Route key={item.path} path={item.path} element={<PageContent page={item} session={session} />} />
             ))}
             <Route path="*" element={<div className="panel"><EmptyState title="Endereço não encontrado">Selecione uma página do menu ou volte para Hoje.</EmptyState><Link className="button button--primary" to="/">Voltar para Hoje</Link></div>} />
           </Routes>
