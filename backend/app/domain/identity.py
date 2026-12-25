@@ -1,4 +1,4 @@
-"""Identity and membership values. No real authentication exists in this slice."""
+"""Identity and membership values; the HTTP auth boundary is not wired."""
 
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -8,7 +8,7 @@ from app.domain.identifiers import PrincipalId, SpaceId
 
 @dataclass(frozen=True, slots=True)
 class Principal:
-    """Identity from a trusted authentication boundary (not yet implemented).
+    """Identity from a trusted authentication boundary (not yet wired to HTTP).
 
     Constructing this value does not authenticate anyone. Future transports must
     derive it from verified credentials, never from an actor ID supplied by callers.
