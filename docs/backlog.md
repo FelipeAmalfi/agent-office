@@ -12,7 +12,7 @@ Sem datas ou estimativas de esforço fabricadas. Cada sprint é hipótese de ent
 | 5 | Agentes e rotinas | Templates, simulation/replay, automação autorizada | Catálogo, criação, simulação, rotinas | Simulação sem efeito; replay com evidências |
 | 6 | Integrações e dogfood | Primeiro conector público/read-only autorizado, logs e custos | Integrações, settings, detalhe de custo | Autorização, revogação, testes e review |
 
-Futuro: editor de workflows visual, conhecimento/RAG, vistas adicionais, exportações e integrações mais sensíveis; só depois do piloto, conforme métricas.
+Futuro: editor de workflows visual, vistas adicionais, exportações e integrações mais sensíveis; só depois do piloto, conforme métricas. Conhecimento/memória/RAG recebe fatiamento proposto abaixo (não aumenta capacidade de Sprint 1).
 
 ## Stories iniciais
 
@@ -32,3 +32,12 @@ Futuro: editor de workflows visual, conhecimento/RAG, vistas adicionais, exporta
 ## Decisões antes de executar S1
 
 Escolher mecanismo de lock Python e JS, contrato e política de auth, runtime após prova comparativa, hospedagem conforme compatibilidade/custo, modelo de fila e orçamento; revisão de licenças e stack de teste. Nenhuma compra ou provisionamento nesta etapa documental.
+
+## Evolução proposta AO-015 (sem implementação neste PR)
+
+- EO-13 (S4+): conhecimento versionado, ingestão de dados sintéticos, busca lexical read-only com ACL pré-ranking e citações; RAG híbrido posterior condicionado.
+- EO-14 (S2): registro estruturado de experiências/feedback com evidências e curadoria, sem scripts, prompts ou dados privados.
+- EO-15 (S3): propostas de regras tipadas, fila de revisão, aprovação vinculada à versão, audit/revogação/rollback; não promover regra por recuperação.
+- S5+ (condicionado): proof of quality/security/cost lexical vs híbrido; provider/embedding e dependências aguardam ADR e autorização específica. S6+ fontes públicas read-only autorizadas; retenção/exclusão/reindex e testes negativos obrigatórios.
+
+Preserva os tickets Ready atuais e as dependências EO-01/EO-11/S1. Não há tarefas de implementação autorizadas por este plano; refinamento por sprint e PR específico após aceite, conforme [documento de conhecimento](knowledge-memory.md) e [ADR-0015](adr/0015-knowledge-memory-rag.md).

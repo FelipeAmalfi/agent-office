@@ -119,3 +119,7 @@ Fila admite apenas trabalho autorizado; checkpoints recuperam execução após f
 ## Qualidade operacional
 
 Eventos SSE têm IDs ordenados por run, timestamps e versão; reconexão usa último cursor, snapshot se cursor expirar. Sem replay de segredos. Backend e frontend são versionados e implantados independentemente. Observabilidade: status, latência, contagem de tokens/ações, custo e erros com dados mínimos, sem raciocínio privado. Cotas, timeouts e limites de tool calls evitam loops e custo não previsto.
+
+## Conhecimento e aprendizado governado (proposta AO-015)
+
+O registro de conhecimento versionado, memória episódica curada e regras/políticas determinísticas são três responsabilidades separadas do backend. Índices lexical e, condicionalmente, vetorial são projeções derivadas; ACL por Space e documento antes do ranking e revalidação antes do uso/entrega. RAG fornece evidência citável, não autoridade. Propostas de regras exigem revisão independente e HITL, versão exata, auditoria e revogação. Ver [ADR-0015](adr/0015-knowledge-memory-rag.md) e [modelo/fluxos](knowledge-memory.md). Não muda Sprint 1, contrato ou runtime atual.

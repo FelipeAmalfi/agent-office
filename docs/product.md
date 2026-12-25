@@ -17,7 +17,7 @@ Quatro núcleos: mesa de prioridades e feed; operação de agentes e rotinas; pl
 | Construir | Whiteboard, descrição, conversa, histórico, entrevistas, vistas de diagramas, specs, ADRs |
 | Projetos | Lista, detalhe, escopo, backlog, tarefas, marcos, custos, documentação |
 | Operar | Mission Control, detalhe da run, suporte/triagem, governança, consumo/alertas |
-| Conhecimento | Spaces, fontes, memória editável, busca, biblioteca de artefatos |
+| Conhecimento | Spaces, fontes, versões e evidências, busca, biblioteca de artefatos, memória de experiências/feedback, regras propostas/vigentes, fila de revisão e auditoria (planejado) |
 | Configurações | Identidade, acessos, integrações, modelos, orçamento, preferências, política |
 
 Navegação: trilho principal e menu contextual; painéis semânticos ao lado do whiteboard. Desktop-first para edição de diagramas; interface responsiva para revisão, chat e aprovações. Protótipos somente com amostras sintéticas.
@@ -44,3 +44,11 @@ Supervisor (coordenação), Pesquisa Tech, Curadoria de Aprendizado, Carreira, P
 ## Não objetivos agora
 
 Microsserviços distribuídos, marketplace público, execução de qualquer ferramenta sem autorização, transcrição de reuniões, múltiplos runtimes em produção, contratação de infraestrutura, uso profissional/institucional, app nativo, editor de desenho livre completo, integração de fontes privadas. Nenhuma claim de disponibilidade antes de teste.
+
+## Aprendizado e conhecimento (proposta posterior AO-015)
+
+- EO-13 recuperar fontes versionadas e autorizadas com citações verificáveis, abstenção ou indicação de conflito; nenhum acesso cruzado entre Spaces/documentos.
+- EO-14 registrar e curar experiência estruturada de uma run/resultado/revisão, com evidência, correção e status, sem guardar prompts, raciocínio privado ou dados proibidos; nenhuma ação automática originada da memória.
+- EO-15 propor regra com escopo, evidências, testes e impacto; revisão independente e HITL vinculada à versão, ativação determinística, revogação, auditoria e reversão. Recuperação RAG jamais é autorização.
+
+Sequenciamento, UX e aceites específicos em [knowledge-memory](knowledge-memory.md); S1 não aumenta escopo e o RAG real depende de avaliação de qualidade, segurança, custo e licença.
