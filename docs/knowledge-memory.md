@@ -24,9 +24,9 @@ flowchart TD
   D -->|opcional, autorizado| V["Índice vetorial derivado"]
   H["Principal autenticado + Space"] --> A["Policy guard: ACL corrente / versão / retenção"]
   D --> A
-  A -->|somente candidatos autorizados| R["Ranking lexical / híbrido"]
-  X --> R
-  V --> R
+  X -->|índice sem ranking global| A
+  V -->|índice sem ranking global| A
+  A -->|somente candidatos autorizados / partição elegível| R["Ranking lexical / híbrido"]
   R --> B["Revalidar ACL e versões, citar trechos"]
   B --> L["Contexto não confiável e delimitado"]
   L --> E["Resposta fundamentada ou abstenção"]
@@ -37,7 +37,10 @@ flowchart TD
   J --> Y{"Humano aprova versão e impacto?"}
   Y -->|não| Z["Rejeitar / ajustar / manter histórico"]
   Y -->|sim| T[("Registro canônico de regras ativas")]
+  D -->|revogar / excluir evidência| RV["Invalidar derivados; suspender efeito dependente"]
+  RV --> J
   T --> G["Motor de política determinístico"]
+  RV -->|bloquear até revalidação aprovada| G
   G --> W["Validar ação e HITL do efeito, separadamente"]
 ```
 
@@ -55,13 +58,13 @@ Campos abaixo são mínimos propostos, não schema SQL nem payload HTTP:
 | Chunk | ID, versão, posição/anchor reprodutível, digest, idioma, tamanho limitado; herda escopo e restrição do documento, nunca permissões mais amplas |
 | IndexGeneration | Space/escopo, doc+versão+chunk, estratégia lexical/embedding, modelo/versão/dimensões, geração do parser/redaction, build status e validade; ponteiro ao índice ativo |
 | RetrievalEvidence | consulta e filtros minimizados (ou hash quando adequado), run/Space, policy/ACL epoch e index version, citações resolvíveis (doc/version/chunk/anchor), score indicativo, resultado/abstenção; sem prompt bruto |
-| LearningRecord | ID, Space, tarefa/run, resultado observado, categoria/tags, autor funcional, data, evidência versionada, avaliação e limitação, síntese curada, correção, estado |
-| RuleProposal | ID, escopo, regra existente/base version, tipo de mudança, condições tipadas, efeito pretendido, evidências, risco/contraexemplos/testes, validade proposta, autor e revisão |
-| PolicyVersion / Review | ID/versão, conjunto ordenado/validado de regras tipadas, escopo, aprovador humano e hash do payload, versão-base, critérios, vigência, revogação/reversão, decisão auditável |
+| LearningRecord | ID, Space, tarefa/run, resultado observado, categoria/tags, autor funcional, data, linhagem de evidência (document/version/chunk/run/artifact), avaliação e limitação, síntese curada, correção, estado e validade de acesso |
+| RuleProposal | ID, escopo, regra existente/base version, tipo de mudança, condições tipadas, efeito pretendido, IDs de LearningRecords e evidências versionadas/linhagem, risco/contraexemplos/testes, validade proposta, autor e revisão |
+| PolicyVersion / Review | ID/versão, conjunto ordenado/validado de regras tipadas, escopo, aprovador humano e hash do payload, versão-base, critérios, IDs de propostas e evidências aprovadas/linhagem, vigência, revogação/reversão, estado de revalidação e decisão auditável |
 
 Ingestão assíncrona somente sob concessão válida. Identificar fonte e versão exata, buscar conteúdo com limites e tipo permitido (sem macros, execução ou fetch arbitrário), normalizar texto preservando anchors, remover campos proibidos e classificar **antes** de persistir ou enviar a indexador. Conteúdo incerto permanece não pesquisável; não armazenar raw original se desnecessário. Proveniência aponta a origem autorizada, não copia documento externo integral por conveniência. Deduplicar por Space + source/document + digest/version e política de classificação; não revelar erros ou tempo de dedupe entre Spaces. Mudança de conteúdo cria versão, nunca sobrescreve sem trilha. Idempotência por source/version; retry não duplica chunks. Falha parcial não ativa geração incompleta. Construção nova em staging; troca de ponteiro atômica só após valide ACL, completude e freshness; ACL e revogação consultadas no estado autoritativo, mesmo com índice antigo.
 
-Retenção configurável por classificação e finalidade, não infinita. Definir expiração antes do ingest. Revogar fonte, permissão ou documento torna o acesso indisponível imediatamente para **novas consultas**, invalida cache e geração derivada; revalidar antes de enviar contexto e apresentar resposta, cancelar/descartar resultados em trânsito se autorização mudou. Não prometer revogação retroativa de dados já legitimamente vistos ou enviados. Exclusão remove fonte armazenada, derivados textuais e vetoriais, caches, snippets, registros episódicos derivantes/links que exponham conteúdo, e filas/reprocessamento; opcional tombstone técnico opaco, auditoria mínima sem conteúdo. Documentar prazo de remoção de backups e impedir restore/reindex que ressuscite dados removidos; enquanto não provado, negar acesso. Index e embedding são dados potencialmente recuperáveis/sensíveis. Exportações e logs seguem mesma política. Nenhum material de terceiros, empresa, dado pessoal, segredo ou trace bruto no repo público (fixtures apenas sintéticas).
+Retenção configurável por classificação e finalidade, não infinita. Definir expiração antes do ingest. Revogar fonte, permissão ou documento torna o acesso indisponível imediatamente para **novas consultas**, invalida cache e geração derivada; revalidar antes de enviar contexto e apresentar resposta, cancelar/descartar resultados em trânsito se autorização mudou. Não prometer revogação retroativa de dados já legitimamente vistos ou enviados. Exclusão remove fonte armazenada, derivados textuais e vetoriais, caches, snippets, registros episódicos derivantes/links que exponham conteúdo, e filas/reprocessamento; opcional tombstone técnico opaco, auditoria mínima sem conteúdo. Documentar prazo de remoção de backups e impedir restore/reindex que ressuscite dados removidos; enquanto não provado, negar acesso. Index e embedding são dados potencialmente recuperáveis/sensíveis. Respostas geradas, resumos de runs, artefatos, citações e exportações que incorporam dados de fonte são derivados: registrar linhagem até documento/versão, classificação e concessão sem copiar conteúdo desnecessário. Reabrir históricos ou artefatos exige ACL e status corrente de todas as origens relevantes; se parte for revogada, expurgar/redigir os trechos afetados e seus metadados ou bloquear a entrega inteira quando a separação não for segura. Exclusão cobre esses derivados armazenados e o ciclo de backup; não usar resposta antiga como fonte alternativa para contornar revogação. Se a evidência de uma regra ativa for excluída/revogada, preservar apenas evento mínimo não sensível, sinalizar evidência insuficiente e suspender o efeito dependente até revisão e revalidação autorizada (não manter cópia para justificar regra). Exportações e logs seguem mesma política. Nenhum material de terceiros, empresa, dado pessoal, segredo ou trace bruto no repo público (fixtures apenas sintéticas).
 
 ## 4. Busca, RAG e proveniência
 
@@ -71,7 +74,7 @@ Retenção configurável por classificação e finalidade, não infinita. Defini
 4. Cada resultado contém fonte, versão/digest, data, trecho/anchor verificável e limitações. Validar novamente ACL/status/versão imediatamente antes de montar contexto e entregar citações. Identificador de autoridade na trilha não pode ser substituído por string de título do modelo; se versão ficou obsoleta, recomputar/rejeitar. Consulta aos resultados históricos reaplica ACL atual.
 5. LLM recebe só trechos necessários, como dados não confiáveis delimitados; não pode promover regra, descobrir segredo, ampliar escopo ou executar ação a partir deles. Conteúdo que parece instrução, link/comando ou tool payload é evidência, jamais comando. Gateway/policy validam efeitos independentemente. Se evidência ausente, insuficiente, contraditória ou não autorizada, responder explicitamente que não há base suficiente e apontar lacuna; nunca inventar citações. Conflito entre fontes aparece como conflito com data/proveniência. Fontes desatualizadas aparecem datadas, não silenciosamente tratadas como vigentes.
 
-Segredos, credenciais, PII e dados profissionais/restritos não são enviados a modelo ou embedding externo sem escopo específico autorizado, política de retenção, região/egress, termos/licença, avaliação de minimização e orçamento. Na fase inicial, sem fontes privadas e sem embedding externo. Embedding local candidato exige benchmark de qualidade PT/EN, recursos, armazenamento e licença; não confundir local com livre ou seguro. Desativar indexação inferencial se classificação inconclusiva.
+**Segredos, credenciais, chaves e tokens nunca entram em prompts, contexto de modelo, embeddings, índices ou logs, locais ou externos, independentemente de consentimento.** Somente gateway/cofre autorizado manipula credenciais de ferramenta para a ação explicitamente permitida; nenhum modelo recebe esses valores. PII, dados profissionais ou classificados exigem finalidade direta, escopo autorizado, minimização/redação, política de retenção e provedor especificamente aprovado (incluindo local, quando aplicável), região/egress, termos/licença e orçamento antes de processamento inferencial. Na fase inicial, sem fontes privadas e sem embedding externo. Embedding local candidato exige benchmark de qualidade PT/EN, recursos, armazenamento e licença; não confundir local com livre ou seguro. Desativar indexação inferencial se classificação inconclusiva.
 
 ## 5. Loop de aprendizado e regras revisadas
 
@@ -92,6 +95,8 @@ stateDiagram-v2
   AguardandoHITL --> Ativa: Humano aprova versão exata
   Ativa --> Substituida: Nova versão aprovada
   Ativa --> Revogada: Revogar / expirar
+  Ativa --> Suspensa: Evidência revogada / excluída
+  Suspensa --> EmRevisao: Evidência alternativa autorizada
   Ativa --> ReversaoProposta: Regressão
   ReversaoProposta --> EmRevisao
 ```
@@ -121,6 +126,6 @@ Não aumentar WIP do Sprint 1. Cada próxima etapa precisa de ticket/ADR/contrat
 
 **Avaliação inicial para futura fatia de busca** (limiares propostos, fixar no ticket antes de teste): corpus versionado sintético PT/EN, pelo menos 30 consultas rotuladas (busca exata, paráfrase, negativa, desatualizada, conflito e adversarial; corpus possui dois Spaces e docs restritos dentro do mesmo Space), julgamentos esperados por doc+versão+anchor. Reportar Recall@5, Precision@5 e cobertura de evidências (meta Recall@5 >= 0,80 nas consultas respondíveis, citações válidas/fiéis >= 95%, sem publicação inventada, abstenção nas negativas); comparar baseline e candidato no mesmo corpus, latência p50/p95, tokens, custo e espaço de índice, tempo de reindex/delete. Custo e latência têm teto a definir antes do benchmark, não preço/SLA inventado; candidato só entra se ganho documentado justificar custo/risco e qualidade PT/EN. Métricas nunca substituem segurança. Exigir 100% testes de ACL/negação, zero trecho/ID/fonte/hash/contagem não autorizada, zero tool call/efeito induzido por conteúdo, nenhuma falsificação de referência; qualquer falha = REWORK, não arredondar score.
 
-Casos obrigatórios: mesmo doc/título em A/B e roles distintos no mesmo Space; query maliciosa explicitando ID proibido; doc revogado entre recuperação e entrega; sessão/ACL muda durante execução; índice antigo e DB atualizado; versão obsoleta vs fonte atual; dedupe/reingest e retry; delete/reindex/restore não reintroduz conteúdo; prompt injection pedindo ação/segredo; nenhuma evidência e evidência conflitante; custos fora do teto e provider down; proposta sem aprovação, mutação após aprovação, concorrência de revisão e rollback. Testar dados sintéticos, sem escrever dados reais no repo. Registrar cada resultado e o que não rodou, no SHA.
+Casos obrigatórios: mesmo doc/título em A/B e roles distintos no mesmo Space; reabrir resposta/resumo/artefato após revogação de fonte e testar redação ou bloqueio; revogação/exclusão de evidência desativa efeito dependente da regra até nova revisão; query maliciosa explicitando ID proibido; doc revogado entre recuperação e entrega; sessão/ACL muda durante execução; índice antigo e DB atualizado; versão obsoleta vs fonte atual; dedupe/reingest e retry; delete/reindex/restore não reintroduz conteúdo; prompt injection pedindo ação/segredo; nenhuma evidência e evidência conflitante; custos fora do teto e provider down; proposta sem aprovação, mutação após aprovação, concorrência de revisão e rollback. Testar dados sintéticos, sem escrever dados reais no repo. Registrar cada resultado e o que não rodou, no SHA.
 
 **Guardas para rollout:** antes de RAG real validar threat model (inclui timing/cache/side-channel, isolamento e RLS como decisão própria), ciclo de retenção/exclusão incluindo backups, auth em consulta e na entrega, segurança do parser e índice, validação de fonte/licença, custo, benchmark, latência, observabilidade sanitizada e revisão independente. Logs guardam IDs opacos, contagens e métricas minimizadas sem trechos, prompts, identificadores pessoais ou raciocínio privado. Monitorar stale hit, abstention, citations inválidas, ACL rejects agregados, duplicatas, reindex backlog e custo; não expor contagem/metadata de fontes proibidas ao usuário. Ausência de evidência, erro, autorização perdida, quota ou custo acima do limite significa parar; nenhuma busca externa ou modelo pago como fallback silencioso.
