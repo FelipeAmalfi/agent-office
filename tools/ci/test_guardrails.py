@@ -108,19 +108,28 @@ class SecurityTest(unittest.TestCase):
 
 class GitFlowTest(unittest.TestCase):
     def event(self, head, base):
-        return {"pull_request": {"head": {"ref": head}, "base": {"ref": base}}}
+        repo = {"id": 123, "full_name": "example/agent-office"}
+        return {
+            "repository": dict(repo),
+            "pull_request": {
+                "head": {"ref": head, "repo": dict(repo)},
+                "base": {"ref": base, "repo": dict(repo)},
+            },
+        }
 
     def test_approved_routes(self):
         for head, base in [
             ("feat/AO-100-codex-api", "develop"),
             ("fix/AO-101-claude-shell", "develop"),
             ("docs/AO-010-agent-engineering-playbook", "develop"),
+            ("docs/AO-014-merge-policy", "develop"),
             ("chore/AO-013-codex-ci-guardrails", "develop"),
             ("release/1.2.3", "main"),
             ("hotfix/AO-900-codex-auth", "main"),
-            ("backmerge/AO-901-release-1.2.3", "develop"),
+            ("main", "develop"),
         ]:
-            self.assertIsNone(route_error(self.event(head, base)))
+            with self.subTest(head=head, base=base):
+                self.assertIsNone(route_error(self.event(head, base)))
 
     def test_reject_wrong_routes(self):
         for head, base in [
@@ -128,9 +137,39 @@ class GitFlowTest(unittest.TestCase):
             ("release/1.2.3", "develop"),
             ("hotfix/AO-900-codex-auth", "develop"),
             ("backmerge/AO-901-release-1.2.3", "main"),
+            ("backmerge/AO-901-release-1.2.3", "develop"),
             ("unrecognized", "develop"), ("develop", "main"),
+            ("main", "main"), ("Main", "develop"),
+            ("refs/heads/main", "develop"), ("main", "Develop"),
         ]:
-            self.assertIsNotNone(route_error(self.event(head, base)))
+            with self.subTest(head=head, base=base):
+                self.assertIsNotNone(route_error(self.event(head, base)))
+
+    def test_main_backmerge_rejects_fork_or_missing_identity(self):
+        invalid_identities = [
+            {"id": 456, "full_name": "fork/agent-office"},
+            {"id": 456, "full_name": "example/agent-office"},
+            {"id": 123, "full_name": "fork/agent-office"},
+            {"id": True, "full_name": "example/agent-office"},
+            {"id": "123", "full_name": "example/agent-office"},
+            {"id": 123}, {"full_name": "example/agent-office"},
+            {"id": 123, "full_name": "example/agent-office "},
+            {}, None,
+        ]
+        for side in ("head", "base", "event"):
+            for identity in invalid_identities:
+                with self.subTest(side=side, identity=identity):
+                    event = self.event("main", "develop")
+                    if side == "event":
+                        event["repository"] = identity
+                    else:
+                        event["pull_request"][side]["repo"] = identity
+                    self.assertIsNotNone(route_error(event))
+
+    def test_main_backmerge_accepts_case_insensitive_repository_name(self):
+        event = self.event("main", "develop")
+        event["pull_request"]["head"]["repo"]["full_name"] = "Example/Agent-Office"
+        self.assertIsNone(route_error(event))
 
 
 class DependencyTest(unittest.TestCase):

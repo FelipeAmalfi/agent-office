@@ -362,6 +362,18 @@ def security_errors(files: dict[str, str], paths: list[str]) -> list[tuple[str, 
     return errors
 
 
+def repository_identity(repo: Any) -> tuple[int, str] | None:
+    """Identify a repository from GitHub event metadata, not a branch label."""
+    if not isinstance(repo, dict):
+        return None
+    repo_id, name = repo.get("id"), repo.get("full_name")
+    if type(repo_id) is not int or repo_id <= 0:
+        return None
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", name):
+        return None
+    return repo_id, name.casefold()
+
+
 def route_error(event: Any) -> str | None:
     if not isinstance(event, dict) or not isinstance(event.get("pull_request"), dict):
         return "pull_request event required"
@@ -372,14 +384,22 @@ def route_error(event: Any) -> str | None:
         return "missing PR source/target"
     if not isinstance(head, str) or not isinstance(base, str):
         return "invalid PR branch metadata"
+    if head == "main":
+        if base != "develop":
+            return "main backmerge must target develop"
+        expected = repository_identity(event.get("repository"))
+        if expected is None or any(
+            repository_identity(pr[side].get("repo")) != expected for side in ("head", "base")
+        ):
+            return "main backmerge requires matching source, target and event repository identities"
+        # The actual merge method is selected later; this gate only checks the route.
+        return None
     if re.fullmatch(r"(?:feat|fix|docs|chore|test|refactor)/AO-\d+-[a-z0-9]+(?:-[a-z0-9]+)+", head):
         return None if base == "develop" else "task branches must target develop"
     if re.fullmatch(r"release/\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?", head):
         return None if base == "main" else "release branches must target main"
     if re.fullmatch(r"hotfix/AO-\d+-[a-z0-9]+(?:-[a-z0-9]+)+", head):
         return None if base == "main" else "hotfix branches must target main"
-    if re.fullmatch(r"backmerge/AO-\d+-[a-z0-9.]+(?:-[a-z0-9.]+)+", head):
-        return None if base == "develop" else "backmerge branches must target develop"
     return "branch not allowed by project Git Flow"
 
 
