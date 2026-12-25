@@ -162,3 +162,39 @@ def test_snapshot_corruption_and_repr() -> None:
         replace(q, evidence=(ANALYSIS,))
     with pytest.raises((ValueError, RunConflict)):
         replace(claimed(), revision=MAX_REVISION).advance(A, 1, MAX_REVISION, 12, RESEARCH)
+
+
+@pytest.mark.parametrize(
+    "status", [RunStatus.RUNNING, RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.CANCELED]
+)
+def test_unreachable_revision_gaps_are_rejected(status: RunStatus) -> None:
+    c = claimed()
+    if status is RunStatus.COMPLETED:
+        current = c.advance(A, 1, 1, 12, RESEARCH).advance(A, 1, 2, 13, ANALYSIS)
+    elif status is RunStatus.FAILED:
+        current = c.fail(A, 1, 1, 12)
+    elif status is RunStatus.CANCELED:
+        current = c.cancel(1, 12)
+    else:
+        current = c
+    with pytest.raises(ValueError):
+        replace(current, revision=current.revision + 1)
+
+
+def test_legal_revision_fence_boundaries_and_queued_cancel() -> None:
+    q = queued()
+    cancel = q.cancel(0, 10)
+    assert (cancel.fence, cancel.revision, cancel.evidence) == (0, 1, ())
+    c = claimed()
+    top = replace(c, fence=MAX_REVISION, revision=MAX_REVISION, lease=Lease(A, MAX_REVISION, 31))
+    assert copy_run(top) == top
+    with pytest.raises(RunConflict):
+        top.advance(A, MAX_REVISION, MAX_REVISION, 12, RESEARCH)
+    checkpoint = replace(
+        c,
+        fence=MAX_REVISION - 1,
+        revision=MAX_REVISION,
+        lease=Lease(A, MAX_REVISION - 1, 31),
+        evidence=(RESEARCH,),
+    )
+    assert copy_run(checkpoint) == checkpoint

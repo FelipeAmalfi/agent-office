@@ -136,7 +136,12 @@ class Run:
             items.append(Evidence(item.task, item.kind))
         object.__setattr__(self, "evidence", tuple(items))
         count = len(items)
-        if self.revision < self.fence + count:
+        # One revision per successful claim (fence), committed evidence, and
+        # explicit failed/canceled transition. No other operation mutates state.
+        terminal_increment = int(
+            self.status is RunStatus.FAILED or self.status is RunStatus.CANCELED
+        )
+        if self.revision != self.fence + count + terminal_increment:
             raise ValueError("Invalid run revision")
         if self.status is RunStatus.QUEUED:
             valid = self.revision == 0 and self.fence == 0 and count == 0
@@ -145,7 +150,7 @@ class Run:
         elif self.status is RunStatus.COMPLETED:
             valid = self.fence >= 1 and count == 2
         elif self.status is RunStatus.FAILED:
-            valid = self.fence >= 1 and count < 2 and self.revision > self.fence + count
+            valid = self.fence >= 1 and count < 2
         else:  # canceled
             valid = (
                 count < 2

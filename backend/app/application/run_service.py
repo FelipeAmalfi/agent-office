@@ -215,7 +215,15 @@ class RunService:
         intent = _intent(scope, RunPermission.CANCEL, revision)
         replay = self._replay(scope, RunPermission.CANCEL, key, intent)
         if replay is not None:
-            return self._canceled(replay, revision)
+            receipt = self._canceled(replay, revision)
+            # Terminal runs are immutable. Even a shape-valid receipt must
+            # match the scope-bound authoritative terminal row exactly.
+            self._authorize(scope, RunPermission.CANCEL)
+            row = _repository(lambda: self.repository.read(copy_scope(scope)))
+            self._authorize(scope, RunPermission.CANCEL)
+            if row is None or _snapshot(scope, row) != receipt:
+                raise RunOperationFailed()
+            return receipt
         current = self._read(scope, RunPermission.CANCEL)
         self._authorize(scope, RunPermission.CANCEL)
         candidate = current.cancel(revision, self._now())

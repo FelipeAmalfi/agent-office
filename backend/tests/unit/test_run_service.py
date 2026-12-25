@@ -317,3 +317,70 @@ def test_create_replay_after_deadline_does_not_create_new_run(
     clock.value = 100
     assert service.create(SCOPE, "key", W, 100) == q
     assert sum(op == "create" for op, _ in repo.calls) == 1
+
+
+def test_unreachable_adapter_revision_gap_is_generic_failure(
+    setup: tuple[RunService, MemoryRepository, Grants, Clock],
+) -> None:
+    service, repo, _, _ = setup
+    service.create(SCOPE, "key", W, 100)
+    current = service.claim(SCOPE, A, 0, 10)
+    malformed = replace(current)
+    object.__setattr__(malformed, "revision", current.revision + 1)
+    repo.corrupt = malformed
+    with pytest.raises(RunOperationFailed, match="^Run operation failed$"):
+        service.read(SCOPE)
+    assert repo.rows[SCOPE] == current
+
+
+def test_unreachable_adapter_revision_cannot_advance_cas(
+    setup: tuple[RunService, MemoryRepository, Grants, Clock],
+) -> None:
+    service, repo, _, _ = setup
+    service.create(SCOPE, "key", W, 100)
+    current = service.claim(SCOPE, A, 0, 10)
+    malformed = replace(current)
+    object.__setattr__(malformed, "revision", 50)
+    repo.corrupt = malformed
+    repo.rows[SCOPE] = malformed
+    repo.calls.clear()
+    with pytest.raises(RunOperationFailed, match="^Run operation failed$"):
+        service.advance(SCOPE, A, 1, 50, RESEARCH)
+    assert not any(op == "cas" for op, _ in repo.calls)
+
+
+@pytest.mark.parametrize("fault", ["receipt", "missing-row", "altered-row"])
+def test_cancel_replay_requires_exact_terminal_authoritative_row(
+    setup: tuple[RunService, MemoryRepository, Grants, Clock], fault: str
+) -> None:
+    service, repo, _, _ = setup
+    service.create(SCOPE, "key", W, 100)
+    terminal = service.cancel(SCOPE, "cancel-key", 0)
+    key = (RunPermission.CANCEL, SCOPE.principal, SCOPE.space, "cancel-key")
+    intent, _ = repo.receipts[key]
+    if fault == "receipt":
+        repo.receipts[key] = (intent, replace(terminal, deadline=999))
+    elif fault == "missing-row":
+        del repo.rows[SCOPE]
+    else:
+        repo.rows[SCOPE] = replace(terminal, deadline=999)
+    repo.calls.clear()
+    with pytest.raises(RunOperationFailed, match="^Run operation failed$"):
+        service.cancel(SCOPE, "cancel-key", 0)
+    assert not any(op in ("cas", "cancel") for op, _ in repo.calls)
+
+
+def test_valid_cancel_replay_rechecks_read_authority_without_mutation(
+    setup: tuple[RunService, MemoryRepository, Grants, Clock],
+) -> None:
+    service, repo, grants, _ = setup
+    service.create(SCOPE, "key", W, 100)
+    terminal = service.cancel(SCOPE, "cancel-key", 0)
+    repo.calls.clear()
+    assert service.cancel(SCOPE, "cancel-key", 0) == terminal
+    assert any(op == "read" for op, _ in repo.calls)
+    assert not any(op in ("cas", "cancel") for op, _ in repo.calls)
+    grants.calls.clear()
+    grants.deny_after = 6
+    with pytest.raises(RunUnavailable):
+        service.cancel(SCOPE, "cancel-key", 0)

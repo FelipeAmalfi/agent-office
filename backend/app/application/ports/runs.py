@@ -21,7 +21,7 @@ class RunAuthorization(Protocol):
 
 
 class RunClock(Protocol):
-    """Trusted explicit integer time; no wall clock invoked by the domain."""
+    """Trusted monotonic process-local integer time; no wall clock in domain."""
 
     def now(self) -> int: ...
 
@@ -32,7 +32,8 @@ class RunRepository(Protocol):
     Idempotency namespace is operation/principal/Space/key, with exact immutable
     intent fingerprint including RunId. A mismatch conflicts without disclosing
     the old result. Receipt is the original immutable outcome, not latest state.
-    Creation/receipt and cancellation/receipt/CAS must be atomic. Authorization
+    Creation/receipt and cancellation/receipt/CAS must be atomic, including
+    durable receipt binding to immutable intent and authoritative terminal state. Authorization
     and lease deadline must be rechecked atomically by future durable adapters;
     application checks alone cannot prove cross-process revocation/TOCTOU safety.
     """
