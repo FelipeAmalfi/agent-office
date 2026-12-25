@@ -897,6 +897,7 @@ def test_run_receipt_insert_failure_rolls_back_row(run_db: tuple[psycopg.Connect
 def wait_for_run_lock(admin: psycopg.Connection) -> None:
     deadline = time.monotonic() + 2
     while time.monotonic() < deadline:
+        admin.execute("SELECT pg_stat_clear_snapshot()")
         found = admin.execute(
             "SELECT EXISTS (SELECT 1 FROM pg_stat_activity "
             "WHERE application_name='ao_run_uow' AND wait_event_type='Lock')"
@@ -965,3 +966,70 @@ def test_run_state_and_receipt_malformed_rejected(run_db: tuple[psycopg.Connecti
     with pytest.raises(RunOperationFailed, match="^Run operation failed$"):
         service.cancel(SCOPE_A, "cancel", 0)
     assert service.read(SCOPE_A) == canceled
+
+
+def test_run_advance_cancel_race_and_cancel_receipt_rollback(
+    run_db: tuple[psycopg.Connection, str],
+) -> None:
+    admin, conn = run_db
+    service = DurableRunService(PostgresRunUnitOfWork(conn))
+    service.create(SCOPE_A, "create", Workflow.TWO_SPECIALISTS, db_tick(admin) + 60)
+    claimed = service.claim(SCOPE_A, WORKER, 0, 30)
+    admin.execute("REVOKE INSERT ON agent_office.run_receipt FROM ao_test_writer")
+    with pytest.raises(RunOperationFailed):
+        service.cancel(SCOPE_A, "rollback-cancel", claimed.revision)
+    assert service.read(SCOPE_A) == claimed
+    assert admin.execute("SELECT count(*) FROM agent_office.run_receipt").fetchone() == (1,)
+    admin.execute("GRANT INSERT ON agent_office.run_receipt TO ao_test_writer")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(service.advance, SCOPE_A, WORKER, 1, 1, RESEARCH),
+            pool.submit(service.cancel, SCOPE_A, "cancel-advance", 1),
+        ]
+        outcomes = []
+        for f in futures:
+            try:
+                outcomes.append(f.result(timeout=10))
+            except RunConflict:
+                pass
+    assert len(outcomes) == 1
+    assert service.read(SCOPE_A) == outcomes[0]
+    if outcomes[0].status is RunStatus.CANCELED:
+        assert service.cancel(SCOPE_A, "cancel-advance", 1) == outcomes[0]
+
+
+def test_run_no_explicit_grant_and_db_time_rollback_fail_closed(
+    run_db: tuple[psycopg.Connection, str],
+) -> None:
+    admin, conn = run_db
+    service = DurableRunService(PostgresRunUnitOfWork(conn))
+    deadline = db_tick(admin) + 60
+    queued = service.create(SCOPE_A, "create", Workflow.TWO_SPECIALISTS, deadline)
+    admin.execute("DELETE FROM agent_office.run_grant WHERE principal_id=%s", (ALICE.value,))
+    with pytest.raises(RunUnavailable):
+        service.read(SCOPE_A)
+    with pytest.raises(RunUnavailable):
+        service.create(SCOPE_A, "create", Workflow.TWO_SPECIALISTS, deadline)
+    admin.execute(
+        "INSERT INTO agent_office.run_grant VALUES (%s,%s,true,true,true,true,true)",
+        (ALICE.value, SPACE_A.value),
+    )
+    # Simulate a prior durable mutation tick later than the DB clock, without modifying system time.
+    admin.execute("UPDATE agent_office.run SET last_tick=%s", (db_tick(admin) + 30,))
+    with pytest.raises(RunOperationFailed):
+        service.claim(SCOPE_A, WORKER, 0, 30)
+    assert service.read(SCOPE_A) == queued
+
+
+def test_run_writer_tls_wrong_host_and_ambient_rejected(
+    run_db: tuple[psycopg.Connection, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin, conn = run_db
+    deadline = db_tick(admin) + 60
+    wrong = DurableRunService(PostgresRunUnitOfWork(make_conninfo(conn, host="localhost")))
+    with pytest.raises(RunOperationFailed, match="^Run operation failed$"):
+        wrong.create(SCOPE_A, "wrong-host", Workflow.TWO_SPECIALISTS, deadline)
+    monkeypatch.setenv("PGHOSTADDR", "127.0.0.1")
+    with pytest.raises(RunOperationFailed):
+        DurableRunService(PostgresRunUnitOfWork(conn)).read(SCOPE_A)
+    assert admin.execute("SELECT count(*) FROM agent_office.run").fetchone() == (0,)
