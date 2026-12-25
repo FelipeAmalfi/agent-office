@@ -28,7 +28,8 @@ from app.adapters.postgres_read import PersistenceUnavailable, PostgresReadRepos
 from app.adapters.postgres_runs import PostgresRunUnitOfWork
 from app.application.durable_runs import DurableRunService
 from app.application.get_space import GetSpace, SpaceUnavailable
-from app.application.run_service import RunOperationFailed, RunUnavailable
+from app.application.ports.runs import RunPermission
+from app.application.run_service import RunOperationFailed, RunService, RunUnavailable
 from app.config import Settings
 from app.domain.budget import MAX_BUDGET_MINOR, BudgetPreference, Currency
 from app.domain.federated_identity import FederatedSubject
@@ -867,6 +868,8 @@ def test_run_writer_cannot_change_authority_or_receipts(
             "UPDATE agent_office.space_membership SET status='active'",
             "UPDATE agent_office.run_receipt SET revision=0",
             "DELETE FROM agent_office.run_receipt",
+            "DELETE FROM agent_office.run",
+            "CREATE TABLE agent_office.unexpected_run_table (id integer)",
         ):
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
                 writer.execute(cast(LiteralString, statement))
@@ -874,6 +877,12 @@ def test_run_writer_cannot_change_authority_or_receipts(
         "SELECT NOT p.prosecdef OR r.rolsuper FROM pg_proc p JOIN pg_roles r ON p.proowner=r.oid "
         "WHERE p.oid='agent_office.lock_run_grant(uuid,uuid,text)'::regprocedure"
     ).fetchone() == (False,)
+    assert admin.execute(
+        "SELECT proconfig=ARRAY['search_path=pg_catalog'], NOT EXISTS "
+        "(SELECT 1 FROM aclexplode(coalesce(proacl, acldefault('f',proowner))) "
+        "WHERE grantee=0 AND privilege_type='EXECUTE') "
+        "FROM pg_proc WHERE oid='agent_office.lock_run_grant(uuid,uuid,text)'::regprocedure"
+    ).fetchone() == (True, True)
     admin.execute("SET ROLE ao_test_reader")
     try:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
@@ -894,13 +903,14 @@ def test_run_receipt_insert_failure_rolls_back_row(run_db: tuple[psycopg.Connect
     assert admin.execute("SELECT count(*) FROM agent_office.run_receipt").fetchone() == (0,)
 
 
-def wait_for_run_lock(admin: psycopg.Connection) -> None:
+def wait_for_run_lock(admin: psycopg.Connection, app_name: str = "ao_run_uow") -> None:
     deadline = time.monotonic() + 2
     while time.monotonic() < deadline:
         admin.execute("SELECT pg_stat_clear_snapshot()")
         found = admin.execute(
             "SELECT EXISTS (SELECT 1 FROM pg_stat_activity "
-            "WHERE application_name='ao_run_uow' AND wait_event_type='Lock')"
+            "WHERE application_name=%s AND wait_event_type='Lock')",
+            (app_name,),
         ).fetchone()
         if found == (True,):
             return
@@ -1033,3 +1043,205 @@ def test_run_writer_tls_wrong_host_and_ambient_rejected(
     with pytest.raises(RunOperationFailed):
         DurableRunService(PostgresRunUnitOfWork(conn)).read(SCOPE_A)
     assert admin.execute("SELECT count(*) FROM agent_office.run").fetchone() == (0,)
+
+
+@pytest.mark.parametrize("divergent", [False, True])
+def test_run_actual_duplicate_overlap(
+    run_db: tuple[psycopg.Connection, str], divergent: bool
+) -> None:
+    admin, conn = run_db
+    deadline = db_tick(admin) + 60
+    uow = PostgresRunUnitOfWork(conn)
+    service = DurableRunService(uow)
+    other_scope = RunScope(ALICE, SPACE_A, RUN_B) if divergent else SCOPE_A
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with uow.transaction(SCOPE_A, RunPermission.CREATE) as tx:
+            winner = RunService(tx, tx, tx).create(
+                SCOPE_A, "overlap", Workflow.TWO_SPECIALISTS, deadline
+            )
+            future = pool.submit(
+                service.create, other_scope, "overlap", Workflow.TWO_SPECIALISTS, deadline
+            )
+            wait_for_run_lock(admin)
+            assert not future.done()
+        if divergent:
+            with pytest.raises(RunConflict):
+                future.result(timeout=7)
+            with pytest.raises(RunUnavailable):
+                service.read(other_scope)
+        else:
+            assert future.result(timeout=7) == winner
+    assert admin.execute("SELECT count(*) FROM agent_office.run").fetchone() == (1,)
+    assert admin.execute("SELECT count(*) FROM agent_office.run_receipt").fetchone() == (1,)
+
+
+@pytest.mark.parametrize("race", ["claim-claim", "claim-cancel", "advance-cancel"])
+def test_run_actual_mutation_overlap(run_db: tuple[psycopg.Connection, str], race: str) -> None:
+    admin, conn = run_db
+    uow = PostgresRunUnitOfWork(conn)
+    service = DurableRunService(uow)
+    service.create(SCOPE_A, "create", Workflow.TWO_SPECIALISTS, db_tick(admin) + 60)
+    if race == "advance-cancel":
+        service.claim(SCOPE_A, WORKER, 0, 30)
+    operation = RunPermission.ADVANCE if race == "advance-cancel" else RunPermission.CLAIM
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with uow.transaction(SCOPE_A, operation) as tx:
+            bound = RunService(tx, tx, tx)
+            if race == "advance-cancel":
+                winner = bound.advance(SCOPE_A, WORKER, 1, 1, RESEARCH)
+                future = pool.submit(service.cancel, SCOPE_A, "late-cancel", 1)
+            elif race == "claim-cancel":
+                winner = bound.claim(SCOPE_A, WORKER, 0, 30)
+                future = pool.submit(service.cancel, SCOPE_A, "late-cancel", 0)
+            else:
+                winner = bound.claim(SCOPE_A, WORKER, 0, 30)
+                future = pool.submit(service.claim, SCOPE_A, WORKER_B, 0, 30)
+            wait_for_run_lock(admin)
+            assert not future.done()
+        with pytest.raises(RunConflict):
+            future.result(timeout=7)
+    assert service.read(SCOPE_A) == winner
+    assert admin.execute("SELECT count(*) FROM agent_office.run_receipt").fetchone() == (1,)
+
+
+def test_run_reclaim_after_committed_research_preserves_prefix(
+    run_db: tuple[psycopg.Connection, str],
+) -> None:
+    admin, conn = run_db
+    service = DurableRunService(PostgresRunUnitOfWork(conn))
+    service.create(SCOPE_A, "create", Workflow.TWO_SPECIALISTS, db_tick(admin) + 60)
+    claimed = service.claim(SCOPE_A, WORKER, 0, 4)
+    assert claimed.lease is not None
+    first = service.advance(SCOPE_A, WORKER, 1, 1, RESEARCH)
+    assert first.evidence == (RESEARCH,)
+    deadline = time.monotonic() + 5
+    while db_tick(admin) < claimed.lease.expires_at and time.monotonic() < deadline:
+        time.sleep(0.025)
+    assert db_tick(admin) >= claimed.lease.expires_at
+    reopened = DurableRunService(PostgresRunUnitOfWork(conn))
+    second = reopened.claim(SCOPE_A, WORKER_B, 2, 30)
+    assert second.fence == 2 and second.revision == 3
+    assert second.evidence == (RESEARCH,)
+    with pytest.raises(RunConflict):
+        reopened.advance(SCOPE_A, WORKER, 1, 3, ANALYSIS)
+    final = reopened.advance(SCOPE_A, WORKER_B, 2, 3, ANALYSIS)
+    assert final.status is RunStatus.COMPLETED and final.evidence == (RESEARCH, ANALYSIS)
+
+
+def test_run_command_first_revocation_waits_then_replay_denies(
+    run_db: tuple[psycopg.Connection, str],
+) -> None:
+    admin, conn = run_db
+    uow = PostgresRunUnitOfWork(conn)
+    service = DurableRunService(uow)
+    deadline = db_tick(admin) + 60
+    revoke_conn = make_conninfo(
+        conn, user="ao_test_admin", password=os.environ["AO_PG_ADMIN_SECRET"]
+    )
+
+    def revoke() -> None:
+        with psycopg.connect(
+            revoke_conn,
+            application_name="ao_test_revoker",
+            connect_timeout=3,
+            options="-c lock_timeout=4500 -c statement_timeout=6000",
+        ) as revoker:
+            revoker.execute(
+                "UPDATE agent_office.run_grant SET allow_create=false WHERE principal_id=%s",
+                (ALICE.value,),
+            )
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with uow.transaction(SCOPE_A, RunPermission.CREATE) as tx:
+            winner = RunService(tx, tx, tx).create(
+                SCOPE_A, "before-revoke", Workflow.TWO_SPECIALISTS, deadline
+            )
+            future = pool.submit(revoke)
+            wait_for_run_lock(admin, "ao_test_revoker")
+            assert not future.done()
+        future.result(timeout=7)
+    assert service.read(SCOPE_A) == winner
+    with pytest.raises(RunUnavailable):
+        service.create(SCOPE_A, "before-revoke", Workflow.TWO_SPECIALISTS, deadline)
+    assert admin.execute("SELECT count(*) FROM agent_office.run_receipt").fetchone() == (1,)
+
+
+@pytest.mark.parametrize("permission", ["create", "claim", "advance", "cancel"])
+def test_run_specific_action_grant_missing_with_read(
+    run_db: tuple[psycopg.Connection, str], permission: str
+) -> None:
+    admin, conn = run_db
+    service = DurableRunService(PostgresRunUnitOfWork(conn))
+    deadline = db_tick(admin) + 60
+    original = None
+    if permission != "create":
+        original = service.create(SCOPE_A, "create", Workflow.TWO_SPECIALISTS, deadline)
+    if permission == "advance":
+        original = service.claim(SCOPE_A, WORKER, 0, 30)
+    admin.execute(
+        sql.SQL("UPDATE agent_office.run_grant SET {}=false WHERE principal_id=%s").format(
+            sql.Identifier("allow_" + permission)
+        ),
+        (ALICE.value,),
+    )
+    with pytest.raises(RunUnavailable):
+        if permission == "create":
+            service.create(SCOPE_A, "denied", Workflow.TWO_SPECIALISTS, deadline)
+        elif permission == "claim":
+            service.claim(SCOPE_A, WORKER, 0, 30)
+        elif permission == "advance":
+            service.advance(SCOPE_A, WORKER, 1, 1, RESEARCH)
+        else:
+            service.cancel(SCOPE_A, "denied", 0)
+    if original is None:
+        with pytest.raises(RunUnavailable):
+            service.read(SCOPE_A)
+        assert admin.execute("SELECT count(*) FROM agent_office.run").fetchone() == (0,)
+        assert admin.execute("SELECT count(*) FROM agent_office.run_receipt").fetchone() == (0,)
+    else:
+        assert service.read(SCOPE_A) == original
+        assert admin.execute("SELECT count(*) FROM agent_office.run_receipt").fetchone() == (1,)
+
+
+def test_run_revoked_cancel_receipt_cannot_be_replayed(
+    run_db: tuple[psycopg.Connection, str],
+) -> None:
+    admin, conn = run_db
+    service = DurableRunService(PostgresRunUnitOfWork(conn))
+    service.create(SCOPE_A, "create", Workflow.TWO_SPECIALISTS, db_tick(admin) + 60)
+    canceled = service.cancel(SCOPE_A, "cancel", 0)
+    admin.execute(
+        "UPDATE agent_office.run_grant SET allow_cancel=false WHERE principal_id=%s",
+        (ALICE.value,),
+    )
+    assert service.read(SCOPE_A) == canceled
+    with pytest.raises(RunUnavailable):
+        service.cancel(SCOPE_A, "cancel", 0)
+    assert admin.execute("SELECT count(*) FROM agent_office.run_receipt").fetchone() == (2,)
+
+
+def test_run_fail_transition_persists_without_late_evidence(
+    run_db: tuple[psycopg.Connection, str],
+) -> None:
+    admin, conn = run_db
+    service = DurableRunService(PostgresRunUnitOfWork(conn))
+    service.create(SCOPE_A, "create", Workflow.TWO_SPECIALISTS, db_tick(admin) + 60)
+    service.claim(SCOPE_A, WORKER, 0, 30)
+    prior = service.advance(SCOPE_A, WORKER, 1, 1, RESEARCH)
+    admin.execute(
+        "UPDATE agent_office.run_grant SET allow_advance=false WHERE principal_id=%s",
+        (ALICE.value,),
+    )
+    with pytest.raises(RunUnavailable):
+        service.fail(SCOPE_A, WORKER, 1, 2)
+    assert service.read(SCOPE_A) == prior
+    admin.execute(
+        "UPDATE agent_office.run_grant SET allow_advance=true WHERE principal_id=%s",
+        (ALICE.value,),
+    )
+    failed = service.fail(SCOPE_A, WORKER, 1, 2)
+    assert failed.status is RunStatus.FAILED and failed.lease is None
+    assert failed.evidence == (RESEARCH,) and failed.revision == 3
+    assert DurableRunService(PostgresRunUnitOfWork(conn)).read(SCOPE_A) == failed
+    with pytest.raises(RunConflict):
+        service.advance(SCOPE_A, WORKER, 1, 3, ANALYSIS)
