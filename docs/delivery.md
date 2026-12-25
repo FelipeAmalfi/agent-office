@@ -46,12 +46,12 @@ Backlog versionado, sprints em fatias testáveis; capacidade aprendida após spr
 
 ## Definition of Ready
 
-Requisito ID, objetivo/valor, escopo e não objetivos, critérios de aceite verificáveis, spec/ADR/contrato versionados, owner de branch, dependências, política de dados, risco e orçamento conhecidos, mocks quando necessários.
+Requisito ID, objetivo/valor, escopo e não objetivos, critérios de aceite Given/When/Then por cenário no [catálogo BDD](behavior-catalog.md), positivos/negativos/transições e locators de teste preparados por QA antes de Dev, spec/ADR/contrato versionados, owner de branch, dependências, política de dados, risco e orçamento conhecidos, mocks quando necessários.
 
 ## Definition of Done
 
-Critérios aceitos, testes passando nos pipelines relevantes, arquitetura e política verificadas, reviewer distinto do autor, docs/contrato atualizados, fixture sintética, resultados reproducíveis e riscos explícitos. PR revisado; humano decide merge. Sem alegar rodagem, deploy ou integração que não ocorreu.
+Critérios e cenários BDD rastreados a testes/evidência executada no SHA atual, RED/GREEN/refactor ou N/A executável justificado, testes passando nos pipelines relevantes, arquitetura e política verificadas, reviewer distinto do autor, docs/contrato atualizados, fixture sintética, resultados reproducíveis e riscos explícitos. PR revisado; humano decide merge. Sem alegar rodagem, deploy ou integração que não ocorreu.
 
 ## Handoff mínimo entre ambientes
 
-ID/título da tarefa, base SHA, branch, paths permitidos, links da spec/ADR/contrato, critérios e exemplos, escolhas efetuadas, teste/comandos+resultados, riscos, dependências e próximo passo. Contexto canônico no Git; conversa não é contrato. Mudanças de estado recomeçam da spec/PR, não de memória implícita.
+ID/título da tarefa, base SHA, branch, paths permitidos, links da spec/ADR/contrato, critérios, IDs BDD, exemplos e locators/evidência QA/TDD, escolhas efetuadas, teste/comandos+resultados, riscos, dependências e próximo passo. Contexto canônico no Git; conversa não é contrato. Mudanças de estado recomeçam da spec/PR, não de memória implícita.

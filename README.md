@@ -13,6 +13,7 @@ Escritório de agentes de IA com colaboração visual, automações e desenvolvi
 - [Backlog e sprints](docs/backlog.md)
 - [Segurança, integrações e custos](docs/security-integrations.md)
 - [Qualidade e feedback dogfood](docs/quality.md)
+- [Catálogo de comportamento BDD e testes](docs/behavior-catalog.md)
 - [ADR-0001: separação de aplicações](docs/adr/0001-separate-applications.md)
 - [Contrato OpenAPI experimental](contracts/openapi.yaml)
 - [Backend](backend/README.md) e [Frontend](frontend/README.md)

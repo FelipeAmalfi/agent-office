@@ -2,7 +2,7 @@
 
 ## Entrada e independência
 
-O executor registra ticket, spec/ADR/contrato, critérios de aceite, resultados
+O executor registra ticket, spec/ADR/contrato, critérios de aceite e IDs/locators de cenário [BDD](behavior-catalog.md), resultados
 reais de testes e diff do PR. Um julgador em modelo/sessão independente do
 autor analisa a revisão congelada (SHA de head e base). O parecer deve citar
 esses SHAs, versão da rubrica, evidências por arquivo/linha, riscos, achados
@@ -15,9 +15,9 @@ invalidam o parecer anterior e exigem reavaliação do diff e testes relevantes.
 | Critério | Peso | O que verificar |
 |---|---:|---|
 | Arquitetura e dependências | 25 | Fronteiras, modularidade, ausência de acoplamento não autorizado, lock e origem das dependências |
-| Spec e contrato | 20 | Critérios de aceite, comportamento, compatibilidade de interfaces, ausência de escopo inventado |
+| Spec e contrato | 20 | Critérios Given/When/Then rastreados a requisito e teste, comportamento, compatibilidade de interfaces, ausência de escopo inventado |
 | Segurança | 20 | Menor privilégio, isolamento, validação, ausência de segredos e efeitos externos indevidos |
-| Testes e confiabilidade | 20 | Evidência reproduzível, negativos, falhas e invariantes aplicáveis, comportamento no entrypoint real |
+| Testes e confiabilidade | 20 | Evidência reproduzível por cenário e SHA, positivos/negativos/transições, RED significativo → GREEN/refactor/rerun ou N/A justificado, falhas/invariantes, camada e comportamento no entrypoint real |
 | Manutenibilidade | 10 | Legibilidade, tipos, simplicidade, documentação e mudanças localizadas |
 | Observabilidade e custo | 5 | Sinais operacionais adequados, ausência de exposição de dados, limites de uso e custo quando aplicáveis |
 
@@ -53,7 +53,7 @@ de merge ou deployment.
 
 - Base SHA, head SHA e versão da rubrica.
 - Identidade/sessão do julgador independente (rótulo, sem dados privados).
-- Comandos de teste/CI executados, resultados e lacunas.
+- IDs BDD e locators, Given/When/Then, ambiente e camada; comandos de teste/CI executados, resultados e lacunas. Prova histórica não comprova execução no SHA atual; docs-only justifica N/A executável sem RED fictício.
 - Tabela de notas por critério, pesos aplicáveis, N/A com justificativa.
 - Achados (severidade, arquivo/linha, risco, evidência e ação).
 - Veredito `PASS`, `REWORK` ou `BLOCKED`, ciclo (1–3) e risco residual.

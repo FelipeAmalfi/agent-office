@@ -16,6 +16,8 @@ Futuro: editor de workflows visual, vistas adicionais, exportações e integraç
 
 ## Stories iniciais
 
+Aceites dos recortes entregues e lacunas estão no [catálogo BDD](behavior-catalog.md). Cada novo AO (inclusive AO-109 e AO-205) deve ter cenários Given/When/Then e locators QA antes de Dev, sem inferir que a story inteira foi entregue pela execução de uma fatia.
+
 - EO-01 sessão/Space e orçamento (S1)
 - EO-02 delegação de dois especialistas com evidências (S2)
 - EO-03 prioridades e feedback (S3)
