@@ -9,17 +9,36 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 LINE = re.compile(
-    r"([A-Za-z0-9_.-]+)==([A-Za-z0-9_.+!-]+) --hash=sha256:([0-9a-f]{64})"
+    r"([A-Za-z0-9][A-Za-z0-9_.-]*)==([0-9][A-Za-z0-9_.+!-]*) --hash=sha256:([0-9a-f]{64})"
 )
 
 
+_PYPI_METADATA = re.compile(
+    r"https://pypi[.]org/pypi/[A-Za-z0-9][A-Za-z0-9_.-]*/[0-9][A-Za-z0-9_.+!-]*/json"
+)
+_OSV_QUERY = "https://api.osv.dev/v1/querybatch"
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("Metadata redirects forbidden")
+
+
+_OPENER = urllib.request.build_opener(NoRedirect())
+
+
 def metadata(url: str, body: bytes | None = None) -> dict:
+    if not (
+        (_PYPI_METADATA.fullmatch(url) and body is None)
+        or (url == _OSV_QUERY and body is not None)
+    ):
+        raise ValueError("Only exact public PyPI metadata or OSV querybatch is allowed")
     request = urllib.request.Request(
         url, data=body, headers={"Content-Type": "application/json"} if body else {}
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
+    with _OPENER.open(request, timeout=30) as response:
         if response.url != url:
-            raise ValueError("Unexpected metadata redirect")
+            raise ValueError("Unexpected metadata endpoint")
         return json.load(response)
 
 

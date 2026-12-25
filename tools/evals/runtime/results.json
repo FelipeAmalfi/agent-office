@@ -173,5 +173,83 @@
       "locked_package_count": 89,
       "compressed_selected_wheel_bytes": 217020824
     }
-  ]
+  ],
+  "guard_rework_smoke": {
+    "sample_count_per_engine": 1,
+    "purpose": "Verify behavior after exact private HOME and environment guards; not included in original n=3 medians.",
+    "engines": [
+      {
+        "engine": "baseline",
+        "samples": [
+          {
+            "wall_ms": [
+              47.73,
+              56.12,
+              61.25
+            ],
+            "max_rss_kib_noncrash": 17012,
+            "checkpoint_bytes": 12288,
+            "research_calls": 1,
+            "effect_attempts": 2,
+            "logical_effects": 1,
+            "recovery_strategy": "app_state_machine",
+            "native_recovery_error": null
+          }
+        ],
+        "median_cold_total_ms": 165.1,
+        "median_peak_rss_kib_noncrash": 17012,
+        "guards": "PASS (application-owned scope, approval, lease, fencing, cancellation, process timeout)",
+        "configured_model_calls": 0,
+        "isolated_loopback_only": true
+      },
+      {
+        "engine": "langgraph",
+        "samples": [
+          {
+            "wall_ms": [
+              2143.73,
+              2006.42,
+              1990.16
+            ],
+            "max_rss_kib_noncrash": 79296,
+            "checkpoint_bytes": 28672,
+            "research_calls": 1,
+            "effect_attempts": 2,
+            "logical_effects": 1,
+            "recovery_strategy": "native_checkpoint",
+            "native_recovery_error": null
+          }
+        ],
+        "median_cold_total_ms": 6140.31,
+        "median_peak_rss_kib_noncrash": 79296,
+        "guards": "PASS (application-owned scope, approval, lease, fencing, cancellation, process timeout)",
+        "configured_model_calls": 0,
+        "isolated_loopback_only": true
+      },
+      {
+        "engine": "crewai",
+        "samples": [
+          {
+            "wall_ms": [
+              4222.66,
+              3166.84,
+              3646.25
+            ],
+            "max_rss_kib_noncrash": 239220,
+            "checkpoint_bytes": 28672,
+            "research_calls": 2,
+            "effect_attempts": 2,
+            "logical_effects": 1,
+            "recovery_strategy": "app_replay_after_pending_consumed",
+            "native_recovery_error": "No pending feedback found"
+          }
+        ],
+        "median_cold_total_ms": 11035.75,
+        "median_peak_rss_kib_noncrash": 239220,
+        "guards": "PASS (application-owned scope, approval, lease, fencing, cancellation, process timeout)",
+        "configured_model_calls": 0,
+        "isolated_loopback_only": true
+      }
+    ]
+  }
 }

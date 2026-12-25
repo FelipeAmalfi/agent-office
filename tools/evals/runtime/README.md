@@ -30,7 +30,8 @@ confirmada e registrada com essa limitação. cel-python 0.5.0 Apache-2.0
 confirmado em arquivo LICENSE do wheel verificado por SHA256.
 
 Revalide antes de cada instalação: o comando `--refresh` acessa apenas
-metadata pública de versões exatas no PyPI e OSV, não executa frameworks,
+metadata pública de versões exatas no PyPI e OSV, allowlist HTTPS exata,
+recusa redirecionamento antes de seguir, não executa frameworks,
 não pede credenciais e falha se advisory ou integridade divergem. Não
 confundir auditoria de dependência com execução da prova, que é offline.
 
@@ -38,6 +39,7 @@ confundir auditoria de dependência com execução da prova, que é offline.
 cd tools/evals/runtime
 python check_audit.py langgraph --refresh
 python check_audit.py crewai --refresh
+python -m unittest -v test_guards
 ```
 
 Se falhar, pare; não desative hash, scanner, isolamento ou licenças.
@@ -60,9 +62,11 @@ uv pip check --python "$CR/venv/bin/python"
 
 Após instalação, use namespace de rede isolado; se indisponível,
 **não execute** sem isolamento alternativo revisado. `run.py` recusa
-interfaces além de loopback ou variáveis ambientes fora da allowlist.
-HOME temporário separado, sem .env, tokens, usuário real, prompt ou
-credencial. Telemetria desabilitada e strict msgpack ativado; a separação
+interfaces além de loopback, variáveis ambientes fora da allowlist ou
+flags diferentes dos valores exatos abaixo. HOME deve ser diretório real
+(caminho canônico absoluto, sem symlink), do uid atual, modo 0700 e vazio
+no início do orquestrador; fases subsequentes podem escrever nesse HOME
+privado. Sem .env, tokens, usuário real, prompt ou credencial. Telemetria desabilitada e strict msgpack ativado; a separação
 de rede impede egress mesmo se uma biblioteca tentar emitir telemetria.
 Não é sandbox de filesystem para executar código hostil: os pacotes são
 tratados como dependência confiável revisada, apenas fixture sintética.
@@ -96,4 +100,6 @@ concorrência usa duas threads/conexões SQLite, fencing lógico,
 revogação antes do efeito e timeout de subprocesso genérico. Não valida
 cancellation dentro de um provider ou lease distribuído PostgreSQL.
 `results.json` guarda somente medidas numéricas/sintéticas; logs brutos
-não foram guardados. Ver [ADR-0005](../../../docs/adr/0005-runtime-proof.md).
+não foram guardados. A seção guard_rework_smoke guarda nova amostra por
+motor após endurecer HOME/flags/redirecionamento, separada das medianas
+originais n=3. Ver [ADR-0005](../../../docs/adr/0005-runtime-proof.md).

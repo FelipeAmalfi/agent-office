@@ -36,6 +36,13 @@ sequencial, cada amostra banco SQLite temporário e três processos novos
 (start, crash depois do commit, recuperação). O namespace de rede
 `unshare -Urn` foi usado e o harness verificou somente interface loopback;
 env limpo e HOME temporário, sem credenciais e telemetria desabilitada.
+O rework acrescentou validação de HOME canônico real, vazio no início,
+uid atual e modo 0700, flags ambientais exatas e metadata HTTPS allowlist
+sem redirecionamentos. Cinco regressões sintéticas de uso indevido passaram.
+Nova prova n=1 por runtime com os guards endurecidos reproduziu resultados
+funcionais: baseline 165,10 ms, LangGraph 6.140,31 ms, CrewAI 11.035,75 ms,
+registrada separadamente em results.json. As medianas seguintes permanecem
+da rodada original n=3, sem combinar amostras.
 Nenhuma invocação de provedor/modelo configurada, download de modelo,
 tool real ou pagamento. Duas funções determinísticas simulam especialistas
 (pesquisa e síntese); não é comparação de qualidade de LLM ou Crew real.

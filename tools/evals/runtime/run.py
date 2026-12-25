@@ -142,7 +142,7 @@ def main():
     parser.add_argument("engine", choices=("baseline", "langgraph", "crewai"))
     parser.add_argument("--repeats", type=int, choices=(1, 3, 5), default=3)
     arg = parser.parse_args()
-    if not isolated():
+    if not isolated(require_empty_home=True):
         raise SystemExit(
             "Run under isolated network namespace and scrubbed environment"
         )

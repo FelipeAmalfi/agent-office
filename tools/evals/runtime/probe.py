@@ -5,7 +5,9 @@ import json
 import os
 import resource
 import sqlite3
+import stat
 import sys
+from collections.abc import Mapping
 from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import TypedDict
@@ -332,27 +334,53 @@ def worker(
     )
 
 
-def isolated() -> bool:
+_REQUIRED_ENV = {
+    "PATH": "/usr/bin:/bin",
+    "LANG": "C.UTF-8",
+    "PYTHONNOUSERSITE": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "LANGSMITH_TRACING": "false",
+    "LANGCHAIN_TRACING_V2": "false",
+    "LANGGRAPH_STRICT_MSGPACK": "true",
+    "OTEL_SDK_DISABLED": "true",
+    "CREWAI_DISABLE_TELEMETRY": "true",
+}
+
+
+def safe_environment(values: Mapping[str, str], *, require_empty_home: bool) -> bool:
+    """Check private, owned real HOME and strict evaluation-only environment."""
+    if set(values) != set(_REQUIRED_ENV) | {"HOME"}:
+        return False
+    if any(values.get(name) != value for name, value in _REQUIRED_ENV.items()):
+        return False
+    try:
+        home = Path(values["HOME"])
+        if not home.is_absolute() or home.resolve(strict=True) != home:
+            return False
+        details = home.lstat()
+        if (
+            not stat.S_ISDIR(details.st_mode)
+            or details.st_uid != os.getuid()
+            or stat.S_IMODE(details.st_mode) != 0o700
+        ):
+            return False
+        return not require_empty_home or not any(home.iterdir())
+    except (OSError, ValueError, RuntimeError):
+        return False
+
+
+def isolated(*, require_empty_home: bool = False) -> bool:
     # Refuse execution where non-loopback network interfaces are visible.
-    allowed = {
-        "PATH",
-        "HOME",
-        "LANG",
-        "LC_ALL",
-        "LC_CTYPE",
-        "PYTHONNOUSERSITE",
-        "PYTHONDONTWRITEBYTECODE",
-        "LANGSMITH_TRACING",
-        "LANGCHAIN_TRACING_V2",
-        "LANGGRAPH_STRICT_MSGPACK",
-        "OTEL_SDK_DISABLED",
-        "CREWAI_DISABLE_TELEMETRY",
-    }
-    interfaces = {
-        line.split(":", 1)[0].strip()
-        for line in Path("/proc/net/dev").read_text().splitlines()[2:]
-    }
-    return interfaces == {"lo"} and set(os.environ) <= allowed and "HOME" in os.environ
+    try:
+        interfaces = {
+            line.split(":", 1)[0].strip()
+            for line in Path("/proc/net/dev").read_text().splitlines()[2:]
+        }
+    except OSError:
+        return False
+    return interfaces == {"lo"} and safe_environment(
+        os.environ, require_empty_home=require_empty_home
+    )
 
 
 if __name__ == "__main__":
