@@ -9,7 +9,11 @@
 - Evals: cenários de qualidade de classificação e pesquisa com fontes, rejeição de instruções externas, sem ampliação de permissões, aprovação de payload, controle de custo e recuperação.
 - Ferramentas/skills são candidatas; revisar origem/licença, escolher versão fixada e somente instalar depois de aprovação. Não copiar coleções indiscriminadamente.
 
-Separar GitHub Actions por app, sem dependências de build cruzadas. Jobs e manifests ainda **não existem**, pois este PR é documental. Resultado de testes não executados deve aparecer como não executado, nunca como aprovado.
+Separar GitHub Actions por app, sem dependências de build cruzadas. Jobs e manifests ainda **não existem**, pois este PR é documental. Resultado de testes não executados deve aparecer como não executado, nunca como aprovado. Antes da implementação, `main` e `develop` devem exigir PR com aprovação humana independente, sem push/force push direto; nenhuma proteção é considerada efetiva sem verificação no host.
+
+## Integração e status checks
+
+Padrão Git Flow: features/fixes/docs → develop; release/develop→main e hotfix/main→main; backmerge obrigatório main→develop. Ver [Git Flow](git-flow.md). Backend e frontend mantêm workflows separados, mas checks obrigatórios precisam emitir resultados determinísticos em todos os PRs relevantes. Configure gates estáveis (`backend-gate`, `frontend-gate`, `contracts-gate`, `security-gate`) somente depois de comprovadamente executados no GitHub. Jobs específicos de path podem ser pulados, gate nunca deve desaparecer; ele valida sucesso ou ausência intencional de alteração conforme classificação verificável. Alteração de `contracts/**` aciona ambos os builds. Sem declarar gates futuros como ativos. Ao liberar release/hotfix, testes completos, segurança, contrato e regressões integradas são exigidos, mais aprovação humana e backmerge rastreável.
 
 ## Dogfood: teste do produto com o próprio fluxo de desenvolvimento
 
@@ -35,4 +39,4 @@ Separar GitHub Actions por app, sem dependências de build cruzadas. Jobs e mani
 
 ## Revisões e aprovação humana
 
-O autor do código não é seu único revisor. Guardian valida arquitetura/ADR/contrato, QA valida critérios/evidência, AppSec checa risco e política. Felipe (mantenedor humano) decide merge e deployment. PR não autorizado a lançar serviço ou mudança externa. Sem auto-merge. Proteção de branch e required checks serão propostas de configuração futura, não estão sendo alteradas neste PR.
+O autor do código não é seu único revisor. Guardian valida arquitetura/ADR/contrato, QA valida critérios/evidência, AppSec checa risco e política. Felipe (mantenedor humano) decide merge e deployment. PR não autorizado a lançar serviço ou mudança externa. Sem auto-merge, sem autoaprovação do autor. A ativação real das proteções se confirma no repositório; nenhuma configuração do host é alterada por este documento. Status checks entram na configuração somente após existir e reportar corretamente seu resultado.
