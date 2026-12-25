@@ -82,6 +82,22 @@ a:focus-visible, button:focus-visible, h1:focus-visible, input:focus-visible, se
 .badge--neutral { background: #eef0f1; color: #4b5a6e; }
 .badge--warn { background: #fff0db; color: #8a4a0c; }
 .badge--bad { background: #fbe9e5; color: #994131; }
+.badge--good { background: #e0f3ea; color: #14613f; }
+.run-summary { margin-bottom: 16px; }
+.run-summary dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; margin: 0; }
+.run-summary dt, .run-facts dt { color: var(--muted); font-size: 12px; font-weight: 650; }
+.run-summary dd { margin: 2px 0 0; font-size: 24px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.runs-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.run-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.run-row { width: 100%; min-height: 48px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: inherit; font-weight: 650; text-align: left; }
+.run-row:hover { background: #f1f5fc; }
+.run-row[aria-pressed='true'] { background: var(--light-blue); border-color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
+.run-name { min-width: 0; overflow-wrap: anywhere; }
+.run-facts { display: grid; gap: 10px; margin: 14px 0; }
+.run-facts dd { margin: 2px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.panel h3 { font-size: 15px; margin: 18px 0 8px; }
+.run-steps { margin: 0; padding-left: 22px; display: grid; gap: 10px; }
+.run-steps p { margin: 2px 0 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
 .session-notice { max-width: 640px; }
 .session-notice__next { border-top: 1px solid var(--line); padding-top: 14px; margin-bottom: 0; }
 .space-name { overflow-wrap: anywhere; }
@@ -99,7 +115,7 @@ a:focus-visible, button:focus-visible, h1:focus-visible, input:focus-visible, se
 .panel > .field-help { margin: 6px 0 0; font-size: 13px; }
 @media (max-width: 1040px) {
   .shell { grid-template-columns: 78px 192px minmax(0, 1fr); }
-  .home-grid, .budget-grid { grid-template-columns: minmax(0, 1fr); }
+  .home-grid, .budget-grid, .runs-grid { grid-template-columns: minmax(0, 1fr); }
   .secondary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {

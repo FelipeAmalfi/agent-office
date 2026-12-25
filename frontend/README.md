@@ -61,12 +61,19 @@ Para vê-los, rode `npm run dev` e abra `http://localhost:5173/demo.html`. Uma f
 
 Evidências e limites em [docs/evidence/AO-204](docs/evidence/AO-204/README.md).
 
+## Mission Control (AO-205)
+
+`/#/execucoes` mostra lista e detalhe de execuções, somente leitura. **Não existe API de execuções**, então o app real informa indisponibilidade e nunca simula atividade. Para ver os estados sintéticos, use os seletores "Estado" e "Execuções" em `demo.html`.
+
+Evidências e limites em [docs/evidence/AO-205](docs/evidence/AO-205/README.md).
+
 ## Estrutura
 
 - `src/app/`: composição, catálogo de rotas, shell de navegação.
 - `src/features/home/`: primeira fatia, dashboard/mesa sem dados de domínio.
 - `src/features/session/`: estados de sessão/autorização e Space em uso.
 - `src/features/budget/`: preferência de orçamento, com valores exatos em centavos.
+- `src/features/mission-control/`: lista, detalhe e regras de exibição de execuções.
 - `src/demo/` e `demo.html`: estados sintéticos para testes e demonstração; fora do build de produção.
 - `src/components/`: controles compartilhados, ícones e estados vazios.
 - `src/api/`: clientes tipados de liveness e de leitura de Space; futuros clientes seguirão OpenAPI/SSE.

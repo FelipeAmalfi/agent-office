@@ -6,6 +6,8 @@ import { ConnectionStatus } from '../components/ConnectionStatus';
 import { EmptyState } from '../components/EmptyState';
 import { BudgetPage } from '../features/budget/BudgetPage';
 import { Home } from '../features/home/Home';
+import { MissionControlPage } from '../features/mission-control/MissionControlPage';
+import { RUNS_UNAVAILABLE, type RunsState } from '../features/mission-control/runs';
 import { SessionPage } from '../features/session/SessionPage';
 import { SESSION_UNAVAILABLE, type SessionState } from '../features/session/session';
 
@@ -20,18 +22,26 @@ function PagePlaceholder({ page }: { readonly page: NavigationPage }) {
 interface AppProps {
   readonly apiBaseUrl?: string;
   readonly session?: SessionState;
+  readonly runs?: RunsState;
 }
 
-function PageContent({ page, session }: { readonly page: NavigationPage; readonly session: SessionState }) {
+interface PageContentProps {
+  readonly page: NavigationPage;
+  readonly session: SessionState;
+  readonly runs: RunsState;
+}
+
+function PageContent({ page, session, runs }: PageContentProps) {
   switch (page.path) {
     case '/': return <Home />;
+    case '/execucoes': return <MissionControlPage session={session} runs={runs} />;
     case '/sessao': return <SessionPage session={session} />;
     case '/orcamento': return <BudgetPage session={session} />;
     default: return <PagePlaceholder page={page} />;
   }
 }
 
-export function App({ apiBaseUrl, session = SESSION_UNAVAILABLE }: AppProps) {
+export function App({ apiBaseUrl, session = SESSION_UNAVAILABLE, runs = RUNS_UNAVAILABLE }: AppProps) {
   const { pathname } = useLocation();
   const match = findNavigationMatch(pathname);
   const section = match?.section;
@@ -86,7 +96,7 @@ export function App({ apiBaseUrl, session = SESSION_UNAVAILABLE }: AppProps) {
           </div>
           <Routes>
             {sections.flatMap((item) => item.pages).map((item) => (
-              <Route key={item.path} path={item.path} element={<PageContent page={item} session={session} />} />
+              <Route key={item.path} path={item.path} element={<PageContent page={item} session={session} runs={runs} />} />
             ))}
             <Route path="*" element={<div className="panel"><EmptyState title="Endereço não encontrado">Selecione uma página do menu ou volte para Hoje.</EmptyState><Link className="button button--primary" to="/">Voltar para Hoje</Link></div>} />
           </Routes>
