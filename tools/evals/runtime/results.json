@@ -1,0 +1,255 @@
+{
+  "date": "2026-12-25",
+  "environment": {
+    "platform": "Linux x86_64",
+    "python": "3.12.16",
+    "execution": "single cloud executor, network namespace loopback only",
+    "sample_count_per_engine": 3,
+    "wall_scope": "cold child processes start, crash-after-effect, restart; excludes install and common policy tests",
+    "rss_scope": "peak noncrash child, KiB; intentional crash does not report RSS",
+    "checkpoint_scope": "end-of-trial SQLite checkpoint bytes, excludes common ledger",
+    "cost_scope": "synthetic local CPU/RAM/storage, no configured model/provider"
+  },
+  "engines": [
+    {
+      "engine": "baseline",
+      "samples": [
+        {
+          "wall_ms": [
+            61.13,
+            61.14,
+            47.92
+          ],
+          "max_rss_kib_noncrash": 17024,
+          "checkpoint_bytes": 12288,
+          "research_calls": 1,
+          "effect_attempts": 2,
+          "logical_effects": 1,
+          "recovery_strategy": "app_state_machine",
+          "native_recovery_error": null
+        },
+        {
+          "wall_ms": [
+            38.56,
+            45.58,
+            41.6
+          ],
+          "max_rss_kib_noncrash": 17024,
+          "checkpoint_bytes": 12288,
+          "research_calls": 1,
+          "effect_attempts": 2,
+          "logical_effects": 1,
+          "recovery_strategy": "app_state_machine",
+          "native_recovery_error": null
+        },
+        {
+          "wall_ms": [
+            37.63,
+            37.2,
+            34.25
+          ],
+          "max_rss_kib_noncrash": 17024,
+          "checkpoint_bytes": 12288,
+          "research_calls": 1,
+          "effect_attempts": 2,
+          "logical_effects": 1,
+          "recovery_strategy": "app_state_machine",
+          "native_recovery_error": null
+        }
+      ],
+      "median_cold_total_ms": 125.74,
+      "median_peak_rss_kib_noncrash": 17024,
+      "guards": "PASS (application-owned scope, approval, lease, fencing, cancellation, process timeout)",
+      "configured_model_calls": 0,
+      "isolated_loopback_only": true,
+      "locked_package_count": 0,
+      "compressed_selected_wheel_bytes": 0
+    },
+    {
+      "engine": "langgraph",
+      "samples": [
+        {
+          "wall_ms": [
+            2335.2,
+            2357.63,
+            2266.56
+          ],
+          "max_rss_kib_noncrash": 79372,
+          "checkpoint_bytes": 28672,
+          "research_calls": 1,
+          "effect_attempts": 2,
+          "logical_effects": 1,
+          "recovery_strategy": "native_checkpoint",
+          "native_recovery_error": null
+        },
+        {
+          "wall_ms": [
+            2289.82,
+            1860.3,
+            2402.31
+          ],
+          "max_rss_kib_noncrash": 79556,
+          "checkpoint_bytes": 28672,
+          "research_calls": 1,
+          "effect_attempts": 2,
+          "logical_effects": 1,
+          "recovery_strategy": "native_checkpoint",
+          "native_recovery_error": null
+        },
+        {
+          "wall_ms": [
+            1966.76,
+            1642.04,
+            2054.97
+          ],
+          "max_rss_kib_noncrash": 79684,
+          "checkpoint_bytes": 28672,
+          "research_calls": 1,
+          "effect_attempts": 2,
+          "logical_effects": 1,
+          "recovery_strategy": "native_checkpoint",
+          "native_recovery_error": null
+        }
+      ],
+      "median_cold_total_ms": 6552.43,
+      "median_peak_rss_kib_noncrash": 79556,
+      "guards": "PASS (application-owned scope, approval, lease, fencing, cancellation, process timeout)",
+      "configured_model_calls": 0,
+      "isolated_loopback_only": true,
+      "locked_package_count": 41,
+      "compressed_selected_wheel_bytes": 14830216
+    },
+    {
+      "engine": "crewai",
+      "samples": [
+        {
+          "wall_ms": [
+            3568.14,
+            2819.34,
+            3706.68
+          ],
+          "max_rss_kib_noncrash": 238832,
+          "checkpoint_bytes": 28672,
+          "research_calls": 2,
+          "effect_attempts": 2,
+          "logical_effects": 1,
+          "recovery_strategy": "app_replay_after_pending_consumed",
+          "native_recovery_error": "No pending feedback found"
+        },
+        {
+          "wall_ms": [
+            3916.44,
+            3465.58,
+            3532.14
+          ],
+          "max_rss_kib_noncrash": 239220,
+          "checkpoint_bytes": 28672,
+          "research_calls": 2,
+          "effect_attempts": 2,
+          "logical_effects": 1,
+          "recovery_strategy": "app_replay_after_pending_consumed",
+          "native_recovery_error": "No pending feedback found"
+        },
+        {
+          "wall_ms": [
+            3964.62,
+            3084.3,
+            3716.0
+          ],
+          "max_rss_kib_noncrash": 239296,
+          "checkpoint_bytes": 28672,
+          "research_calls": 2,
+          "effect_attempts": 2,
+          "logical_effects": 1,
+          "recovery_strategy": "app_replay_after_pending_consumed",
+          "native_recovery_error": "No pending feedback found"
+        }
+      ],
+      "median_cold_total_ms": 10764.92,
+      "median_peak_rss_kib_noncrash": 239220,
+      "guards": "PASS (application-owned scope, approval, lease, fencing, cancellation, process timeout)",
+      "configured_model_calls": 0,
+      "isolated_loopback_only": true,
+      "locked_package_count": 89,
+      "compressed_selected_wheel_bytes": 217020824
+    }
+  ],
+  "guard_rework_smoke": {
+    "sample_count_per_engine": 1,
+    "purpose": "Verify behavior after exact private HOME and environment guards; not included in original n=3 medians.",
+    "engines": [
+      {
+        "engine": "baseline",
+        "samples": [
+          {
+            "wall_ms": [
+              47.73,
+              56.12,
+              61.25
+            ],
+            "max_rss_kib_noncrash": 17012,
+            "checkpoint_bytes": 12288,
+            "research_calls": 1,
+            "effect_attempts": 2,
+            "logical_effects": 1,
+            "recovery_strategy": "app_state_machine",
+            "native_recovery_error": null
+          }
+        ],
+        "median_cold_total_ms": 165.1,
+        "median_peak_rss_kib_noncrash": 17012,
+        "guards": "PASS (application-owned scope, approval, lease, fencing, cancellation, process timeout)",
+        "configured_model_calls": 0,
+        "isolated_loopback_only": true
+      },
+      {
+        "engine": "langgraph",
+        "samples": [
+          {
+            "wall_ms": [
+              2143.73,
+              2006.42,
+              1990.16
+            ],
+            "max_rss_kib_noncrash": 79296,
+            "checkpoint_bytes": 28672,
+            "research_calls": 1,
+            "effect_attempts": 2,
+            "logical_effects": 1,
+            "recovery_strategy": "native_checkpoint",
+            "native_recovery_error": null
+          }
+        ],
+        "median_cold_total_ms": 6140.31,
+        "median_peak_rss_kib_noncrash": 79296,
+        "guards": "PASS (application-owned scope, approval, lease, fencing, cancellation, process timeout)",
+        "configured_model_calls": 0,
+        "isolated_loopback_only": true
+      },
+      {
+        "engine": "crewai",
+        "samples": [
+          {
+            "wall_ms": [
+              4222.66,
+              3166.84,
+              3646.25
+            ],
+            "max_rss_kib_noncrash": 239220,
+            "checkpoint_bytes": 28672,
+            "research_calls": 2,
+            "effect_attempts": 2,
+            "logical_effects": 1,
+            "recovery_strategy": "app_replay_after_pending_consumed",
+            "native_recovery_error": "No pending feedback found"
+          }
+        ],
+        "median_cold_total_ms": 11035.75,
+        "median_peak_rss_kib_noncrash": 239220,
+        "guards": "PASS (application-owned scope, approval, lease, fencing, cancellation, process timeout)",
+        "configured_model_calls": 0,
+        "isolated_loopback_only": true
+      }
+    ]
+  }
+}
