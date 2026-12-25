@@ -101,3 +101,16 @@ Neste slice, a única rota HTTP continua `/health` pública. Autenticação real
 endpoints protegidos e persistência consistente seguem para próximas fatias
 após definição de ADR e validação de fronteiras. Não exponha o caso de uso
 diretamente enquanto não houver autenticação e autorização verificadas.
+
+## Fronteira de autenticação (AO-103; EO-01 / EO-11)
+
+Primeira implementação offline de verificação de JWT de acesso e associação
+confiável (issuer, subject) → PrincipalId, descrita em
+[ADR-0002](../docs/adr/0002-authentication-boundary.md). RS256, chave pública
+RSA e configuração explícita; PyJWT/cryptography pinados e lock atualizado.
+Mensagens de erro genéricas e nenhuma associação automática. O case
+`Authenticate` recebe o token, não um actor ID vindo do cliente. Testes usam
+somente chaves efêmeras e fixtures sintéticas. O adapter não faz login/JWKS
+remoto nem provisiona identidade; replay prevention, rotação, TLS, integração
+HTTP e storage real são pendentes. A única rota HTTP permanece `/health`;
+nenhum endpoint protegido é exposto.
