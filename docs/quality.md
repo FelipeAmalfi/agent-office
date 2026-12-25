@@ -21,7 +21,7 @@ Padrão Git Flow: features/fixes/docs → develop; release/develop→main e hotf
 2. Simular no próprio Office quando o slice existir; captar falha de UX, evidência ou contradição de spec.
 3. Revisor independente reproduz em fixture e anota versão, passos, comportamento observado/esperado, impacto e risco.
 4. Classificar bug, melhoria, dívida ou lacuna de requisito; atualizar backlog com aceite.
-5. Implementar correção em branch própria, PR com teste que falha antes/passa depois quando viável, revisar, executar CI.
+5. QA prepara teste de regressão RED antes do fix; Dev reproduz em branch própria, implementa GREEN, refatora, reexecuta e abre PR com evidências, revisão independente e CI. Se reprodução insegura/impossível, registrar impedimento e escalar; doc-only/spike justifica N/A sem evidência inventada.
 6. Humano aprova merge, roda nova demo e registra métrica; atualizar spec/ADR e feedback sem modificar automaticamente permissões/LLM em produção.
 
 ## Cenários críticos
@@ -40,3 +40,9 @@ Padrão Git Flow: features/fixes/docs → develop; release/develop→main e hotf
 ## Revisões e aprovação humana
 
 O autor do código não é seu único revisor. Guardian valida arquitetura/ADR/contrato, QA valida critérios/evidência, AppSec checa risco e política. Felipe (mantenedor humano) decide merge e deployment. PR não autorizado a lançar serviço ou mudança externa. Sem auto-merge, sem autoaprovação do autor. A ativação real das proteções se confirma no repositório; nenhuma configuração do host é alterada por este documento. Status checks entram na configuração somente após existir e reportar corretamente seu resultado.
+
+## QA test-first e TDD (Red-Green-Refactor)
+
+**Proposta de processo AO-016:** trabalhar test-first em toda fatia executável. Product+QA independente co-desenham critérios positivos, negativos e transições **antes de Dev codificar**, com [matriz de modos de falha e lições](engineering-lessons.md). Guardian valida contrato, invariantes/riscos e testes aplicáveis; QA escreve casos/fixtures antes e compartilha patch ou handoff em isolamento. Dev verifica a falha significativa (RED no comportamento ausente, não falha de dependência/setup), implementa o mínimo para GREEN, refatora preservando comportamento e reexecuta. Bugs/rework começam com regressão RED reproduzível do defeito; depois GREEN, negativos e revisão dos guards. Nunca fabricar RED, alterar teste para mascarar bug ou commitar build deliberadamente quebrado em main/develop. Guardar evidência do RED e GREEN (comando, estado/base/head SHA, resultado, ambiente), sanitizada e sem segredo. A execução final no SHA atual deve passar os checks reais e revisão independente de QA/AppSec/Guardian/AI Judge; aprovação técnica não autoriza merge.
+
+Ready exige aceite por requisito/estado, adversarial e N/A justificado, plano teste unitário/contrato/integração/E2E proporcional ao risco; não porcentagem de cobertura arbitrária. Doc-only e spikes exploratórios declaram N/A de ciclo executável com motivo, hipótese e critérios de prova definidos primeiro, sem fingir execução. Em integração, usar falhas realistas com fixture sintética, serviço/processo próprio e isolado quando necessário; nenhum efeito externo, dado real ou segredo. Distinguir mock de prova live (HTTP/DB/browser) e residual não testado. CI verde é necessário, não garante ausência de lacuna. QA posterior verifica de forma independente e rework volta ao RED; registro episódico no ledger só vira proposta de regra por revisão e autorização humana. Processo de engenharia não concede permissões ao sistema nem introduz enforcement automático.
