@@ -1,9 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 
 const cwd = resolve(import.meta.dirname, '..');
+const fixturePath = process.env.AO_BROWSER_FIXTURE;
+if (!fixturePath) throw new Error('Private browser fixture path missing');
 export default defineConfig({
   testDir: './space',
+  outputDir: resolve(dirname(fixturePath), 'results'),
   workers: 1,
   timeout: 45000,
   globalTimeout: 120000,

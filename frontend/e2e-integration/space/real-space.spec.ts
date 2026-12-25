@@ -91,7 +91,7 @@ test('signed expired JWT: approved browser can read exact WWW-Authenticate chall
   const expired = await raw(page, A, fixture.tokens.expired, authProblem);
   expect(expired.status).toBe(401);
   expect(expired.noStore && expired.problem && expired.exactBody).toBe(true);
-  // RED at this line on unmodified backend: Fetch hides the non-safelisted response header.
+  // Observed RED on test-only head: Fetch hid this non-safelisted response header.
   expect(expired.challenge).toBe('Bearer');
   for (const token of [null, fixture.tokens.inactive]) {
     const response = await raw(page, A, token, authProblem);

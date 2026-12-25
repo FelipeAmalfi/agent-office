@@ -17,7 +17,7 @@ let server: Server;
 let origin: string;
 let seen: Seen[];
 let replies: Record<string, Reply>;
-/** The current FastAPI CORS setup does not expose WWW-Authenticate, so false matches it. */
+/** Preserve the adversarial hidden-challenge regression even though AO-107 exposes it. */
 let exposeChallenge: boolean;
 
 const space = (id: string, displayName: string): Reply => (response) => {

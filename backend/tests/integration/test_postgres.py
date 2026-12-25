@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -505,31 +506,32 @@ def test_real_browser_space_flow(
         "PYTHONNOUSERSITE": "1",
         "PYTHONUTF8": "1",
     }
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
-        api = f"http://127.0.0.1:{port}"
-        fd = os.open(fixture, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump({"api": api, "tokens": tokens}, handle)
-        process = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "uvicorn",
-                "app.main:create_app",
-                "--factory",
-                "--fd",
-                str(sock.fileno()),
-                "--no-access-log",
-                "--no-proxy-headers",
-            ],
-            pass_fds=(sock.fileno(),),
-            env={**base_env, **source},
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-        )
+    process: subprocess.Popen[bytes] | None = None
     try:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+            api = f"http://127.0.0.1:{port}"
+            fd = os.open(fixture, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump({"api": api, "tokens": tokens}, handle)
+            process = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "uvicorn",
+                    "app.main:create_app",
+                    "--factory",
+                    "--fd",
+                    str(sock.fileno()),
+                    "--no-access-log",
+                    "--no-proxy-headers",
+                ],
+                pass_fds=(sock.fileno(),),
+                env={**base_env, **source},
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            )
         with httpx.Client(base_url=api, timeout=1, trust_env=False) as client:
             for _ in range(100):
                 if process.poll() is not None:
@@ -592,17 +594,22 @@ def test_real_browser_space_flow(
         print(output.decode(errors="replace"))
         assert browser.returncode == 0, "Real browser Space assertions failed"
     finally:
-        fixture.unlink(missing_ok=True)
-        if process.poll() is None:
-            process.terminate()
         try:
-            logs, _ = process.communicate(timeout=10)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            logs, _ = process.communicate(timeout=5)
-            pytest.fail("Owned browser API did not shut down gracefully", pytrace=False)
-        if any(
-            value.encode() in logs
-            for value in (*tokens.values(), source["AGENT_OFFICE_DB_PASSWORD"])
-        ):
-            pytest.fail("API log contained protected fixture data", pytrace=False)
+            if process is not None:
+                if process.poll() is None:
+                    process.terminate()
+                try:
+                    logs, _ = process.communicate(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    logs, _ = process.communicate(timeout=5)
+                    pytest.fail("Owned browser API did not shut down gracefully", pytrace=False)
+                if any(
+                    value.encode() in logs
+                    for value in (*tokens.values(), source["AGENT_OFFICE_DB_PASSWORD"])
+                ):
+                    pytest.fail("API log contained protected fixture data", pytrace=False)
+        finally:
+            fixture.unlink(missing_ok=True)
+            if (private / "results").is_dir():
+                shutil.rmtree(private / "results")
