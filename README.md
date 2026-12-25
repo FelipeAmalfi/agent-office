@@ -8,6 +8,7 @@ Escritório de agentes de IA com colaboração visual, automações e desenvolvi
 - [Arquitetura e diagramas](docs/architecture.md)
 - [Whiteboard e SDD](docs/whiteboard-sdd.md)
 - [Squads e colaboração entre ambientes](docs/delivery.md)
+- [Engineering crew: playbook e handoffs](docs/engineering-crew.md)
 - [Git Flow, worktrees e política de branches](docs/git-flow.md)
 - [Backlog e sprints](docs/backlog.md)
 - [Segurança, integrações e custos](docs/security-integrations.md)

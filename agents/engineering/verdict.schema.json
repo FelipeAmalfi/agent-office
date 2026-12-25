@@ -1,0 +1,819 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Engineering verdict v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ticket",
+    "pr",
+    "base_sha",
+    "head_sha",
+    "reviewer",
+    "verdict",
+    "scores",
+    "total",
+    "findings",
+    "checks",
+    "evidence",
+    "rationale",
+    "next_step",
+    "specialist_review_refs",
+    "not_applicable"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "ticket": {
+      "type": "string",
+      "pattern": "^AO-[0-9]+$"
+    },
+    "pr": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "base_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "head_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "reviewer": {
+      "const": "ai-judge"
+    },
+    "verdict": {
+      "enum": [
+        "PASS",
+        "REWORK",
+        "BLOCKED"
+      ]
+    },
+    "scores": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "architecture",
+        "spec_contract",
+        "security_hitl",
+        "tests",
+        "maintainability",
+        "observability_cost"
+      ],
+      "properties": {
+        "architecture": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 25
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Weighted contribution (0..weight) with at most two decimal places, or null if genuinely not applicable."
+        },
+        "spec_contract": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Weighted contribution (0..weight) with at most two decimal places, or null if genuinely not applicable."
+        },
+        "security_hitl": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Weighted contribution (0..weight) with at most two decimal places, or null if genuinely not applicable."
+        },
+        "tests": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Weighted contribution (0..weight) with at most two decimal places, or null if genuinely not applicable."
+        },
+        "maintainability": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Weighted contribution (0..weight) with at most two decimal places, or null if genuinely not applicable."
+        },
+        "observability_cost": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 5
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Weighted contribution (0..weight) with at most two decimal places, or null if genuinely not applicable."
+        }
+      }
+    },
+    "total": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "Exact sum of contributions without N/A; otherwise normalized across applicable weights and rounded HALF_UP to two decimals."
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "severity",
+          "status",
+          "reference",
+          "observation",
+          "proposed_fix"
+        ],
+        "properties": {
+          "severity": {
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "info"
+            ]
+          },
+          "status": {
+            "enum": [
+              "open",
+              "resolved",
+              "not_applicable"
+            ]
+          },
+          "reference": {
+            "type": "string"
+          },
+          "observation": {
+            "type": "string"
+          },
+          "proposed_fix": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "required",
+          "status",
+          "reference"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "failure",
+              "pending",
+              "not_run",
+              "not_applicable"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "head_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "required"
+              ],
+              "properties": {
+                "required": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "head_sha"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "reference",
+          "status"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "command",
+              "ci",
+              "file",
+              "diff",
+              "screenshot",
+              "review",
+              "other"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "not_run",
+              "not_applicable",
+              "observed"
+            ]
+          },
+          "details": {
+            "type": "string"
+          },
+          "head_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          }
+        }
+      }
+    },
+    "rationale": {
+      "type": "string"
+    },
+    "next_step": {
+      "type": "string"
+    },
+    "specialist_review_refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "reference",
+          "head_sha"
+        ],
+        "properties": {
+          "role": {
+            "enum": [
+              "architecture-guardian",
+              "qa",
+              "appsec"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "head_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          }
+        }
+      }
+    },
+    "not_applicable": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "architecture": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Required justification iff the corresponding score is null."
+        },
+        "spec_contract": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Required justification iff the corresponding score is null."
+        },
+        "security_hitl": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Required justification iff the corresponding score is null."
+        },
+        "tests": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Required justification iff the corresponding score is null."
+        },
+        "maintainability": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Required justification iff the corresponding score is null."
+        },
+        "observability_cost": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Required justification iff the corresponding score is null."
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "verdict": {
+            "const": "PASS"
+          }
+        },
+        "required": [
+          "verdict"
+        ]
+      },
+      "then": {
+        "properties": {
+          "total": {
+            "minimum": 85
+          },
+          "findings": {
+            "not": {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "severity",
+                  "status"
+                ],
+                "properties": {
+                  "severity": {
+                    "enum": [
+                      "critical",
+                      "high"
+                    ]
+                  },
+                  "status": {
+                    "const": "open"
+                  }
+                }
+              }
+            }
+          },
+          "checks": {
+            "not": {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "required",
+                  "status"
+                ],
+                "properties": {
+                  "required": {
+                    "const": true
+                  },
+                  "status": {
+                    "enum": [
+                      "failure",
+                      "pending",
+                      "not_run",
+                      "not_applicable"
+                    ]
+                  }
+                }
+              }
+            },
+            "minItems": 1,
+            "contains": {
+              "type": "object",
+              "required": [
+                "required",
+                "status",
+                "head_sha",
+                "reference"
+              ],
+              "properties": {
+                "required": {
+                  "const": true
+                },
+                "status": {
+                  "const": "success"
+                },
+                "head_sha": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "reference": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          },
+          "specialist_review_refs": {
+            "allOf": [
+              {
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "role"
+                  ],
+                  "properties": {
+                    "role": {
+                      "const": "architecture-guardian"
+                    }
+                  }
+                }
+              },
+              {
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "role"
+                  ],
+                  "properties": {
+                    "role": {
+                      "const": "qa"
+                    }
+                  }
+                }
+              },
+              {
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "role"
+                  ],
+                  "properties": {
+                    "role": {
+                      "const": "appsec"
+                    }
+                  }
+                }
+              }
+            ],
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "evidence": {
+            "minItems": 1,
+            "contains": {
+              "type": "object",
+              "required": [
+                "status",
+                "head_sha",
+                "reference"
+              ],
+              "properties": {
+                "status": {
+                  "enum": [
+                    "pass",
+                    "observed"
+                  ]
+                },
+                "head_sha": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "reference": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "scores"
+        ],
+        "properties": {
+          "scores": {
+            "required": [
+              "architecture"
+            ],
+            "properties": {
+              "architecture": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "not_applicable": {
+            "required": [
+              "architecture"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "not_applicable": {
+            "not": {
+              "required": [
+                "architecture"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "scores"
+        ],
+        "properties": {
+          "scores": {
+            "required": [
+              "spec_contract"
+            ],
+            "properties": {
+              "spec_contract": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "not_applicable": {
+            "required": [
+              "spec_contract"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "not_applicable": {
+            "not": {
+              "required": [
+                "spec_contract"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "scores"
+        ],
+        "properties": {
+          "scores": {
+            "required": [
+              "security_hitl"
+            ],
+            "properties": {
+              "security_hitl": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "not_applicable": {
+            "required": [
+              "security_hitl"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "not_applicable": {
+            "not": {
+              "required": [
+                "security_hitl"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "scores"
+        ],
+        "properties": {
+          "scores": {
+            "required": [
+              "tests"
+            ],
+            "properties": {
+              "tests": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "not_applicable": {
+            "required": [
+              "tests"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "not_applicable": {
+            "not": {
+              "required": [
+                "tests"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "scores"
+        ],
+        "properties": {
+          "scores": {
+            "required": [
+              "maintainability"
+            ],
+            "properties": {
+              "maintainability": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "not_applicable": {
+            "required": [
+              "maintainability"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "not_applicable": {
+            "not": {
+              "required": [
+                "maintainability"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "scores"
+        ],
+        "properties": {
+          "scores": {
+            "required": [
+              "observability_cost"
+            ],
+            "properties": {
+              "observability_cost": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "not_applicable": {
+            "required": [
+              "observability_cost"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "not_applicable": {
+            "not": {
+              "required": [
+                "observability_cost"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "scores"
+        ],
+        "properties": {
+          "scores": {
+            "required": [
+              "architecture",
+              "spec_contract",
+              "security_hitl",
+              "tests",
+              "maintainability",
+              "observability_cost"
+            ],
+            "properties": {
+              "architecture": {
+                "type": "null"
+              },
+              "spec_contract": {
+                "type": "null"
+              },
+              "security_hitl": {
+                "type": "null"
+              },
+              "tests": {
+                "type": "null"
+              },
+              "maintainability": {
+                "type": "null"
+              },
+              "observability_cost": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "description": "Structural gates only: verify decimal precision, exact arithmetic, proportional N/A redistribution, head SHA consistency, required checks and specialist dependencies with validate_records.py. Actual external CI, evidence, actor independence and approval must be separately verified."
+}

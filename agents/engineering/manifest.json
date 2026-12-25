@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "scope": "engineering-planning-only",
+  "orchestrator": "esquie",
+  "instructions": "agents/engineering/prompts.md",
+  "handoff_schema": "agents/engineering/handoff.schema.json",
+  "review_schema": "agents/engineering/verdict.schema.json",
+  "model_selection": {
+    "provider": "inherit-authorized-environment",
+    "model": null,
+    "profiles": {
+      "fast": "Triagens, extração de metadados e verificação textual de baixo risco; escolher modelo disponível de baixo custo quando autorizado.",
+      "balanced": "Implementação delimitada, UX, produto e QA reprodutível; usar modelo disponível adequado ao ambiente e tarefa.",
+      "advanced": "Decisões/revisões de arquitetura, risco, qualidade e dependências difíceis; escolher maior capacidade disponível dentro de orçamento."
+    },
+    "paid_fallback": false
+  },
+  "limits": {
+    "simultaneous_implementation_prs": 2,
+    "parallel_write_scopes": "disjoint",
+    "correction_rounds_without_replan": 3,
+    "unapproved_external_effects": 0,
+    "automerge": false,
+    "require_human_merge": true
+  },
+  "review": {
+    "rubric": {
+      "architecture": 25,
+      "spec_contract": 20,
+      "security_hitl": 20,
+      "tests": 20,
+      "maintainability": 10,
+      "observability_cost": 5
+    },
+    "minimum_pass_score": 85,
+    "blocking_severities": [
+      "high",
+      "critical"
+    ],
+    "review_exact_head": true,
+    "real_required_ci_pass": true,
+    "independent_review_roles": [
+      "architecture-guardian",
+      "qa",
+      "appsec",
+      "ai-judge"
+    ],
+    "missing_evidence": "BLOCKED",
+    "score_format": {
+      "scores": "weighted contribution 0..dimension weight, decimal up to two places, or null with nonblank N/A justification",
+      "total": "exact sum without N/A; 100 * sum(applicable contributions) / sum(applicable weights), ROUND_HALF_UP to two places only for normalized result",
+      "missing_evidence": "not a reason for N/A"
+    }
+  },
+  "roles": [
+    {
+      "id": "esquie",
+      "codex": "ao_esquie",
+      "claude": "ao-esquie",
+      "squad": "coordination",
+      "mode": "coordinate",
+      "profile": "advanced",
+      "executor": "coordinator",
+      "desc": "Coordena tarefas prontas e handoffs; não implementa nem aprova merge.",
+      "prompt_anchor": "agents/engineering/prompts.md#esquie",
+      "adapters": {
+        "codex": ".codex/agents/ao_esquie.toml",
+        "claude": ".claude/agents/ao-esquie.md"
+      }
+    },
+    {
+      "id": "product",
+      "codex": "ao_product",
+      "claude": "ao-product",
+      "squad": "product-design",
+      "mode": "propose",
+      "profile": "balanced",
+      "executor": "either",
+      "desc": "Refina requisitos, critérios objetivos, lacunas e prioridade; não implementa.",
+      "prompt_anchor": "agents/engineering/prompts.md#product",
+      "adapters": {
+        "codex": ".codex/agents/ao_product.toml",
+        "claude": ".claude/agents/ao-product.md"
+      }
+    },
+    {
+      "id": "design",
+      "codex": "ao_design",
+      "claude": "ao-design",
+      "squad": "product-design",
+      "mode": "propose",
+      "profile": "balanced",
+      "executor": "either",
+      "desc": "Define fluxo UX, wireframe, componentes e estados; entrega aceites visuais e acessíveis.",
+      "prompt_anchor": "agents/engineering/prompts.md#design",
+      "adapters": {
+        "codex": ".codex/agents/ao_design.toml",
+        "claude": ".claude/agents/ao-design.md"
+      }
+    },
+    {
+      "id": "architecture-guardian",
+      "codex": "ao_guardian",
+      "claude": "ao-guardian",
+      "squad": "governance",
+      "mode": "review",
+      "profile": "advanced",
+      "executor": "opposite-of-author",
+      "desc": "Revisa arquitetura, fronteiras e dependências por SHA; emite achados e parecer independente.",
+      "prompt_anchor": "agents/engineering/prompts.md#architecture-guardian",
+      "adapters": {
+        "codex": ".codex/agents/ao_guardian.toml",
+        "claude": ".claude/agents/ao-guardian.md"
+      }
+    },
+    {
+      "id": "backend-dev",
+      "codex": "ao_backend",
+      "claude": "ao-backend",
+      "squad": "implementation-platform",
+      "mode": "implement",
+      "profile": "balanced",
+      "executor": "codex-cloud-preferred",
+      "desc": "Implementa backend Python/FastAPI previamente aprovado em branch própria.",
+      "prompt_anchor": "agents/engineering/prompts.md#backend-dev",
+      "adapters": {
+        "codex": ".codex/agents/ao_backend.toml",
+        "claude": ".claude/agents/ao-backend.md"
+      }
+    },
+    {
+      "id": "frontend-dev",
+      "codex": "ao_frontend",
+      "claude": "ao-frontend",
+      "squad": "implementation-experience",
+      "mode": "implement",
+      "profile": "balanced",
+      "executor": "claude-local-preferred",
+      "desc": "Implementa frontend React/TypeScript/Vite aprovado, com cliente HTTP tipado e design responsivo.",
+      "prompt_anchor": "agents/engineering/prompts.md#frontend-dev",
+      "adapters": {
+        "codex": ".codex/agents/ao_frontend.toml",
+        "claude": ".claude/agents/ao-frontend.md"
+      }
+    },
+    {
+      "id": "qa",
+      "codex": "ao_qa",
+      "claude": "ao-qa",
+      "squad": "quality",
+      "mode": "review",
+      "profile": "balanced",
+      "executor": "opposite-of-author",
+      "desc": "Reproduz critérios/bugs e verifica testes/CI em head SHA exata, sem editar implementação.",
+      "prompt_anchor": "agents/engineering/prompts.md#qa",
+      "adapters": {
+        "codex": ".codex/agents/ao_qa.toml",
+        "claude": ".claude/agents/ao-qa.md"
+      }
+    },
+    {
+      "id": "appsec",
+      "codex": "ao_appsec",
+      "claude": "ao-appsec",
+      "squad": "governance",
+      "mode": "review",
+      "profile": "advanced",
+      "executor": "opposite-of-author",
+      "desc": "Audita risco, permissões, dados, supply chain, efeitos externos e HITL por SHA.",
+      "prompt_anchor": "agents/engineering/prompts.md#appsec",
+      "adapters": {
+        "codex": ".codex/agents/ao_appsec.toml",
+        "claude": ".claude/agents/ao-appsec.md"
+      }
+    },
+    {
+      "id": "ai-judge",
+      "codex": "ao_judge",
+      "claude": "ao-judge",
+      "squad": "quality",
+      "mode": "review",
+      "profile": "advanced",
+      "executor": "independent-of-author-and-review",
+      "desc": "Consolida pareceres independentes, CI e rubrica ponderada por head SHA; não aprova merge.",
+      "prompt_anchor": "agents/engineering/prompts.md#ai-judge",
+      "adapters": {
+        "codex": ".codex/agents/ao_judge.toml",
+        "claude": ".claude/agents/ao-judge.md"
+      }
+    }
+  ],
+  "specialist_review_schema": "agents/engineering/specialist-review.schema.json",
+  "record_validator": "agents/engineering/validate_records.py"
+}

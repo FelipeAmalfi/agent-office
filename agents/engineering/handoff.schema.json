@@ -1,0 +1,338 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Engineering handoff v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ticket",
+    "requirement_ids",
+    "role",
+    "executor",
+    "status",
+    "branch",
+    "target",
+    "base_sha",
+    "scope",
+    "spec_refs",
+    "acceptance",
+    "changed_paths",
+    "evidence",
+    "dependencies",
+    "risks",
+    "next_step"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "ticket": {
+      "type": "string",
+      "pattern": "^AO-[0-9]+$"
+    },
+    "requirement_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "role": {
+      "enum": [
+        "esquie",
+        "product",
+        "design",
+        "architecture-guardian",
+        "backend-dev",
+        "frontend-dev",
+        "qa",
+        "appsec",
+        "ai-judge"
+      ]
+    },
+    "executor": {
+      "enum": [
+        "codex-cloud",
+        "claude-local",
+        "human",
+        "coordinator",
+        "other-authorized"
+      ]
+    },
+    "status": {
+      "enum": [
+        "READY",
+        "IN_PROGRESS",
+        "READY_FOR_REVIEW",
+        "REWORK",
+        "BLOCKED",
+        "WAITING_HUMAN",
+        "DONE"
+      ]
+    },
+    "branch": {
+      "type": "string"
+    },
+    "target": {
+      "enum": [
+        "develop",
+        "main"
+      ]
+    },
+    "base_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "head_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "pr": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "objective",
+        "allowed_paths",
+        "out_of_scope"
+      ],
+      "properties": {
+        "objective": {
+          "type": "string"
+        },
+        "allowed_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "out_of_scope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "spec_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "acceptance": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "changed_paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "diff_ref": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "reference",
+          "status"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "command",
+              "ci",
+              "file",
+              "diff",
+              "screenshot",
+              "review",
+              "other"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "not_run",
+              "not_applicable",
+              "observed"
+            ]
+          },
+          "details": {
+            "type": "string"
+          },
+          "head_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          }
+        }
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "risks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "next_step": {
+      "type": "string"
+    },
+    "verdict_ref": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "merge_ref": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "READY_FOR_REVIEW",
+              "WAITING_HUMAN",
+              "DONE"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "head_sha",
+          "diff_ref",
+          "pr",
+          "evidence"
+        ],
+        "properties": {
+          "evidence": {
+            "minItems": 1,
+            "contains": {
+              "type": "object",
+              "required": [
+                "status",
+                "head_sha",
+                "reference"
+              ],
+              "properties": {
+                "status": {
+                  "enum": [
+                    "observed",
+                    "pass",
+                    "fail"
+                  ]
+                },
+                "head_sha": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "reference": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "WAITING_HUMAN",
+              "DONE"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "verdict_ref"
+        ],
+        "properties": {
+          "evidence": {
+            "contains": {
+              "type": "object",
+              "required": [
+                "status",
+                "head_sha",
+                "reference"
+              ],
+              "properties": {
+                "status": {
+                  "enum": [
+                    "pass",
+                    "observed"
+                  ]
+                },
+                "head_sha": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "reference": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "DONE"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "merge_ref"
+        ]
+      }
+    }
+  ],
+  "description": "Structural gates only: use validate_records.py to check matching evidence SHA. Human decision, successful review and actual merge are verified externally."
+}
