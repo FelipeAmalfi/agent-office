@@ -9,7 +9,7 @@
 - Evals: cenários de qualidade de classificação e pesquisa com fontes, rejeição de instruções externas, sem ampliação de permissões, aprovação de payload, controle de custo e recuperação.
 - Ferramentas/skills são candidatas; revisar origem/licença, escolher versão fixada e somente instalar depois de aprovação. Não copiar coleções indiscriminadamente.
 
-Separar GitHub Actions por app, sem dependências de build cruzadas. Jobs e manifests ainda **não existem**, pois este PR é documental. Resultado de testes não executados deve aparecer como não executado, nunca como aprovado. Antes da implementação, `main` e `develop` devem exigir PR com aprovação humana independente, sem push/force push direto; nenhuma proteção é considerada efetiva sem verificação no host.
+Separar GitHub Actions por app, sem dependências de build cruzadas. O `backend-gate` e os manifests Python existem na primeira fatia executável AO-101; o [CI inicial](https://github.com/FelipeAmalfi/agent-office/actions/runs/51838275309) concluiu com sucesso, e os checks da revisão corrente devem ser conferidos no respectivo PR. O gate independente de frontend está em andamento em outra fatia; os gates de contratos e segurança ainda são planejados. Resultado de testes não executados deve aparecer como não executado, nunca como aprovado. Antes da implementação, `main` e `develop` devem exigir PR com aprovação humana independente, sem push/force push direto; nenhuma proteção é considerada efetiva sem verificação no host.
 
 ## Integração e status checks
 
