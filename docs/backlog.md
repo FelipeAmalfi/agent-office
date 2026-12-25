@@ -1,6 +1,6 @@
 # Backlog e plano de sprints
 
-Sem datas ou estimativas de esforço fabricadas. Cada sprint é hipótese de entrega, sujeita à aprovação, capacidade e critérios de aceite.
+Sem datas ou estimativas de esforço fabricadas. Cada sprint é hipótese de entrega, sujeita à aprovação, capacidade e critérios de aceite. Requisitos EO abaixo serão ligados a tickets de engenharia AO em cada PR; planejar a atribuição de executor e branch antes da implementação. Todas as tarefas de sprint partem de develop e voltam para develop; releases/hotfixes seguem [Git Flow](git-flow.md).
 
 | Sprint | Objetivo | Backend/IA (Cloud) | Frontend (Local) | Gate |
 |---|---|---|---|---|
