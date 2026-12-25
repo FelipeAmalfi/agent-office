@@ -29,7 +29,20 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Quando um Chromium compatível já está instalado, é possível usar `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/caminho/chromium npm run test:e2e`; CI usa o browser gerenciado pelo Playwright. Não há dependência do backend nos testes. `npm run preview` serve o build, não é servidor de produção.
+Quando um Chromium compatível já está instalado, é possível usar `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/caminho/chromium npm run test:e2e`; CI usa o browser gerenciado pelo Playwright. O teste local acima não depende do backend. A suíte de integração abaixo é separada. `npm run preview` serve o build, não é servidor de produção.
+
+## Smoke de integração HTTP real (opcional localmente)
+
+Em checkout isolado, com Node.js conforme `.nvmrc`, Python 3.12, uv, Chromium compatível e portas 4173/8000 livres:
+
+```sh
+(cd ../backend && uv sync --locked --no-dev)
+npm ci --ignore-scripts --no-audit --no-fund
+VITE_API_BASE_URL=http://127.0.0.1:8000 npm run build
+npm run test:e2e:integration
+```
+
+O teste usa o build estático servido por Vite e Uvicorn/FastAPI reais, ambos presos ao loopback. A fixture inicia somente seu próprio subprocesso do backend e termina-o inclusive em falha. Verifica contrato HTTP de liveness, CORS restrito à origem 4173, indisponibilidade após parar o processo e recuperação por retry após reiniciá-lo. O workflow `integration-gate` executa esta suíte separadamente; ela não comprova readiness, autenticação, banco de dados ou deploy. Para voltar ao teste de modo local, refaça o build com `VITE_API_BASE_URL=''` e rode `npm run test:e2e`.
 
 ## Estrutura
 
