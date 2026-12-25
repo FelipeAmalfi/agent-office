@@ -46,9 +46,19 @@ O teste usa o build estático servido por Vite e Uvicorn/FastAPI reais, ambos pr
 
 ## Sessão, Space e orçamento (AO-203)
 
-O contrato v0.1.0 ainda não define sessão, Space nem orçamento. Por isso o app real sempre informa **Sessão ainda indisponível** em `/#/sessao` e `/#/orcamento`: não há login, chamada de rede ou dado de Space. Os demais estados (não autenticada, autorização pendente ou negada, erro e Space autorizado) chegam a `App` pela prop `session`.
+O contrato 0.2.0 define a leitura de um Space conhecido, mas não sessão de navegador nem descoberta de Spaces. Por isso o app real sempre informa **Sessão ainda indisponível** em `/#/sessao` e `/#/orcamento`: não há login, chamada de rede ou dado de Space. Os demais estados (não autenticada, autorização pendente ou negada, erro e Space autorizado) chegam a `App` pela prop `session`.
 
 Para vê-los, rode `npm run dev` e abra `http://localhost:5173/demo.html`. Uma faixa fixa identifica o **Modo demonstração** e permite trocar o estado sintético. `demo.html` não é entrada do build. Evidências e limites em [docs/evidence/AO-203](docs/evidence/AO-203/README.md).
+
+## Leitura de Space (AO-204)
+
+`src/api/space.ts` lê `GET /api/v1/spaces/{spaceId}` e valida a resposta contra o contrato fechado. `ConnectedApp` liga essa leitura às telas de sessão e orçamento a partir de um `SessionPort` confiável. **Ainda não existe adapter real desse port**, então `main.tsx` usa `App` diretamente e o build não faz essa chamada.
+
+- `VITE_API_BASE_URL` precisa ser só a origem, em HTTPS. HTTP só vale em loopback e com `allowLoopbackHttp` explícito, reservado a desenvolvimento.
+- O token de acesso vem do port, fica em memória e só entra no header `Authorization`. Nunca o coloque em storage, cookie, URL, log ou `VITE_*`.
+- O adapter deve notificar logout e troca de principal, sessão ou Space, e usar um `sessionKey` novo a cada login. Não há retry automático para a mesma sessão.
+
+Evidências e limites em [docs/evidence/AO-204](docs/evidence/AO-204/README.md).
 
 ## Estrutura
 
@@ -58,7 +68,8 @@ Para vê-los, rode `npm run dev` e abra `http://localhost:5173/demo.html`. Uma f
 - `src/features/budget/`: preferência de orçamento, com valores exatos em centavos.
 - `src/demo/` e `demo.html`: estados sintéticos para testes e demonstração; fora do build de produção.
 - `src/components/`: controles compartilhados, ícones e estados vazios.
-- `src/api/`: cliente tipado de liveness; futuros clientes seguirão OpenAPI/SSE.
+- `src/api/`: clientes tipados de liveness e de leitura de Space; futuros clientes seguirão OpenAPI/SSE.
+- `e2e/harness/`: página só de teste, servida pelo dev server, com port de sessão injetado pelo Playwright.
 - `src/test/`, testes próximos ao código e `e2e/`: fixtures sintéticas e navegação real.
 - `package.json` e `package-lock.json`: dependências exatas independentes.
 
