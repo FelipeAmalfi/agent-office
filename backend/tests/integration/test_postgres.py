@@ -1,0 +1,241 @@
+"""Real PostgreSQL migration and adapter checks using synthetic records only."""
+
+import os
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Literal, LiteralString, cast
+
+import psycopg
+import pytest
+from psycopg import sql
+from psycopg.conninfo import make_conninfo
+
+from app.adapters.postgres_read import PersistenceUnavailable, PostgresReadRepository
+from app.application.get_space import GetSpace, SpaceUnavailable
+from app.domain.budget import MAX_BUDGET_MINOR, BudgetPreference, Currency
+from app.domain.federated_identity import FederatedSubject
+from app.domain.identifiers import PrincipalId, SpaceId
+from app.domain.identity import Principal
+
+pytestmark = pytest.mark.postgres
+_MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
+ALICE = PrincipalId.parse("11111111-1111-4111-8111-111111111111")
+BOB = PrincipalId.parse("22222222-2222-4222-8222-222222222222")
+SPACE_A = SpaceId.parse("33333333-3333-4333-8333-333333333333")
+SPACE_B = SpaceId.parse("44444444-4444-4444-8444-444444444444")
+ISSUER_A = "https://issuer-a.example.test"
+ISSUER_B = "https://issuer-b.example.test"
+SUBJECT = "synthetic-subject"
+
+
+@pytest.fixture(scope="module")
+def connections() -> Iterator[tuple[psycopg.Connection, str]]:
+    port = os.environ.get("AO_PG_TEST_PORT")
+    admin = os.environ.get("AO_PG_ADMIN_SECRET")
+    reader = os.environ.get("AO_PG_READER_SECRET")
+    if not (port and admin and reader and os.environ.get("AO_PG_REQUIRED") == "1"):
+        if os.environ.get("AO_PG_REQUIRED") == "1":
+            pytest.fail("Required disposable PostgreSQL fixture configuration absent")
+        pytest.skip("Run scripts/test_postgres.py for the real PostgreSQL suite")
+    assert port.isdecimal() and 1024 <= int(port) <= 65535
+    base = {"host": "127.0.0.1", "port": port, "dbname": "ao_disposable", "connect_timeout": "3"}
+    with psycopg.connect(
+        make_conninfo(**base, user="ao_test_admin", password=admin), autocommit=True
+    ) as connection:
+        # Refuse existing schemas or roles; do not drop an arbitrary database.
+        assert connection.info.server_version // 10000 == 17
+        assert connection.execute("SELECT to_regnamespace('agent_office') IS NULL").fetchone() == (
+            True,
+        )
+        connection.execute(
+            sql.SQL(
+                "CREATE ROLE ao_test_reader LOGIN PASSWORD {} NOSUPERUSER NOCREATEDB NOCREATEROLE"
+            ).format(sql.Literal(reader))
+        )
+        try:
+            yield connection, make_conninfo(**base, user="ao_test_reader", password=reader)
+        finally:
+            connection.execute("DROP ROLE ao_test_reader")
+
+
+def migrate(connection: psycopg.Connection, direction: Literal["up", "down"]) -> None:
+    path = _MIGRATIONS / f"0001_identity_space.{direction}.sql"
+    connection.execute(cast(LiteralString, path.read_text()))
+
+
+@pytest.fixture
+def db(
+    connections: tuple[psycopg.Connection, str],
+) -> Iterator[tuple[psycopg.Connection, PostgresReadRepository]]:
+    admin, conninfo = connections
+    migrate(admin, "up")
+    try:
+        admin.execute("GRANT USAGE ON SCHEMA agent_office TO ao_test_reader")
+        admin.execute("GRANT SELECT ON ALL TABLES IN SCHEMA agent_office TO ao_test_reader")
+        for principal in (ALICE, BOB):
+            admin.execute("INSERT INTO agent_office.principal VALUES (%s)", (principal.value,))
+        admin.execute(
+            "INSERT INTO agent_office.space VALUES "
+            "(%s, 'Space A', 'BRL', 0), (%s, 'Space B', 'USD', %s)",
+            (SPACE_A.value, SPACE_B.value, MAX_BUDGET_MINOR),
+        )
+        admin.execute(
+            "INSERT INTO agent_office.space_membership VALUES "
+            "(%s, %s, 'active', 'owner'), (%s, %s, 'active', 'member'), "
+            "(%s, %s, 'revoked', 'member')",
+            (ALICE.value, SPACE_A.value, BOB.value, SPACE_B.value, ALICE.value, SPACE_B.value),
+        )
+        admin.execute(
+            "INSERT INTO agent_office.subject_binding VALUES "
+            "(%s, %s, %s, true), (%s, %s, %s, true)",
+            (ISSUER_A, SUBJECT, ALICE.value, ISSUER_B, SUBJECT, BOB.value),
+        )
+        yield admin, PostgresReadRepository(conninfo)
+    finally:
+        migrate(admin, "down")
+        assert admin.execute("SELECT to_regnamespace('agent_office') IS NULL").fetchone() == (True,)
+
+
+def test_migration_roundtrip(connections: tuple[psycopg.Connection, str]) -> None:
+    admin, _ = connections
+    for _ in range(2):
+        migrate(admin, "up")
+        assert admin.execute("SELECT to_regclass('agent_office.space') IS NOT NULL").fetchone() == (
+            True,
+        )
+        migrate(admin, "down")
+        assert admin.execute("SELECT to_regnamespace('agent_office') IS NULL").fetchone() == (True,)
+
+
+def test_scoped_snapshot_and_budget(db: tuple[psycopg.Connection, PostgresReadRepository]) -> None:
+    _, repo = db
+    assert GetSpace(repo).execute(Principal(ALICE), SPACE_A).budget == BudgetPreference(
+        Currency.BRL, 0
+    )
+    assert GetSpace(repo).execute(Principal(BOB), SPACE_B).budget == BudgetPreference(
+        Currency.USD, MAX_BUDGET_MINOR
+    )
+    for principal, space in ((ALICE, SPACE_B), (BOB, SPACE_A)):
+        assert repo.find_access_snapshot(principal, space) is None
+        with pytest.raises(SpaceUnavailable, match="^Space unavailable$"):
+            GetSpace(repo).execute(Principal(principal), space)
+
+
+def test_revocation_transaction_visibility(
+    db: tuple[psycopg.Connection, PostgresReadRepository],
+) -> None:
+    admin, repo = db
+    with admin.transaction():
+        admin.execute(
+            "UPDATE agent_office.space_membership SET status='revoked' "
+            "WHERE principal_id=%s AND space_id=%s",
+            (ALICE.value, SPACE_A.value),
+        )
+        # A previous committed snapshot is visible until the writer commits.
+        assert repo.find_access_snapshot(ALICE, SPACE_A) is not None
+    assert repo.find_access_snapshot(ALICE, SPACE_A) is None
+    with admin.transaction(force_rollback=True):
+        admin.execute(
+            "UPDATE agent_office.space_membership SET status='active' "
+            "WHERE principal_id=%s AND space_id=%s",
+            (ALICE.value, SPACE_A.value),
+        )
+    assert repo.find_access_snapshot(ALICE, SPACE_A) is None
+
+
+def test_binding_exact_pair_and_revocation(
+    db: tuple[psycopg.Connection, PostgresReadRepository],
+) -> None:
+    admin, repo = db
+    alice = repo.find_binding(FederatedSubject(ISSUER_A, SUBJECT))
+    bob = repo.find_binding(FederatedSubject(ISSUER_B, SUBJECT))
+    assert alice is not None and alice.principal_id == ALICE
+    assert bob is not None and bob.principal_id == BOB
+    for issuer, external in (
+        (ISSUER_A.upper().replace("HTTPS://", "https://"), SUBJECT),
+        (ISSUER_A, SUBJECT.upper()),
+        (ISSUER_A, "'OR'1'='1"),
+        (ISSUER_A + "/", SUBJECT),
+    ):
+        assert repo.find_binding(FederatedSubject(issuer, external)) is None
+    admin.execute(
+        "UPDATE agent_office.subject_binding SET active=false WHERE issuer=%s AND subject=%s",
+        (ISSUER_A, SUBJECT),
+    )
+    assert repo.find_binding(FederatedSubject(ISSUER_A, SUBJECT)) is None
+    assert repo.find_binding(FederatedSubject(ISSUER_B, SUBJECT)) is not None
+
+
+@pytest.mark.parametrize(
+    ("statement", "args", "error"),
+    [
+        (
+            "INSERT INTO agent_office.principal VALUES (%s)",
+            ("00000000-0000-0000-0000-000000000000",),
+            psycopg.errors.CheckViolation,
+        ),
+        ("UPDATE agent_office.space SET currency='EUR'", (), psycopg.errors.CheckViolation),
+        ("UPDATE agent_office.space SET limit_minor=-1", (), psycopg.errors.CheckViolation),
+        (
+            "UPDATE agent_office.space SET limit_minor=2147483648",
+            (),
+            psycopg.errors.NumericValueOutOfRange,
+        ),
+        ("UPDATE agent_office.space SET display_name='   '", (), psycopg.errors.CheckViolation),
+        (
+            "UPDATE agent_office.space_membership SET status='unknown'",
+            (),
+            psycopg.errors.CheckViolation,
+        ),
+        (
+            "UPDATE agent_office.space_membership SET role='admin'",
+            (),
+            psycopg.errors.CheckViolation,
+        ),
+        (
+            "INSERT INTO agent_office.space_membership VALUES (%s, %s, 'active', 'owner')",
+            ("55555555-5555-4555-8555-555555555555", SPACE_A.value),
+            psycopg.errors.ForeignKeyViolation,
+        ),
+        (
+            "INSERT INTO agent_office.subject_binding VALUES (%s, %s, %s, true)",
+            (ISSUER_A, SUBJECT, ALICE.value),
+            psycopg.errors.UniqueViolation,
+        ),
+        (
+            "INSERT INTO agent_office.subject_binding VALUES (%s, 'subject', %s, true)",
+            ("http://issuer.example.test", ALICE.value),
+            psycopg.errors.CheckViolation,
+        ),
+        (
+            "INSERT INTO agent_office.subject_binding VALUES (%s, 'bad subject', %s, true)",
+            (ISSUER_A, ALICE.value),
+            psycopg.errors.CheckViolation,
+        ),
+    ],
+)
+def test_schema_rejects_invalid_rows(
+    db: tuple[psycopg.Connection, PostgresReadRepository],
+    statement: LiteralString,
+    args: tuple[object, ...],
+    error: type[psycopg.Error],
+) -> None:
+    admin, _ = db
+    with pytest.raises(error):
+        admin.execute(statement, args)
+
+
+def test_read_role_cannot_write_and_operational_failure_sanitized(
+    db: tuple[psycopg.Connection, PostgresReadRepository],
+) -> None:
+    admin, repo = db
+    with psycopg.connect(repo.conninfo, autocommit=True) as reader:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            reader.execute("UPDATE agent_office.space SET limit_minor=1")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            reader.execute("CREATE TABLE agent_office.unexpected (id integer)")
+    admin.execute("REVOKE SELECT ON agent_office.space FROM ao_test_reader")
+    with pytest.raises(PersistenceUnavailable, match="^Persistence unavailable$") as error:
+        repo.find_access_snapshot(ALICE, SPACE_A)
+    assert error.value.__context__ is None
+    assert "ao_test_reader" not in repr(repo)

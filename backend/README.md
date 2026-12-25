@@ -114,3 +114,21 @@ somente chaves efêmeras e fixtures sintéticas. O adapter não faz login/JWKS
 remoto nem provisiona identidade; replay prevention, rotação, TLS, integração
 HTTP e storage real são pendentes. A única rota HTTP permanece `/health`;
 nenhum endpoint protegido é exposto.
+
+### AO-104: implantação da fronteira PostgreSQL (ainda offline)
+
+`app/adapters/postgres_read.py` implementa os dois ports de leitura com
+Psycopg puro e PostgreSQL 17. Não é instanciado pelo app HTTP. A instalação
+exige libpq de sistema mantida e atualizada. O ambiente de teste isolado usa
+`uv run --locked python scripts/test_postgres.py` em Linux/amd64 com Docker
+disponível; executa PostgreSQL oficial fixado por digest, dados sintéticos,
+conexão de loopback, role leitora separada, cleanup e migrations up/down em
+banco descartável. Não aponte testes a banco real. Para o restante da suíte:
+`uv run --locked pytest -m 'not postgres'`. O backend CI exige os dois.
+
+O DDL incremental em `migrations/0001_identity_space.up.sql` é aplicado
+explicitamente pelo futuro operador de migração; nada ocorre no startup.
+`down.sql` é destrutivo, exclusivamente para testes descartáveis, não um
+procedimento de rollback de produção. Sem provisioning, escrita pública,
+cadastro, provider de identidade ou endpoints protegidos. Ver
+[ADR-0003](../docs/adr/0003-postgres-read-boundary.md).
