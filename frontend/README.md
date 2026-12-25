@@ -56,7 +56,8 @@ Para vê-los, rode `npm run dev` e abra `http://localhost:5173/demo.html`. Uma f
 
 - `VITE_API_BASE_URL` precisa ser só a origem, em HTTPS. HTTP só vale em loopback e com `allowLoopbackHttp` explícito, reservado a desenvolvimento.
 - O token de acesso vem do port, fica em memória e só entra no header `Authorization`. Nunca o coloque em storage, cookie, URL, log ou `VITE_*`.
-- O adapter deve notificar logout e troca de principal, sessão ou Space, e usar um `sessionKey` novo a cada login. Não há retry automático para a mesma sessão.
+- O adapter deve manter uma única instância do port, notificar logout, troca de principal, sessão ou Space e perda do token, e usar um `sessionKey` novo a cada login. Um 401 bloqueia a sessão em todos os Spaces.
+- Com o CORS atual do backend, um 401 cross-origin aparece como erro genérico; veja a pendência na evidência.
 
 Evidências e limites em [docs/evidence/AO-204](docs/evidence/AO-204/README.md).
 

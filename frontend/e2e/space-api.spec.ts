@@ -17,12 +17,15 @@ let server: Server;
 let origin: string;
 let seen: Seen[];
 let replies: Record<string, Reply>;
+/** The current FastAPI CORS setup does not expose WWW-Authenticate, so false matches it. */
+let exposeChallenge: boolean;
 
 const space = (id: string, displayName: string): Reply => (response) => {
   response.writeHead(200, { 'Content-Type': 'application/json' });
   response.end(JSON.stringify({ id, displayName, budget: { currency: 'BRL', limitMinor: 15_000 } }));
 };
 const problem = (status: number): Reply => (response) => {
+  if (status === 401) response.setHeader('WWW-Authenticate', 'Bearer');
   response.writeHead(status, { 'Content-Type': 'application/problem+json' });
   response.end(JSON.stringify({ type: 'about:blank', title: 'server detail', status, code: 'X' }));
 };
@@ -31,8 +34,10 @@ const pathOf = (id: string) => `/api/v1/spaces/${id}`;
 test.beforeEach(async () => {
   seen = [];
   replies = {};
+  exposeChallenge = true;
   server = createServer((request, response) => {
     response.setHeader('Access-Control-Allow-Origin', HARNESS);
+    if (exposeChallenge) response.setHeader('Access-Control-Expose-Headers', 'WWW-Authenticate');
     response.setHeader('Cache-Control', 'no-store');
     const path = request.url ?? '';
     if (request.method === 'OPTIONS') {
@@ -108,6 +113,54 @@ for (const [status, title] of [
     expect(seen).toHaveLength(1);
   });
 }
+
+for (const [exposed, title] of [[true, 'Você não está autenticado'], [false, 'Não foi possível verificar a sessão']] as const) {
+  test(`a 401 blocks the whole session until a new one, challenge ${exposed ? 'exposed' : 'hidden by CORS'}`, async ({ page }) => {
+    exposeChallenge = exposed;
+    replies[pathOf(SPACE_A)] = problem(401);
+    replies[pathOf(SPACE_B)] = space(SPACE_B, 'Space sintético B');
+    await open(page);
+    await setContext(page, SPACE_A);
+    await expect.poll(() => seen.length).toBe(1);
+    const notice = page.getByRole('region', { name: title });
+    await expect(notice).toBeVisible();
+    await setContext(page, SPACE_B);
+    await setContext(page, SPACE_B, 's1', 'rotated.token.e2e');
+    await page.evaluate(() => { (window as unknown as { spaceHarness: SpaceHarness }).spaceHarness.remount(); });
+    await expect(notice).toBeVisible();
+    expect(seen).toHaveLength(1);
+    await setContext(page, SPACE_B, 's2');
+    await expect(page.getByLabel('Limite', { exact: true })).toHaveValue('150,00');
+    // Requests arrive in order, so nothing else was sent for the rejected session.
+    expect(seen.map(({ path }) => path)).toEqual([pathOf(SPACE_A), pathOf(SPACE_B)]);
+  });
+}
+
+test('losing the token under the same keys clears the screen and the draft', async ({ page }) => {
+  replies[pathOf(SPACE_A)] = space(SPACE_A, 'Space sintético A');
+  await open(page);
+  await setContext(page, SPACE_A);
+  const limit = page.getByLabel('Limite', { exact: true });
+  await limit.fill('99');
+  await setContext(page, SPACE_A, 's1', null);
+  await expect(page.getByRole('region', { name: 'Você não está autenticado' })).toBeVisible();
+  await expect(limit).toHaveCount(0);
+  await setContext(page, SPACE_A);
+  await expect(limit).toHaveValue('150,00');
+});
+
+test('stops downloading an endless body', async ({ page }) => {
+  let closed = false;
+  replies[pathOf(SPACE_A)] = (response) => {
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+    const timer = setInterval(() => { response.write(' '.repeat(4096)); }, 5);
+    response.on('close', () => { clearInterval(timer); closed = true; });
+  };
+  await open(page);
+  await setContext(page, SPACE_A);
+  await expect(page.getByRole('region', { name: 'Não foi possível verificar a sessão' })).toBeVisible({ timeout: 3000 });
+  await expect.poll(() => closed).toBe(true);
+});
 
 test('does not follow a redirect, so the token never reaches another path', async ({ page }) => {
   replies[pathOf(SPACE_A)] = (response) => { response.writeHead(307, { Location: pathOf(SPACE_B) }).end(); };

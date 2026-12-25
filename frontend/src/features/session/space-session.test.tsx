@@ -3,8 +3,9 @@ import { StrictMode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConnectedApp } from '../../app/ConnectedApp';
-import { API, contextFor, fakePort, jsonResponse, SPACE_A, SPACE_B, spaceBody, TOKEN_A } from '../../test/space-fixtures';
-import type { SpaceContext } from './session-port';
+import { API, contextFor, fakePort, jsonResponse, problemResponse, SPACE_A, SPACE_B, spaceBody, TOKEN_A } from '../../test/space-fixtures';
+import { MAX_REJECTED_SESSIONS } from './rejected-sessions';
+import type { SessionPort, SpaceContext } from './session-port';
 import { createSpaceSession, SPACE_TIMEOUT_MS } from './space-session';
 
 interface PendingCall {
@@ -64,7 +65,7 @@ describe('Space session controller', () => {
   it.each([[401, 'unauthenticated'], [404, 'authorization-denied'], [400, 'error'], [503, 'error']])(
     'maps %i to %s once, with no retry for the same session', async (status, kind) => {
       const { session, set } = start(contextFor());
-      await respond(0, jsonResponse({}, { status }));
+      await respond(0, problemResponse(status));
       expect(session.getState()).toEqual({ kind });
       set(contextFor({ accessToken: () => 'rotated.token.a' }));
       await flush();
@@ -111,7 +112,7 @@ describe('Space session controller', () => {
     set(contextFor());
     set(contextFor({ spaceId: SPACE_B }));
     await respond(3, jsonResponse(spaceBody(SPACE_B, { displayName: 'Atual' })));
-    await respond(2, jsonResponse({}, { status: 401 }));
+    await respond(2, problemResponse(401));
     expect(session.getState()).toMatchObject({ space: { displayName: 'Atual' } });
   });
 
@@ -147,6 +148,165 @@ describe('Space session controller', () => {
     expect(listeners.size).toBe(0);
     session.subscribe(() => undefined)();
     expect(call(1).signal.aborted).toBe(true);
+  });
+});
+
+const badTokens: [string, () => string | null][] = [
+  ['null', () => null],
+  ['malformed', () => 'opaque'],
+  ['throwing', () => { throw new Error(TOKEN_A); }],
+];
+
+describe('token loss under the same keys', () => {
+  it.each(badTokens)('purges an authorized Space when the token becomes %s', async (_label, accessToken) => {
+    const { session, set } = start(contextFor());
+    await respond(0, jsonResponse(spaceBody()));
+    expect(() => { set(contextFor({ accessToken })); }).not.toThrow();
+    expect(session.getState()).toEqual({ kind: 'unauthenticated' });
+    set(contextFor({ accessToken: () => 'rotated.token.a' }));
+    expect(session.getState()).toEqual({ kind: 'authorization-pending' });
+    expect(call(1).authorization).toBe('Bearer rotated.token.a');
+  });
+
+  it.each(badTokens)('aborts and ignores a read in flight when the token becomes %s', async (_label, accessToken) => {
+    const { session, set } = start(contextFor());
+    set(contextFor({ accessToken }));
+    expect(call(0).signal.aborted).toBe(true);
+    expect(session.getState()).toEqual({ kind: 'unauthenticated' });
+    await respond(0, jsonResponse(spaceBody()));
+    expect(session.getState()).toEqual({ kind: 'unauthenticated' });
+  });
+
+  it.each(badTokens)('discards an answer when the token silently became %s', async (_label, accessToken) => {
+    const { session, setSilently } = start(contextFor());
+    setSilently(contextFor({ accessToken }));
+    await respond(0, jsonResponse(spaceBody()));
+    expect(session.getState()).toEqual({ kind: 'unauthenticated' });
+  });
+
+  it('keeps data and the read in flight across a valid rotation', async () => {
+    const { session, set } = start(contextFor());
+    set(contextFor({ accessToken: () => 'rotated.token.a' }));
+    expect(call(0).signal.aborted).toBe(false);
+    await respond(0, jsonResponse(spaceBody()));
+    const before = session.getState();
+    set(contextFor({ accessToken: () => 'rotated.token.b' }));
+    expect(session.getState()).toBe(before);
+    expect(calls).toHaveLength(1);
+  });
+});
+
+describe('rejected session', () => {
+  it('stays rejected across Spaces, token rotation and remounts of the same port', async () => {
+    const { session, port, set, unsubscribe } = start(contextFor());
+    await respond(0, problemResponse(401));
+    set(contextFor({ spaceId: SPACE_B }));
+    set(contextFor({ spaceId: SPACE_B, accessToken: () => 'rotated.token.a' }));
+    set(null);
+    set(contextFor());
+    unsubscribe();
+    session.subscribe(() => undefined);
+    const remounted = createSpaceSession(port, { baseUrl: API });
+    expect(remounted.getState()).toEqual({ kind: 'unauthenticated' });
+    remounted.subscribe(() => undefined);
+    expect(remounted.getState()).toEqual({ kind: 'unauthenticated' });
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each<[string, Partial<SpaceContext>]>([
+    ['session', { sessionKey: 'session-b' }], ['principal', { principalKey: 'principal-b' }],
+  ])('is released only for a new %s, and the old one stays rejected', async (_label, change) => {
+    const { session, set } = start(contextFor());
+    await respond(0, problemResponse(401));
+    set(contextFor(change));
+    await respond(1, jsonResponse(spaceBody()));
+    expect(session.getState().kind).toBe('authorized');
+    set(contextFor());
+    expect(session.getState()).toEqual({ kind: 'unauthenticated' });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('is also rejected by a non-conformant 401, shown as a generic error', async () => {
+    const { session, set } = start(contextFor());
+    await respond(0, problemResponse(401, { 'WWW-Authenticate': '' }));
+    expect(session.getState()).toEqual({ kind: 'error' });
+    set(contextFor({ spaceId: SPACE_B }));
+    expect(session.getState()).toEqual({ kind: 'error' });
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each([404, 503])('is not caused by %i, so another Space can still be read', async (status) => {
+    const { session, set } = start(contextFor());
+    await respond(0, problemResponse(status));
+    set(contextFor({ spaceId: SPACE_B }));
+    await respond(1, jsonResponse(spaceBody(SPACE_B)));
+    expect(session.getState().kind).toBe('authorized');
+  });
+
+  it('is not caused by a late 401 from a superseded session', async () => {
+    const { session, set } = start(contextFor());
+    set(contextFor({ sessionKey: 'session-b' }));
+    await respond(0, problemResponse(401));
+    await respond(1, jsonResponse(spaceBody()));
+    expect(session.getState().kind).toBe('authorized');
+    set(contextFor({ sessionKey: 'session-b', spaceId: SPACE_B }));
+    expect(calls).toHaveLength(3);
+  });
+
+  it('does not share the rejection with another adapter', async () => {
+    start(contextFor());
+    await respond(0, problemResponse(401));
+    start(contextFor());
+    expect(calls).toHaveLength(2);
+  });
+
+  it('blocks every session once the bounded memory is full', async () => {
+    const { session, set } = start(null);
+    for (let index = 0; index < MAX_REJECTED_SESSIONS; index++) {
+      set(contextFor({ sessionKey: `session-${String(index)}` }));
+      await respond(index, problemResponse(401));
+    }
+    set(contextFor({ sessionKey: 'one-more' }));
+    expect(session.getState()).toEqual({ kind: 'error' });
+    expect(calls).toHaveLength(MAX_REJECTED_SESSIONS);
+  });
+});
+
+describe('failing adapter callbacks', () => {
+  it('treats a throwing getContext as signed out and purges', async () => {
+    const { session, port, listeners } = start(contextFor());
+    await respond(0, jsonResponse(spaceBody()));
+    vi.spyOn(port, 'getContext').mockImplementation(() => { throw new Error(TOKEN_A); });
+    for (const listener of listeners) listener();
+    expect(session.getState()).toEqual({ kind: 'unauthenticated' });
+  });
+
+  it('reads nothing when subscribe fails, even if the adapter calls back later', () => {
+    let notify: () => void = () => undefined;
+    const port: SessionPort = {
+      getContext: () => contextFor(),
+      subscribe: (listener) => { notify = listener; throw new Error(TOKEN_A); },
+    };
+    const session = createSpaceSession(port, { baseUrl: API });
+    session.subscribe(() => undefined);
+    notify();
+    expect(session.getState()).toEqual({ kind: 'error' });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('purges and stays idle when unsubscribe fails', async () => {
+    let notify: () => void = () => undefined;
+    const port: SessionPort = {
+      getContext: () => contextFor(),
+      subscribe: (listener) => { notify = listener; return () => { throw new Error(TOKEN_A); }; },
+    };
+    const session = createSpaceSession(port, { baseUrl: API });
+    const unsubscribe = session.subscribe(() => undefined);
+    await respond(0, jsonResponse(spaceBody()));
+    expect(unsubscribe).not.toThrow();
+    notify();
+    expect(session.getState()).toEqual({ kind: 'authorization-pending' });
+    expect(calls).toHaveLength(1);
   });
 });
 
@@ -190,9 +350,27 @@ describe('connected app with an injected synthetic port', () => {
     }
   });
 
+  it.each(badTokens)('clears the DOM and the draft without logging when the token becomes %s', async (_label, accessToken) => {
+    const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) => vi.spyOn(console, level));
+    try {
+      const { set } = renderConnected(contextFor());
+      await answerLatest(jsonResponse(spaceBody()));
+      fireEvent.change(screen.getByLabelText('Limite'), { target: { value: '99' } });
+      act(() => { set(contextFor({ accessToken })); });
+      expect(screen.getByRole('region', { name: 'Você não está autenticado' })).toBeVisible();
+      expect(screen.queryByLabelText('Limite')).not.toBeInTheDocument();
+      act(() => { set(contextFor()); });
+      await answerLatest(jsonResponse(spaceBody()));
+      expect(screen.getByLabelText('Limite')).toHaveValue('150,00');
+      for (const log of logs) expect(log).not.toHaveBeenCalled();
+    } finally {
+      for (const log of logs) log.mockRestore();
+    }
+  });
+
   it('never shows the server error text', async () => {
     renderConnected(contextFor());
-    await answerLatest(jsonResponse({ title: 'server detail' }, { status: 503 }));
+    await answerLatest(problemResponse(503));
     expect(screen.getByRole('region', { name: 'Não foi possível verificar a sessão' })).toBeVisible();
     expect(screen.queryByText(/server detail/)).not.toBeInTheDocument();
   });

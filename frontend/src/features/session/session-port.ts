@@ -10,8 +10,13 @@ export interface SpaceContext {
 
 /**
  * Boundary for a future trusted session adapter. No adapter exists yet, so the real app has no port.
- * The adapter must notify on logout and on any principal, session or Space change, and must use a
- * new `sessionKey` after signing in again: a rejected session is never retried.
+ *
+ * - Notify on logout and on any principal, session, Space or token change, including token loss.
+ * - Use a new, never reused `sessionKey` for every sign-in. A 401 rejects that principal and session
+ *   for as long as this port instance lives, across Spaces, token rotation and remounts.
+ * - Keep one port instance per page: a new instance starts with no memory of rejected sessions.
+ * - Rotating to another valid token under the same keys keeps the current data and any read in
+ *   flight; the new token is used by the next read.
  */
 export interface SessionPort {
   /** Null means signed out. */

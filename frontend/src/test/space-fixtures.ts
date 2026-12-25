@@ -18,6 +18,14 @@ export function jsonResponse(body: unknown, init: { status?: number; headers?: R
   });
 }
 
+/** Contract headers for an error; override them to build violations. */
+export function problemResponse(status: number, headers: Record<string, string> = {}) {
+  return jsonResponse({ type: 'about:blank', title: 'server detail', status, code: 'X' }, {
+    status,
+    headers: { 'Content-Type': 'application/problem+json', ...(status === 401 ? { 'WWW-Authenticate': 'Bearer' } : {}), ...headers },
+  });
+}
+
 export function contextFor(overrides: Partial<SpaceContext> = {}): SpaceContext {
   return { principalKey: 'principal-a', sessionKey: 'session-a', spaceId: SPACE_A, accessToken: () => TOKEN_A, ...overrides };
 }
