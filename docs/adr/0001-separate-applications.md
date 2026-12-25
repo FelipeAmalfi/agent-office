@@ -8,7 +8,7 @@ Cloud e ambiente local podem implementar em paralelo. Acoplamento por código co
 
 ## Decisão proposta
 
-Backend Python/FastAPI como app autônomo; frontend React/TypeScript/Vite como app estático autônomo. Uma fronteira por HTTP/OpenAPI e SSE. Contrato versionado em `contracts/`. Cada app com manifesto, lockfile, dependências, testes, pipeline e ambiente próprios. Proibir imports cruzados. O monorepo facilita specs/PRs, não implica dependência de build/runtime. Nenhum manifesto/pipeline executável será criado antes da aprovação e preparação do ambiente.
+Backend Python/FastAPI como app autônomo; frontend React/TypeScript/Vite como app estático autônomo. Uma fronteira por HTTP/OpenAPI e SSE. Contrato versionado em `contracts/`. Cada app com manifesto, lockfile, dependências, testes, pipeline e ambiente próprios. Proibir imports cruzados. O monorepo facilita specs/PRs, não implica dependência de build/runtime. Nenhum manifesto/pipeline executável será criado antes da aprovação e preparação do ambiente. Ciclo Git Flow em [docs/git-flow.md](../git-flow.md): integração em develop, releases em main, PRs separados por app e contrato versionado.
 
 ## Consequências
 
@@ -20,4 +20,4 @@ Interfaces e versão exigem revisão coordenada; cliente e mocks gerados do cont
 - Repositórios separados: isolamento ainda maior, porém coordenação inicial de versionamento e specs mais trabalhosa.
 - Monorepo com imports compartilhados: rejeitado por fronteiras acopladas.
 
-Reavaliar se escala ou equipe exigir. Não implica autorização de instalação, hospedagem, compra, push futuro em main, merge ou deploy.
+Reavaliar se escala ou equipe exigir. Não implica autorização de instalação, hospedagem, compra, push direto em main/develop, merge ou deploy.
