@@ -1,0 +1,60 @@
+# AI as a Judge — rubrica de revisão de engenharia (v1)
+
+## Entrada e independência
+
+O executor registra ticket, spec/ADR/contrato, critérios de aceite, resultados
+reais de testes e diff do PR. Um julgador em modelo/sessão independente do
+autor analisa a revisão congelada (SHA de head e base). O parecer deve citar
+esses SHAs, versão da rubrica, evidências por arquivo/linha, riscos, achados
+e ações propostas. O julgador não atua como autor, não aprova a si próprio,
+não faz merge nem altera permissões ou políticas do host. Novos commits
+invalidam o parecer anterior e exigem reavaliação do diff e testes relevantes.
+
+## Pontuação
+
+| Critério | Peso | O que verificar |
+|---|---:|---|
+| Arquitetura e dependências | 25 | Fronteiras, modularidade, ausência de acoplamento não autorizado, lock e origem das dependências |
+| Spec e contrato | 20 | Critérios de aceite, comportamento, compatibilidade de interfaces, ausência de escopo inventado |
+| Segurança | 20 | Menor privilégio, isolamento, validação, ausência de segredos e efeitos externos indevidos |
+| Testes e confiabilidade | 20 | Evidência reproduzível, negativos, falhas e invariantes aplicáveis, comportamento no entrypoint real |
+| Manutenibilidade | 10 | Legibilidade, tipos, simplicidade, documentação e mudanças localizadas |
+| Observabilidade e custo | 5 | Sinais operacionais adequados, ausência de exposição de dados, limites de uso e custo quando aplicáveis |
+
+Cada critério aplicável recebe nota de 0 a 100 e justificativa verificável.
+O resultado é a média ponderada dos critérios aplicáveis. Se um critério
+não for aplicável à fatia, registre N/A e justificativa; redistribua o peso
+proporcionalmente entre os restantes (divida pela soma dos pesos aplicáveis).
+Critério relevante sem evidência não é N/A: marque a lacuna e não simule
+aprovação. Um score não substitui análise de severidade.
+
+## Veredito
+
+- **PASS**: score >= 85/100, nenhum achado crítico/alto não resolvido,
+  critérios de aceite e testes reais aplicáveis confirmados; não concede merge.
+- **REWORK**: lacunas ou achados corrigíveis, score abaixo do limiar,
+  ou faltam evidências que o executor pode obter.
+- **BLOCKED**: risco, dependência, permissão ou decisão essencial não resolvível,
+  validação impossível ou ausência de evidência indispensável.
+
+Classifique achados por severidade (crítico, alto, médio, baixo), descreva impacto,
+referência de arquivo/linha, como reproduzir, correção/aceite e risco residual.
+Não invente resultados de CI, não ignore um teste falho por uma nota alta, não
+atribua score a partir apenas do relato do autor. Testes determinísticos e CI
+efetivamente executados prevalecem sobre a avaliação do modelo.
+
+O executor corrige e solicita novo parecer (até três ciclos). Se ainda houver
+bloqueio, mantém PR draft e notifica o mantenedor com a decisão necessária.
+Sem API paga ou outros custos implícitos. O mantenedor humano distinto do
+executor é o aprovador final do PR; nenhuma avaliação de IA equivale a autorização
+de merge ou deployment.
+
+## Formato de evidência em cada PR
+
+- Base SHA, head SHA e versão da rubrica.
+- Identidade/sessão do julgador independente (rótulo, sem dados privados).
+- Comandos de teste/CI executados, resultados e lacunas.
+- Tabela de notas por critério, pesos aplicáveis, N/A com justificativa.
+- Achados (severidade, arquivo/linha, risco, evidência e ação).
+- Veredito `PASS`, `REWORK` ou `BLOCKED`, ciclo (1–3) e risco residual.
+- Aprovação humana pendente separada do veredito.

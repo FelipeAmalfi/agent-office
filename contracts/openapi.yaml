@@ -8,6 +8,32 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /health:
+    servers:
+      - url: http://localhost:8000
+    get:
+      operationId: healthCheck
+      summary: Public process liveness
+      description: Indicates that the HTTP process responded; not dependency readiness.
+      security: []
+      responses:
+        '200':
+          description: Process alive
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ok
   /runs:
     post:
       operationId: createRun
