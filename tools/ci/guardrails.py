@@ -249,7 +249,7 @@ def architecture_errors(files: dict[str, str], paths: list[str]) -> list[tuple[s
         parts = path.split("/")
         if len(parts) == 1 and parts[-1] in PY_MANIFESTS | JS_MANIFESTS:
             errors.append((path, "application manifest/lock belongs to its application, not repository root"))
-        if len(parts) == 2:
+        if len(parts) >= 2:
             if parts[0] == "backend" and parts[-1] in JS_MANIFESTS:
                 errors.append((path, "JS manifest/lock inside backend"))
             if parts[0] == "frontend" and parts[-1] in PY_MANIFESTS:
@@ -274,13 +274,13 @@ def safe_email(address: str) -> bool:
 def sensitive_path(path: str) -> bool:
     p = Path(path)
     n = p.name.lower()
-    if n.startswith(".env") and (n == ".env" or n.startswith(".env.")) and n not in PLACEHOLDER_ENV:
+    if n.startswith(".env") and (n in {".env", ".envrc"} or n.startswith(".env.")) and n not in PLACEHOLDER_ENV:
         return True
     if SENSITIVE_FILE.fullmatch(n) or p.suffix.lower() in SENSITIVE_EXT:
         return True
     if p.suffix.lower() in {".csv", ".json", ".sql", ".zip", ".gz", ".txt"} and PRIVATE_RECORD_FILE.search(n):
         return True
-    if any(part.lower() in {"dumps", "backups", "credentials", "private-keys", "real-logs"} for part in p.parts[:-1]):
+    if any(part.lower() in {"dumps", "backups", "credentials", "private-keys", "real-logs", ".aws", ".ssh"} for part in p.parts[:-1]):
         return True
     return False
 
@@ -327,8 +327,8 @@ def workflow_errors(path: str, data: Any) -> list[tuple[str, str]]:
                 script = node["run"]
                 if re.search(r"(?:curl|wget)[^\n|]*\|\s*(?:bash|sh|zsh)\b|@latest\b", script, re.I):
                     errors.append((path, "unpinned executable download/pipe-to-shell"))
-                if re.search(r"\$\{\{\s*github\.event\.", script):
-                    errors.append((path, "untrusted event values must use environment variables or event JSON"))
+                if "${{" in script:
+                    errors.append((path, "GitHub expression interpolation in shell scripts is forbidden; use environment or event JSON"))
             for value in node.values():
                 inspect(value)
         elif isinstance(node, list):
@@ -468,9 +468,7 @@ def dependency_errors(files: dict[str, str], paths: list[str]) -> tuple[list[tup
 
 def display(path: str) -> str:
     # Never echo matched values or arbitrary control characters to a workflow log.
-    if re.fullmatch(r"[A-Za-z0-9_./@+-]{1,200}", path):
-        return path
-    return "(redacted path)"
+    return "path-digest:" + hashlib.sha256(path.encode("utf-8", errors="surrogatepass")).hexdigest()[:20]
 
 
 def main() -> int:
@@ -484,7 +482,7 @@ def main() -> int:
         try:
             event = load_json((args.event or Path(os.environ["GITHUB_EVENT_PATH"])).read_text(encoding="utf-8"))
             failure = route_error(event)
-        except (KeyError, ValueError, OSError):
+        except Exception:
             failure = "could not read trusted GitHub event JSON"
         if failure:
             print("FAIL:", failure)
@@ -512,7 +510,7 @@ def main() -> int:
             errors.extend(found)
             for state in states:
                 print(state)
-    except (OSError, ValueError, TypeError, subprocess.CalledProcessError, yaml.YAMLError):
+    except Exception:  # Never expose traceback or arbitrary validation input.
         print("FAIL: guardrail could not safely inspect repository or contract")
         return 1
     for path, reason in sorted(set(errors)):

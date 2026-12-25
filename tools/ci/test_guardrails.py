@@ -57,7 +57,7 @@ class ArchitectureTest(unittest.TestCase):
         for source in ("import frontend.lib", "from frontend import x",
                        'importlib.import_module("frontend.x")', 'open("../frontend/file")'):
             self.assertTrue(architecture_errors({"backend/app/x.py": source}, ["backend/app/x.py"]))
-        for manifest in ("package.json", "backend/package.json", "frontend/pyproject.toml"):
+        for manifest in ("package.json", "backend/package.json", "frontend/pyproject.toml", "backend/sub/package.json", "frontend/sub/uv.lock"):
             self.assertTrue(architecture_errors({}, [manifest]))
 
 
@@ -72,7 +72,7 @@ class SecurityTest(unittest.TestCase):
     def test_sensitive_paths(self):
         for name in (".env", "backend/.env.production", ".claude/settings.local.json",
                      "private.key", "customer-export.csv", "dump.sql", "run.log", "data.sqlite3",
-                     ".gitleaksignore", "backend/osv-scanner.toml"):
+                     ".gitleaksignore", "backend/osv-scanner.toml", ".envrc", ".aws/credentials", ".ssh/known_hosts"):
             self.assertTrue(security_errors({}, [name]))
 
     def test_private_patterns(self):
@@ -101,6 +101,7 @@ class SecurityTest(unittest.TestCase):
             {**SAFE_WORKFLOW, "jobs": {"check": {"steps": [{"run": "npm exec tool@latest"}]}}},
             {**SAFE_WORKFLOW, "jobs": {"check": {"steps": [{"env": {"TOKEN": "$" + "{{ secrets.FOO }}"}}]}}},
             {**SAFE_WORKFLOW, "jobs": {"check": {"steps": [{"run": "$" + "{{ github.event.pull_request.title }}"}]}}},
+            *[{**SAFE_WORKFLOW, "jobs": {"check": {"steps": [{"run": "$" + "{{ " + expr + " }}"}]}}} for expr in ("github.head_ref","github.ref_name","github[\'event\']","inputs.payload","env.payload","matrix.value")],
         ]:
             self.assertTrue(workflow_errors("workflow", unsafe))
 
@@ -175,6 +176,14 @@ sdist = { url = "https://files.pythonhosted.org/packages/pkg.tar.gz", hash = "sh
 """.replace("HASH", "a" * 64)
         self.assertEqual(self.with_ci({"backend/pyproject.toml": spec, "backend/uv.lock": lock})[0], [])
         self.assertTrue(self.with_ci({"backend/pyproject.toml": spec, "backend/uv.lock": lock.replace("https://pypi.org/simple", "https://example.com/simple")})[0])
+
+
+class ToolingPreflightTest(unittest.TestCase):
+    def test_changed_lock_rejected(self):
+        import preflight
+        from pathlib import Path
+        # The actual lock preflight is also executed before pip on every job.
+        self.assertFalse(preflight.valid(b"unreviewed dependency changes"))
 
 
 class ScannerSummaryTest(unittest.TestCase):

@@ -22,7 +22,11 @@ jobs:
           python-version: '3.12'
       - name: Install hash-pinned CI-only libraries
         run: |
-          python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
+          python -I -B tools/ci/preflight.py
+          if ! python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt > "$RUNNER_TEMP/ao-pip.log" 2>&1; then
+            echo "FAIL: pinned CI tooling installation failed (raw logs withheld)"
+            exit 1
+          fi
       - name: Fetch immutable dated OpenAPI schema and check digest
         run: |
           curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --retry 2 --max-time 60 --output "$RUNNER_TEMP/oas-schema.json" https://spec.openapis.org/oas/3.1/schema/2025-09-15
@@ -41,7 +45,11 @@ jobs:
           python-version: '3.12'
       - name: Install hash-pinned CI-only libraries
         run: |
-          python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
+          python -I -B tools/ci/preflight.py
+          if ! python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt > "$RUNNER_TEMP/ao-pip.log" 2>&1; then
+            echo "FAIL: pinned CI tooling installation failed (raw logs withheld)"
+            exit 1
+          fi
       - name: Deterministic guardrail tests
         run: python -B -m unittest discover -s tools/ci -p 'test_*.py' -v
       - name: Python architecture boundaries and independent manifests
@@ -68,7 +76,11 @@ jobs:
           python-version: '3.12'
       - name: Install hash-pinned CI-only libraries
         run: |
-          python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
+          python -I -B tools/ci/preflight.py
+          if ! python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt > "$RUNNER_TEMP/ao-pip.log" 2>&1; then
+            echo "FAIL: pinned CI tooling installation failed (raw logs withheld)"
+            exit 1
+          fi
       - name: Sensitive paths, privacy patterns, and CI policy
         run: python -B tools/ci/guardrails.py security
       - name: Verify Gitleaks CLI and scan snapshot and full reachable history (redacted)
@@ -80,16 +92,17 @@ jobs:
           test "$(git rev-parse --is-shallow-repository)" = false
           git rev-list --count HEAD
           "$RUNNER_TEMP/ao-gitleaks/gitleaks" version
+          python -B tools/ci/test_gitleaks.py "$RUNNER_TEMP/ao-gitleaks/gitleaks"
           # Never upload raw reports. Report only validated rule identifiers and counts, not values.
           diagnose() {
             python -B tools/ci/scan_summary.py "$1"
           }
-          if ! "$RUNNER_TEMP/ao-gitleaks/gitleaks" dir --redact=100 --ignore-gitleaks-allow --no-banner --report-format=json --report-path="$RUNNER_TEMP/gitleaks-dir.json" . > "$RUNNER_TEMP/gitleaks-dir.log" 2>&1; then
+          if ! "$RUNNER_TEMP/ao-gitleaks/gitleaks" dir --config tools/ci/gitleaks.toml --redact=100 --ignore-gitleaks-allow --no-banner --report-format=json --report-path="$RUNNER_TEMP/gitleaks-dir.json" . > "$RUNNER_TEMP/gitleaks-dir.log" 2>&1; then
             diagnose "$RUNNER_TEMP/gitleaks-dir.json"
             echo 'FAIL: Gitleaks rejected snapshot or scan failed (no raw findings displayed)'
             exit 1
           fi
-          if ! "$RUNNER_TEMP/ao-gitleaks/gitleaks" git --log-opts=HEAD --redact=100 --ignore-gitleaks-allow --no-banner --report-format=json --report-path="$RUNNER_TEMP/gitleaks-history.json" . > "$RUNNER_TEMP/gitleaks-history.log" 2>&1; then
+          if ! "$RUNNER_TEMP/ao-gitleaks/gitleaks" git --log-opts="--full-history --diff-merges=separate HEAD" --config tools/ci/gitleaks.toml --redact=100 --ignore-gitleaks-allow --no-banner --report-format=json --report-path="$RUNNER_TEMP/gitleaks-history.json" . > "$RUNNER_TEMP/gitleaks-history.log" 2>&1; then
             diagnose "$RUNNER_TEMP/gitleaks-history.json"
             echo 'FAIL: Gitleaks rejected history or scan failed (no raw findings displayed)'
             exit 1
@@ -108,7 +121,11 @@ jobs:
           python-version: '3.12'
       - name: Install hash-pinned CI-only libraries
         run: |
-          python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
+          python -I -B tools/ci/preflight.py
+          if ! python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt > "$RUNNER_TEMP/ao-pip.log" 2>&1; then
+            echo "FAIL: pinned CI tooling installation failed (raw logs withheld)"
+            exit 1
+          fi
       - name: Validate manifests, lockfiles, approved registries and artifact integrity
         run: python -B tools/ci/guardrails.py dependencies
       - name: Verify OSV Scanner and scan pinned lockfiles (fail closed)
@@ -145,6 +162,10 @@ jobs:
           python-version: '3.12'
       - name: Install hash-pinned CI-only libraries
         run: |
-          python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
+          python -I -B tools/ci/preflight.py
+          if ! python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt > "$RUNNER_TEMP/ao-pip.log" 2>&1; then
+            echo "FAIL: pinned CI tooling installation failed (raw logs withheld)"
+            exit 1
+          fi
       - name: Validate PR branch category and destination
         run: python -B tools/ci/guardrails.py git-flow

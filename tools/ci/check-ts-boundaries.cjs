@@ -2,6 +2,7 @@
 // AST-based check; no application code is executed or imported.
 const fs = require("node:fs");
 const path = require("node:path");
+const crypto = require("node:crypto");
 const { execFileSync } = require("node:child_process");
 
 function crosses(file, specifier) {
@@ -76,7 +77,7 @@ function inspectConfig(ts, file, content) {
 }
 
 function safePath(file) {
-  return /^[A-Za-z0-9_./@+-]{1,200}$/.test(file) ? file : "(redacted path)";
+  return "path-digest:" + crypto.createHash("sha256").update(file).digest("hex").slice(0,20);
 }
 
 function run(ts, root) {
@@ -106,6 +107,11 @@ function run(ts, root) {
 
 module.exports = { crosses, inspectSource, inspectConfig, run };
 if (require.main === module) {
-  if (!process.argv[2]) throw new Error("pinned TypeScript compiler path required");
-  process.exitCode = run(require(path.resolve(process.argv[2])), fs.realpathSync(process.cwd()));
+  try {
+    if (!process.argv[2]) throw new Error("pinned TypeScript compiler path required");
+    process.exitCode = run(require(path.resolve(process.argv[2])), fs.realpathSync(process.cwd()));
+  } catch {
+    console.error("FAIL: frontend AST could not safely inspect checkout");
+    process.exitCode = 1;
+  }
 }
