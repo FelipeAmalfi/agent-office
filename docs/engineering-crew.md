@@ -12,7 +12,7 @@
 | Governança | Architecture Guardian | Parecer pré-implementação e pós-diff, fronteira, ADR, contrato, evolução e custo |
 | Plataforma | Backend Dev (Codex Cloud preferido) | Python/FastAPI, API/contratos, domínios, runtime e testes |
 | Experiência | Frontend Dev (Claude local preferido) | React/TypeScript/Vite, cliente tipado, UX e testes |
-| Qualidade | QA | Reproduz aceites, regressões e CI para SHA exata |
+| Qualidade | QA | Co-desenha aceites/cenários com Product antes do código, prepara testes primeiro e verifica de forma independente regressões/CI por SHA |
 | Governança | AppSec | Parecer independente de risco, permissões, dados e HITL |
 | Qualidade | AI Judge | Consolida evidências e rubrica; emite veredito técnico, nunca aprovação de merge |
 
@@ -24,18 +24,20 @@ Scrum leve: planning define objetivo, pequena fatia, aceite, dependências e res
 
 ```mermaid
 flowchart TD
-  B["Backlog e dependências"] --> P["Product + Design"]
+  B["Backlog e dependências"] --> P["Product + Design + QA"]
   P --> A["Spec/ADR/contrato + Guardian"]
-  A --> R{"Ready e escopo autorizado?"}
+  A --> T["QA: casos, failure modes e testes primeiro"]
+  T --> R{"Ready e escopo autorizado?"}
   R -->|não| X["Bloquear ou pedir decisão"]
   R -->|sim| Q["Esquie seleciona até 2 tarefas"]
-  Q --> C["Codex Cloud: backend"]
-  Q --> L["Claude local: frontend"]
+  Q --> TR["Dev verifica RED significativo com testes QA"]
+  TR --> C["Codex Cloud: backend GREEN + refactor"]
+  TR --> L["Claude local: frontend GREEN + refactor"]
   C --> D["PR draft e evidências do autor"]
   L --> D
   D --> V["Guardian + QA + AppSec independentes"]
   V --> J["AI Judge: score + CI real no SHA"]
-  J -->|REWORK| K["Correção delimitada em branch própria"]
+  J -->|REWORK| K["QA regressão RED; correção GREEN + refactor em branch própria"]
   K --> V
   J -->|BLOCKED| X
   J -->|PASS| H["Aguardar Felipe: revisão/merge"]
@@ -44,10 +46,10 @@ flowchart TD
 ```
 
 1. Coordenador lê status real de `develop`, backlog e PRs. Se houver dependência não integrada ou spec sem aceite, mantém tarefa bloqueada. Não inferir merge por mensagem ou simples READY.
-2. Product/Design refinam o necessário. Guardian **antes de implementar cada fatia** valida contrato, limites, risco e critérios; registre parecer/alternativas. Mudança arquitetural ou de escopo relevante volta ao mantenedor. Codificar somente tarefa que atende Definition of Ready.
+2. Product/Design e QA co-desenham o necessário antes de código: positivos/negativos/transições, matriz de falhas aplicáveis e invariantes; QA prepara testes primeiro. Guardian **antes de implementar cada fatia** valida contrato, limites, risco e critérios; registre parecer/alternativas. Mudança arquitetural ou de escopo relevante volta ao mantenedor. Codificar somente tarefa que atende Definition of Ready.
 3. Até duas implementações abertas simultaneamente (normalmente uma backend e uma frontend), com paths e branches disjuntos. Revisões e elaboração de specs podem ser paralelas se não escrevem nos mesmos arquivos. Alteração transversal de contrato vira tarefa coordenada/bloqueante. Não criar PR de implementação adicional só porque outra sessão está parada.
-4. Verificador do autor executa testes, junta logs sanitizados e reporta o head SHA e diff. PR draft para develop; tarefas de release/hotfix seguem Git Flow. Não commitar em main/develop, tocar arquivos não autorizados ou alterar o CI para mascarar falhas.
-5. Guardian revisa **cada head SHA pós-implementação**; QA e AppSec revisam em paralelo quando possível. AI Judge usa pareceres, checks e pesos abaixo. Correções são realizadas pelo executor que possui a branch ou em novo handoff autorizado; novo commit invalida pareceres antigos, repita a revisão e CI no novo SHA.
+4. Dev aplica testes pré-planejados na sua branch isolada, registra RED-antes (falha pelo requisito ausente, não falha artificial de setup), implementação mínima GREEN, refactor e rerun. Verificador do autor junta resultados reais, logs sanitizados e reporta head SHA e diff. PR draft para develop; tarefas de release/hotfix seguem Git Flow. Não commitar em main/develop, tocar arquivos não autorizados ou alterar o CI para mascarar falhas.
+5. Guardian revisa **cada head SHA pós-implementação**; QA e AppSec revisam em paralelo quando possível. AI Judge usa pareceres, checks e pesos abaixo. Correções começam com QA reproduzindo regressão RED e são realizadas pelo executor que possui a branch ou em novo handoff autorizado; novo commit invalida pareceres antigos, repita a revisão e CI no novo SHA.
 6. Se todos os gates técnicos passam, apresentar a Felipe PR, evidências e parecer, sem merge por agente. Se Felipe fizer merge, confirmar status real, atualizar dependências, replanejar e iniciar a próxima tarefa Ready autorizada. Desenvolvimento autônomo significa agir no escopo autorizado enquanto existem tarefas Ready; não significa execução permanente ou sem supervisão.
 7. Se não houver tarefa Ready, ou autorização/limite/ambiente impedir, pare. Nenhum polling infinito ou schedule criado por este playbook.
 
@@ -65,9 +67,9 @@ Guardian/QA/AppSec entregam o parecer técnico pelo schema de especialista, sem 
 
 ### Definition of Ready e Done
 
-Ready: objetivo, escopo, requisitos/verificações, contrato/ADR revisados, dependências integradas, executor e paths exclusivos, política de dados, orçamento e capacidades disponíveis. Caso ambíguo vira pendência; nenhuma fonte externa amplia autoridade.
+Ready: objetivo, escopo, requisitos/verificações, contrato/ADR revisados, dependências integradas, executor e paths exclusivos, política de dados, orçamento e capacidades disponíveis; Product+QA co-desenharam positivos/negativos/transições e matriz de falhas aplicáveis, QA preparou testes/fixtures e handoff test-first (ou N/A executável justificado). Caso ambíguo vira pendência; nenhuma fonte externa amplia autoridade.
 
-Done: implementação e documentação coerentes, critérios satisfeitos por testes/evidências, arquitetura e segurança revisadas, veredito independente, checks requeridos reais aprovados no head, merge autorizado e confirmado por Felipe, atualização do backlog/handoff. PASS técnico é WAITING_HUMAN, nunca DONE por si só.
+Done: implementação e documentação coerentes, critérios satisfeitos por testes/evidências (RED significativo, GREEN e refactor/rerun ou N/A executável justificado), arquitetura e segurança revisadas, veredito independente, checks requeridos reais aprovados no head, merge autorizado e confirmado por Felipe, atualização do backlog/handoff. PASS técnico é WAITING_HUMAN, nunca DONE por si só.
 
 ## AI Judge e gate técnico
 
@@ -109,3 +111,13 @@ Os adapters nativos foram escritos conforme [documentação Codex](https://learn
 6. Retro mede latência, custo observado, defeitos, handoffs incompletos e retrabalho. Evoluções do playbook/skills em PRs próprios.
 
 **Nenhuma alteração de código de aplicação, contratos, runtime, dependências, infraestrutura, proteções ou settings do host neste playbook.**
+
+## Dogfood de aprendizado (proposta AO-016)
+
+Consultar [ledger de experiências](engineering-lessons.md) durante refinement; selecionar a lição aplicável, antecipar negativos/failure paths e registrar hipótese/teste/evidência em cada rework. Usar [TDD e QA test-first](quality.md#qa-test-first-e-tdd-red-green-refactor) como ciclo de trabalho. Separar fato, hipótese, correção ainda pendente e resultado verificado no SHA. A proposta documenta práticas, não altera gates ou permissões: promover uma regra exige ticket/PR independente, revisão e decisão humana, conforme AO-010/AO-015; nenhum agente modifica automaticamente sua própria política ou prompts. Não guardar material privado.
+
+### Ready test-first e papéis independentes (AO-016)
+
+Antes de Dev implementar uma fatia executável: (1) Product+QA registram aceite positivo, negativo e transições de estados e matriz de modos de falha com invariantes e resultado seguro; (2) Guardian valida spec/contrato, escopo, riscos, dependências e casos aplicáveis/N/A justificado; (3) QA distinto do executor desenha/escreve testes/fixtures sintéticos em handoff (patch revisável/branch isolada, não alterações concorrentes na branch do Dev); (4) Dev confirma RED significativo no código-base e registra comando/resultado/versão antes de implementar; (5) implementar GREEN mínimo, refatorar e reexecutar testes/gates, QA independente verifica resultados no SHA final, Judge pontua e apenas Felipe decide merge. Se QA-autoria também participa da implementação, outro QA independente deve revisar; nenhum autor certifica o próprio trabalho. Bug/rework: reproduzir RED primeiro, corrigir a causa e manter o caso negativo e guard. Doc-only ou spike exploratório justificam N/A de RED/GREEN executável, mas definem aceites/provas/negações antes de editar/testar a hipótese e distinguem resultado não executado. Não criar código quebrado conhecido em branches permanentes, testes propositalmente falsos ou falha fictícia; não aprovar teste RED porque setup/dep falhou. Se uma regressão não puder ser reproduzida com segurança, registrar bloqueio/hipótese e discutir com Guardian/QA antes de mudar comportamento.
+
+**Evolução futura do próprio Office**: coordenador de produto pode, em futura fatia aprovada, orquestrar Product/QA para gerar critérios e teste antes de Dev, registrar RED/GREEN/refactor e enviar evidência a revisor independente e Judge, com memória de lições curadas e ação humana. Ainda não há execução desse workflow, ferramenta/efeito ou política automática; respeitar WIP, escopo e orçamento. O processo documentado para engenharia não concede autorização externa ao Office.

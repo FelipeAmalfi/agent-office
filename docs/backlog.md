@@ -41,3 +41,7 @@ Escolher mecanismo de lock Python e JS, contrato e política de auth, runtime ap
 - S5+ (condicionado): proof of quality/security/cost lexical vs híbrido; provider/embedding e dependências aguardam ADR e autorização específica. S6+ fontes públicas read-only autorizadas; retenção/exclusão/reindex e testes negativos obrigatórios.
 
 Preserva os tickets Ready atuais e as dependências EO-01/EO-11/S1. Não há tarefas de implementação autorizadas por este plano; refinamento por sprint e PR específico após aceite, conforme [documento de conhecimento](knowledge-memory.md) e [ADR-0015](adr/0015-knowledge-memory-rag.md).
+
+### Dogfood documental AO-016 (EO-14)
+
+Primeiro [ledger versionado de lições](engineering-lessons.md): captura curada de experiências públicas/sintéticas de PR/Judge, classificação de causa e lacuna, correção/evidência por SHA e checklist de prevenção proposto. Não implementar RAG, coleta automática, alteração de regras/gates ou runtime agora. Futuro EO-14 pode usar esse formato sob escopo, consentimento/retention e revisão; não amplia o Sprint 1.
