@@ -57,3 +57,7 @@ Nenhum conector real está configurado ou autorizado pelo repositório. Contas, 
 ## FinOps
 
 Piloto almeja custo zero, sem SLA implícito e sem fallback pago. Registrar consumo por run/modelo/agente e infraestrutura, estimativa antes de executar, bloquear/agendar quando teto for atingido. Validar cotas, cold start, persistência, SSE, egress, uso gratuito real e termos antes de escolher hospedagem. A escolha entre ambientes de execução é posterior; não criar serviço ou conta paga agora.
+
+## Conhecimento e RAG: extensão proposta do threat model (AO-015)
+
+Fontes, chunks, embeddings, experiências e registros de feedback são dados não confiáveis e potencialmente sensíveis; recuperação não concede ferramentas ou escopo. Autorizar consulta por Space/documento/versão **antes** de ranking; revalidar antes da entrega, negar em caso de dúvida ou revogação; vedar ANN global com pós-filtro. Classificar/redigir antes de ingestão, limitar retenção e excluir derivados/caches/backups de acordo com SLA futuro verificado. Sem envio de dados a embeddings externos sem decisão específica de consentimento/egress/licença/custo e sem dados privados no repo. Toda proposta de regra passa por revisão, testes, HITL e versão; revalidar regra vigente e aprovação independente de efeito externo. Casos negativos, limites e ciclos em [knowledge-memory](knowledge-memory.md); nenhum provedor ou feature ativado.
