@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "ticket": "AO-999",
+  "requirement_ids": [
+    "EO-DEMO"
+  ],
+  "role": "backend-dev",
+  "executor": "codex-cloud",
+  "status": "READY_FOR_REVIEW",
+  "branch": "feat/AO-999-codex-example",
+  "target": "develop",
+  "base_sha": "1111111111111111111111111111111111111111",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "pr": 999,
+  "scope": {
+    "objective": "Exemplo fictício de healthcheck",
+    "allowed_paths": [
+      "backend/**"
+    ],
+    "out_of_scope": [
+      "frontend/**",
+      "live services"
+    ]
+  },
+  "spec_refs": [
+    "docs/product.md#requisitos-verificaveis-elegiveis-ao-mvp",
+    "contracts/demo.yaml (fictício)"
+  ],
+  "acceptance": [
+    "Resposta 200 com status ok",
+    "Falha inválida tem teste"
+  ],
+  "changed_paths": [
+    "backend/demo.py"
+  ],
+  "diff_ref": "PR fictício #999, head 2222222222222222222222222222222222222222",
+  "evidence": [
+    {
+      "kind": "command",
+      "reference": "pytest (exemplo sintético; NÃO executado)",
+      "status": "not_run",
+      "head_sha": "2222222222222222222222222222222222222222"
+    }
+  ],
+  "dependencies": [],
+  "risks": [
+    "Exemplo de registro apenas; falta CI verdadeiro."
+  ],
+  "next_step": "Aguardar QA e CI; não autorizar merge."
+}

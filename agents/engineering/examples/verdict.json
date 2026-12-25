@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "ticket": "AO-999",
+  "pr": 999,
+  "base_sha": "1111111111111111111111111111111111111111",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "reviewer": "ai-judge",
+  "verdict": "BLOCKED",
+  "scores": {
+    "architecture": 15,
+    "spec_contract": 10,
+    "security_hitl": 10,
+    "tests": 0,
+    "maintainability": 8,
+    "observability_cost": 2
+  },
+  "total": 45,
+  "findings": [
+    {
+      "severity": "info",
+      "status": "open",
+      "reference": "Fixture sintética",
+      "observation": "Sem evidência de execução real do CI.",
+      "proposed_fix": "Executar CI e juntar pareceres independentes para o mesmo head."
+    }
+  ],
+  "checks": [
+    {
+      "name": "backend-gate",
+      "required": true,
+      "status": "not_run",
+      "reference": "Placeholder fictício",
+      "head_sha": "2222222222222222222222222222222222222222"
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "reference": "pytest fictício; não executado",
+      "status": "not_run",
+      "head_sha": "2222222222222222222222222222222222222222"
+    }
+  ],
+  "rationale": "Demonstra registro BLOCKED, não parecer real. Total é soma das parcelas; nenhuma evidência de teste apresentada.",
+  "next_step": "Aguardar testes e revisão independente.",
+  "specialist_review_refs": []
+}

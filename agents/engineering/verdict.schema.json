@@ -1,0 +1,372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Engineering verdict v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ticket",
+    "pr",
+    "base_sha",
+    "head_sha",
+    "reviewer",
+    "verdict",
+    "scores",
+    "total",
+    "findings",
+    "checks",
+    "evidence",
+    "rationale",
+    "next_step",
+    "specialist_review_refs"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "ticket": {
+      "type": "string",
+      "pattern": "^AO-[0-9]+$"
+    },
+    "pr": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "base_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "head_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "reviewer": {
+      "const": "ai-judge"
+    },
+    "verdict": {
+      "enum": [
+        "PASS",
+        "REWORK",
+        "BLOCKED"
+      ]
+    },
+    "scores": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "architecture",
+        "spec_contract",
+        "security_hitl",
+        "tests",
+        "maintainability",
+        "observability_cost"
+      ],
+      "properties": {
+        "architecture": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 25
+        },
+        "spec_contract": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "security_hitl": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "tests": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "maintainability": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "observability_cost": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        }
+      }
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "severity",
+          "status",
+          "reference",
+          "observation",
+          "proposed_fix"
+        ],
+        "properties": {
+          "severity": {
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "info"
+            ]
+          },
+          "status": {
+            "enum": [
+              "open",
+              "resolved",
+              "not_applicable"
+            ]
+          },
+          "reference": {
+            "type": "string"
+          },
+          "observation": {
+            "type": "string"
+          },
+          "proposed_fix": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "required",
+          "status",
+          "reference"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "failure",
+              "pending",
+              "not_run",
+              "not_applicable"
+            ]
+          },
+          "reference": {
+            "type": "string"
+          },
+          "head_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "reference",
+          "status"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "command",
+              "ci",
+              "file",
+              "diff",
+              "screenshot",
+              "review",
+              "other"
+            ]
+          },
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "not_run",
+              "not_applicable",
+              "observed"
+            ]
+          },
+          "details": {
+            "type": "string"
+          },
+          "head_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          }
+        }
+      }
+    },
+    "rationale": {
+      "type": "string"
+    },
+    "next_step": {
+      "type": "string"
+    },
+    "specialist_review_refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "reference",
+          "head_sha"
+        ],
+        "properties": {
+          "role": {
+            "enum": [
+              "architecture-guardian",
+              "qa",
+              "appsec"
+            ]
+          },
+          "reference": {
+            "type": "string"
+          },
+          "head_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "verdict": {
+            "const": "PASS"
+          }
+        },
+        "required": [
+          "verdict"
+        ]
+      },
+      "then": {
+        "properties": {
+          "total": {
+            "minimum": 85
+          },
+          "findings": {
+            "not": {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "severity",
+                  "status"
+                ],
+                "properties": {
+                  "severity": {
+                    "enum": [
+                      "critical",
+                      "high"
+                    ]
+                  },
+                  "status": {
+                    "const": "open"
+                  }
+                }
+              }
+            }
+          },
+          "checks": {
+            "not": {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "required",
+                  "status"
+                ],
+                "properties": {
+                  "required": {
+                    "const": true
+                  },
+                  "status": {
+                    "enum": [
+                      "failure",
+                      "pending",
+                      "not_run",
+                      "not_applicable"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "specialist_review_refs": {
+            "allOf": [
+              {
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "role"
+                  ],
+                  "properties": {
+                    "role": {
+                      "const": "architecture-guardian"
+                    }
+                  }
+                }
+              },
+              {
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "role"
+                  ],
+                  "properties": {
+                    "role": {
+                      "const": "qa"
+                    }
+                  }
+                }
+              },
+              {
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "role"
+                  ],
+                  "properties": {
+                    "role": {
+                      "const": "appsec"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "evidence": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ]
+}

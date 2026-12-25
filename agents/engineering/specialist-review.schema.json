@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Specialist review v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ticket",
+    "pr",
+    "base_sha",
+    "head_sha",
+    "reviewer",
+    "recommendation",
+    "findings",
+    "checks",
+    "evidence",
+    "rationale",
+    "next_step"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "ticket": {
+      "type": "string",
+      "pattern": "^AO-[0-9]+$"
+    },
+    "pr": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "base_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "head_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "reviewer": {
+      "enum": [
+        "architecture-guardian",
+        "qa",
+        "appsec"
+      ]
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "severity",
+          "status",
+          "reference",
+          "observation",
+          "proposed_fix"
+        ],
+        "properties": {
+          "severity": {
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "info"
+            ]
+          },
+          "status": {
+            "enum": [
+              "open",
+              "resolved",
+              "not_applicable"
+            ]
+          },
+          "reference": {
+            "type": "string"
+          },
+          "observation": {
+            "type": "string"
+          },
+          "proposed_fix": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "required",
+          "status",
+          "reference"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "failure",
+              "pending",
+              "not_run",
+              "not_applicable"
+            ]
+          },
+          "reference": {
+            "type": "string"
+          },
+          "head_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "reference",
+          "status"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "command",
+              "ci",
+              "file",
+              "diff",
+              "screenshot",
+              "review",
+              "other"
+            ]
+          },
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "not_run",
+              "not_applicable",
+              "observed"
+            ]
+          },
+          "details": {
+            "type": "string"
+          },
+          "head_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          }
+        }
+      }
+    },
+    "rationale": {
+      "type": "string"
+    },
+    "next_step": {
+      "type": "string"
+    },
+    "recommendation": {
+      "enum": [
+        "PASS",
+        "REWORK",
+        "BLOCKED"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "recommendation": {
+            "const": "PASS"
+          }
+        },
+        "required": [
+          "recommendation"
+        ]
+      },
+      "then": {
+        "properties": {
+          "findings": {
+            "not": {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "severity",
+                  "status"
+                ],
+                "properties": {
+                  "severity": {
+                    "enum": [
+                      "critical",
+                      "high"
+                    ]
+                  },
+                  "status": {
+                    "const": "open"
+                  }
+                }
+              }
+            }
+          },
+          "checks": {
+            "not": {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "required",
+                  "status"
+                ],
+                "properties": {
+                  "required": {
+                    "const": true
+                  },
+                  "status": {
+                    "enum": [
+                      "failure",
+                      "pending",
+                      "not_run",
+                      "not_applicable"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
