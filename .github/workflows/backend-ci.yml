@@ -40,6 +40,8 @@ jobs:
       - name: Type check
         run: uv run --locked ty check
       - name: Unit and integration tests
-        run: uv run --locked pytest
+        run: uv run --locked pytest -m "not postgres"
+      - name: Real disposable PostgreSQL migration and isolation tests
+        run: uv run --locked python scripts/test_postgres.py
       - name: OpenAPI validation
         run: uv run --locked openapi-spec-validator ../contracts/openapi.yaml
