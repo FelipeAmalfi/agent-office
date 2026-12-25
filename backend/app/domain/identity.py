@@ -19,6 +19,7 @@ class Principal:
     def __post_init__(self) -> None:
         if type(self.id) is not PrincipalId:
             raise ValueError("Invalid principal identity")
+        object.__setattr__(self, "id", PrincipalId(self.id.value))
 
 
 class MembershipRole(StrEnum):
@@ -47,3 +48,5 @@ class SpaceMembership:
             raise ValueError("Invalid membership status")
         if type(self.role) is not MembershipRole:
             raise ValueError("Invalid membership role")
+        object.__setattr__(self, "principal_id", PrincipalId(self.principal_id.value))
+        object.__setattr__(self, "space_id", SpaceId(self.space_id.value))

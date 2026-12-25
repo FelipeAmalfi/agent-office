@@ -10,8 +10,16 @@ class _OpaqueId:
     value: UUID = field(repr=False)
 
     def __post_init__(self) -> None:
-        if type(self.value) is not UUID or self.value.version != 4:
+        if type(self.value) is not UUID:
             raise ValueError("Invalid opaque identifier")
+        raw_value = self.value.int
+        if type(raw_value) is not int or not 0 <= raw_value < 2**128:
+            raise ValueError("Invalid opaque identifier")
+        # Reconstruct instead of retaining a mutable-by-reflection source UUID.
+        canonical = UUID(int=raw_value)
+        if canonical.version != 4:
+            raise ValueError("Invalid opaque identifier")
+        object.__setattr__(self, "value", canonical)
 
     @classmethod
     def parse(cls, value: str) -> Self:

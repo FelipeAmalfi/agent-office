@@ -1,6 +1,6 @@
 """Deny-by-default policy for reading exactly one Space."""
 
-from app.domain.identifiers import PrincipalId, SpaceId
+from app.domain.identifiers import SpaceId
 from app.domain.identity import MembershipRole, MembershipStatus, Principal, SpaceMembership
 
 
@@ -9,16 +9,24 @@ def can_read_space(
     requested_space_id: SpaceId,
     membership: SpaceMembership | None,
 ) -> bool:
+    """Revalidate even exact dataclass instances before comparing opaque IDs."""
+    if (
+        type(principal) is not Principal
+        or type(requested_space_id) is not SpaceId
+        or type(membership) is not SpaceMembership
+    ):
+        return False
+    try:
+        identity = Principal(principal.id)
+        target = SpaceId(requested_space_id.value)
+        grant = SpaceMembership(
+            membership.principal_id, membership.space_id, membership.status, membership.role
+        )
+    except (AttributeError, ValueError, TypeError):
+        return False
     return (
-        type(principal) is Principal
-        and type(principal.id) is PrincipalId
-        and type(requested_space_id) is SpaceId
-        and type(membership) is SpaceMembership
-        and type(membership.principal_id) is PrincipalId
-        and type(membership.space_id) is SpaceId
-        and membership.status is MembershipStatus.ACTIVE
-        and type(membership.role) is MembershipRole
-        and membership.role in (MembershipRole.MEMBER, MembershipRole.OWNER)
-        and membership.principal_id == principal.id
-        and membership.space_id == requested_space_id
+        grant.status is MembershipStatus.ACTIVE
+        and grant.role in (MembershipRole.MEMBER, MembershipRole.OWNER)
+        and grant.principal_id == identity.id
+        and grant.space_id == target
     )

@@ -165,3 +165,143 @@ def test_repository_failure_raises_sanitized_operational_error() -> None:
     assert error.value.__cause__ is None
     assert error.value.__context__ is None
     assert error.value.__suppress_context__
+
+
+class EqualityTrap:
+    def __eq__(self, other: object) -> bool:
+        raise AssertionError("Malformed value must not participate in equality")
+
+
+def fresh_snapshot() -> SpaceAccessSnapshot:
+    return SpaceAccessSnapshot(
+        Space(A, "Synthetic mutable-by-reflection fixture", BudgetPreference(Currency.BRL, 25)),
+        membership(ALICE, A),
+    )
+
+
+@pytest.mark.parametrize(
+    ("target", "attribute", "invalid_value"),
+    [
+        ("space", "display_name", ""),
+        ("space", "display_name", "unsafe\nname"),
+        ("space", "display_name", EqualityTrap()),
+        ("budget", "currency", "BRL"),
+        ("budget", "limit_minor", True),
+        ("budget", "limit_minor", -1),
+        ("budget", "limit_minor", 2**63),
+        ("budget", "limit_minor", EqualityTrap()),
+        ("space_id", "value", EqualityTrap()),
+        ("space_uuid", "int", EqualityTrap()),
+        ("space_uuid", "int", 0),
+        ("actor_id", "value", EqualityTrap()),
+        ("actor_uuid", "int", True),
+        ("grant_space_uuid", "int", -1),
+    ],
+)
+def test_corrupted_nested_snapshot_values_are_rejected(
+    target: str, attribute: str, invalid_value: object
+) -> None:
+    snapshot = fresh_snapshot()
+    targets = {
+        "space": snapshot.space,
+        "budget": snapshot.space.budget,
+        "space_id": snapshot.space.id,
+        "space_uuid": snapshot.space.id.value,
+        "actor_id": snapshot.membership.principal_id,
+        "actor_uuid": snapshot.membership.principal_id.value,
+        "grant_space_uuid": snapshot.membership.space_id.value,
+    }
+    object.__setattr__(targets[target], attribute, invalid_value)
+    repo = MemoryFixture({(ALICE, A): snapshot})
+    with pytest.raises(SpaceUnavailable) as error:
+        GetSpace(repo).execute(Principal(ALICE), A)
+    assert str(error.value) == "Space unavailable"
+    assert error.value.__context__ is None
+
+
+@pytest.mark.parametrize(
+    ("target", "attribute"),
+    [
+        ("snapshot", "membership"),
+        ("snapshot", "space"),
+        ("space", "id"),
+        ("space", "display_name"),
+        ("space", "budget"),
+        ("budget", "currency"),
+        ("budget", "limit_minor"),
+        ("space_id", "value"),
+        ("space_uuid", "int"),
+        ("grant", "principal_id"),
+        ("grant", "status"),
+        ("grant", "role"),
+        ("grant_space_id", "value"),
+    ],
+)
+def test_missing_snapshot_slots_are_sanitized(target: str, attribute: str) -> None:
+    snapshot = fresh_snapshot()
+    targets = {
+        "snapshot": snapshot,
+        "space": snapshot.space,
+        "budget": snapshot.space.budget,
+        "space_id": snapshot.space.id,
+        "space_uuid": snapshot.space.id.value,
+        "grant": snapshot.membership,
+        "grant_space_id": snapshot.membership.space_id,
+    }
+    object.__delattr__(targets[target], attribute)
+    repo = MemoryFixture({(ALICE, A): snapshot})
+    with pytest.raises(SpaceUnavailable) as error:
+        GetSpace(repo).execute(Principal(ALICE), A)
+    assert str(error.value) == "Space unavailable"
+    assert error.value.__context__ is None
+
+
+@pytest.mark.parametrize("malformed", ["principal", "principal_uuid", "target_uuid"])
+def test_malformed_request_values_not_passed_to_repository(malformed: str) -> None:
+    principal = Principal(ALICE)
+    target = SpaceId(A.value)
+    if malformed == "principal":
+        object.__delattr__(principal, "id")
+    elif malformed == "principal_uuid":
+        object.__setattr__(principal.id.value, "int", EqualityTrap())
+    else:
+        object.__delattr__(target.value, "int")
+    repo = populated_repo()
+    with pytest.raises(SpaceUnavailable) as error:
+        GetSpace(repo).execute(principal, target)
+    assert str(error.value) == "Space unavailable"
+    assert error.value.__context__ is None
+    assert not repo.calls
+
+
+def test_returned_space_is_defensive_copy_of_valid_adapter_payload() -> None:
+    snapshot = fresh_snapshot()
+    repo = MemoryFixture({(ALICE, A): snapshot})
+    result = GetSpace(repo).execute(Principal(ALICE), A)
+    assert result == snapshot.space
+    assert result is not snapshot.space
+    assert result.id is not snapshot.space.id
+    assert result.id.value is not snapshot.space.id.value
+    assert result.budget is not snapshot.space.budget
+    # Mutating adapter-owned objects cannot modify already-authorized result.
+    object.__setattr__(snapshot.space.id.value, "int", B.value.int)
+    object.__setattr__(snapshot.space.budget, "limit_minor", -1)
+    assert result.id == A
+    assert result.budget.limit_minor == 25
+
+
+def test_repository_argument_mutation_cannot_change_expected_scope() -> None:
+    class MutatingRepo:
+        def find_access_snapshot(
+            self, principal_id: PrincipalId, space_id: SpaceId
+        ) -> SpaceAccessSnapshot:
+            object.__setattr__(principal_id.value, "int", BOB.value.int)
+            object.__setattr__(space_id.value, "int", B.value.int)
+            return SpaceAccessSnapshot(SPACE_B, membership(BOB, B))
+
+    principal = Principal(ALICE)
+    target = SpaceId(A.value)
+    with pytest.raises(SpaceUnavailable, match="^Space unavailable$"):
+        GetSpace(MutatingRepo()).execute(principal, target)
+    assert principal.id == ALICE
+    assert target == A

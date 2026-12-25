@@ -76,7 +76,13 @@ de produção enquanto os ADRs e gates de segurança estiverem pendentes.
   revalida membership ativo, papel reconhecido (owner/member, ambos sem
   privilégio extra de leitura), identidade e Space requisitado a cada leitura;
   revogação, ausência, objeto inexistente ou snapshot fora do escopo retornam
-  o mesmo erro `SpaceUnavailable`. Falhas operacionais não expõem detalhes.
+  o mesmo erro `SpaceUnavailable`. Falhas operacionais não expõem detalhes. A fronteira
+  reconstrói o snapshot e IDs/payload aninhados por constructors validados,
+  retornando uma cópia independente; slots ausentes ou registros inválidos
+  também resultam na mesma indisponibilidade. Não compara valores aninhados
+  inválidos por igualdade. Isso protege contra dados de adapter malformados;
+  código Python arbitrário executado em processo continua parte da fronteira
+  de confiança, e adapter/DB reais precisam ser confiáveis.
   O futuro adapter real deve garantir consistência da leitura (uma consulta
   com join ou transação equivalente), sem reusar grants após revogação.
 - `BudgetPreference` armazena limite inteiro em unidades menores de uma moeda

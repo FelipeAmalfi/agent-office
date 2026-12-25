@@ -23,3 +23,7 @@ class Space:
             or any(category(char).startswith("C") for char in self.display_name)
         ):
             raise ValueError("Invalid Space display name")
+        object.__setattr__(self, "id", SpaceId(self.id.value))
+        object.__setattr__(
+            self, "budget", BudgetPreference(self.budget.currency, self.budget.limit_minor)
+        )
