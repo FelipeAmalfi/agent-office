@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { findSection, sections, type NavigationPage } from './navigation';
+import { Link, Route, Routes, useLocation } from 'react-router-dom';
+import { findNavigationMatch, sections, type NavigationPage } from './navigation';
 import { Icon } from '../components/Icon';
 import { ConnectionStatus } from '../components/ConnectionStatus';
 import { EmptyState } from '../components/EmptyState';
@@ -16,9 +16,10 @@ function PagePlaceholder({ page }: { readonly page: NavigationPage }) {
 
 export function App({ apiBaseUrl }: { readonly apiBaseUrl?: string }) {
   const { pathname } = useLocation();
-  const section = findSection(pathname);
+  const match = findNavigationMatch(pathname);
+  const section = match?.section;
   const activeSection = section ?? sections[0];
-  const page = section?.pages.find((candidate) => candidate.path === pathname);
+  const page = match?.page;
   const heading = useRef<HTMLHeadingElement>(null);
   const previousPath = useRef(pathname);
   const title = page?.label ?? 'Página não encontrada';
@@ -51,7 +52,7 @@ export function App({ apiBaseUrl }: { readonly apiBaseUrl?: string }) {
           <h2>{activeSection.label}</h2>
           <nav aria-label={`Páginas de ${activeSection.label}`}>
             {activeSection.pages.map((item) => (
-              <NavLink key={item.path} to={item.path} end className={({ isActive }) => `sidebar-link${isActive ? ' sidebar-link--active' : ''}`}>{item.label}</NavLink>
+              <Link key={item.path} to={item.path} className={`sidebar-link${page?.path === item.path ? ' sidebar-link--active' : ''}`} aria-current={page?.path === item.path ? 'page' : undefined}>{item.label}</Link>
             ))}
           </nav>
           <div className="sidebar-footer"><span className="badge">Fundação</span><p>Sem integrações ou ações externas.</p></div>

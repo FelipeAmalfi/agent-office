@@ -14,6 +14,10 @@ test('loads the built app, navigates and reloads a deep link', async ({ page }) 
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
   await expect(page.getByText('Agentes em preparação')).toBeVisible();
+  await page.goto('/#/Agentes/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Agentes', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveTitle('Agentes | Agent Office');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

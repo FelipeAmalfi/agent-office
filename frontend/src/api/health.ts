@@ -13,8 +13,10 @@ export interface HealthResponse {
 
 /** Only the startup health contract is implemented; no authenticated domain calls. */
 export function healthUrl(baseUrl: string): URL {
+  const raw = baseUrl.trim();
+  if (raw.includes('?') || raw.includes('#')) throw new HealthError('configuration', 'URL de API inválida');
   let url: URL;
-  try { url = new URL(baseUrl.trim()); } catch { throw new HealthError('configuration', 'URL de API inválida'); }
+  try { url = new URL(raw); } catch { throw new HealthError('configuration', 'URL de API inválida'); }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
     throw new HealthError('configuration', 'URL de API inválida');
   }
@@ -23,7 +25,7 @@ export function healthUrl(baseUrl: string): URL {
 }
 
 function isHealthResponse(value: unknown): value is HealthResponse {
-  return typeof value === 'object' && value !== null && 'status' in value && value.status === 'ok';
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 1 && Object.hasOwn(value, 'status') && 'status' in value && value.status === 'ok';
 }
 
 export async function fetchHealth(baseUrl: string, signal?: AbortSignal): Promise<HealthResponse> {
@@ -35,7 +37,7 @@ export async function fetchHealth(baseUrl: string, signal?: AbortSignal): Promis
     redirect: 'error',
     signal,
   });
-  if (!response.ok) throw new HealthError('unavailable', 'A API não respondeu com sucesso');
+  if (response.status !== 200) throw new HealthError('unavailable', 'A API não respondeu com sucesso');
   let data: unknown;
   try { data = await response.json(); } catch {
     if (signal?.aborted) throw signal.reason;

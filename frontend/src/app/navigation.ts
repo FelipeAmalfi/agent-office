@@ -1,3 +1,5 @@
+import { matchPath } from 'react-router-dom';
+
 export interface NavigationSection {
   readonly id: string;
   readonly label: string;
@@ -39,6 +41,16 @@ export const sections: readonly NavigationSection[] = [
   ] },
 ];
 
-export function findSection(path: string): NavigationSection | undefined {
-  return sections.find((section) => section.pages.some((page) => page.path === path));
+export interface NavigationMatch {
+  readonly section: NavigationSection;
+  readonly page: NavigationPage;
+}
+
+/** Use the same non-case-sensitive, trailing-slash-tolerant path semantics as Routes. */
+export function findNavigationMatch(path: string): NavigationMatch | undefined {
+  for (const section of sections) {
+    const page = section.pages.find((candidate) => matchPath({ path: candidate.path, end: true }, path));
+    if (page) return { section, page };
+  }
+  return undefined;
 }

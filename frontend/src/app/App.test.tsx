@@ -31,6 +31,15 @@ describe('Agent Office shell', () => {
     expect(screen.getByText('Agentes em preparação')).toBeVisible();
   });
 
+  it.each(['/agentes/', '/Agentes'])('matches the contextual page and route at %s', (path) => {
+    renderApp(path);
+    expect(screen.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
+    expect(screen.getByText('Agentes em preparação')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Agentes' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Escritório' })).toHaveAttribute('aria-current', 'true');
+    expect(document.title).toBe('Agentes | Agent Office');
+  });
+
   it('recovers from a deep unknown route without a redirect loop', async () => {
     renderApp('/nao-existe');
     expect(screen.getByRole('heading', { level: 1, name: 'Página não encontrada' })).toBeVisible();
@@ -42,7 +51,8 @@ describe('Agent Office shell', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 'ok' }))));
     renderApp('/', 'http://localhost:8000');
     expect(screen.getByText('Verificando API')).toBeVisible();
-    expect(await screen.findByText('API disponível')).toBeVisible();
+    expect(await screen.findByText('API respondeu')).toBeVisible();
+    expect(screen.getByText(/Liveness não comprova prontidão/)).toBeVisible();
     expect(screen.getByText('Nenhuma prioridade carregada')).toBeVisible();
   });
 
@@ -52,7 +62,7 @@ describe('Agent Office shell', () => {
     renderApp('/', 'https://example.test');
     expect(await screen.findByText('API indisponível')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Tentar verificar API novamente' }));
-    expect(await screen.findByText('API disponível')).toBeVisible();
+    expect(await screen.findByText('API respondeu')).toBeVisible();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

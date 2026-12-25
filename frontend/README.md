@@ -13,7 +13,7 @@ npm run dev
 
 Abra `http://localhost:5173`. O roteador usa hash (`/#/agentes`, por exemplo), então o build estático pode recarregar uma rota sem reescrita de servidor. A interface funciona sem backend em **Modo local**, sem afirmar que existe conexão ou atividade real.
 
-Para verificar o backend local, copie `.env.example` para `.env.local` e configure `VITE_API_BASE_URL` com a origem HTTP(S) do backend (ex.: `http://localhost:8000`), **sem** o prefixo `/api/v1`. A única chamada desta fundação é `GET /health`; o cliente valida HTTP e JSON `{"status":"ok"}`, não envia cookies ou credenciais, cancela chamadas ao desmontar a tela e diferencia timeout, resposta inválida, configuração inválida e indisponibilidade. O serviço precisa permitir o origin do frontend por CORS. Liveness positiva não comprova autorização, disponibilidade de banco ou dos futuros domínios.
+Para verificar o backend local, copie `.env.example` para `.env.local` e configure `VITE_API_BASE_URL` com a origem HTTP(S) do backend (ex.: `http://localhost:8000`), **sem** o prefixo `/api/v1`. A única chamada desta fundação é `GET /health`; o cliente exige HTTP 200 e valida o JSON exato `{"status":"ok"}`, não envia cookies ou credenciais, cancela chamadas ao desmontar a tela e diferencia timeout, resposta inválida, configuração inválida e indisponibilidade. O serviço precisa permitir o origin do frontend por CORS. O rótulo "API respondeu" indica apenas liveness; não comprova prontidão, autorização, disponibilidade de banco ou dos futuros domínios.
 
 Não coloque segredos em `VITE_*`, pois o processo de build incorpora essas variáveis no JavaScript público. Nenhuma chamada direta a LLM, banco ou MCP é feita pelo navegador.
 
