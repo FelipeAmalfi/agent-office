@@ -1,0 +1,15 @@
+# Only three verified public SHA256 artifact digests, not an ignored file/rule.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Three verified upstream Vercel skill artefact digests, AO-013"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['^tools/devkit/skills-lock\.json$']
+regexTarget = "secret"
+regexes = [
+  '^523338540d73427dc14c0cbb19f2741ebccdf8b105a7b2c1b33d2905cf237a42$',
+  '^73e47431e74878a927061bf0ddc7cd91a7556cb35d2573f3421e82300d9ae311$',
+  '^a2ca8aa102839251c7971ec784560fab943c20b36fe6f80365d4110c13260c23$',
+]
