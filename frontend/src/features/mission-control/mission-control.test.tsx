@@ -5,7 +5,7 @@ import { App } from '../../app/App';
 import { demoSessions } from '../../demo/fixtures';
 import { demoReadyA, demoReadyB, parseDemoRunsKey } from '../../demo/run-fixtures';
 import type { SessionState } from '../session/session';
-import type { RunsState } from './runs';
+import { resolveRuns, type RunsState } from './runs';
 
 const spaceA = demoSessions.authorized.session;
 const spaceB = demoSessions['authorized-second'].session;
@@ -257,5 +257,81 @@ describe('demo runs key', () => {
   it('falls back to unavailable for unknown or inherited names', () => {
     expect(parseDemoRunsKey('ready')).toBe('ready');
     for (const value of [null, '', 'admin', 'toString', '__proto__']) expect(parseDemoRunsKey(value)).toBe('unavailable');
+  });
+});
+
+
+describe('Mission Control BDD: malformed read-model boundary', () => {
+  const valid = demoReadyA.runs[0];
+  const other = demoReadyA.runs[1];
+  const sparseRows = new Array<unknown>(2);
+  sparseRows[0] = valid;
+  const sparseSteps = new Array<unknown>(2);
+  const invalidCases: Array<[string, unknown]> = [
+    ['null rows', { ...demoReadyA, runs: [valid, null] }],
+    ['null run array', { ...demoReadyA, runs: null }],
+    ['object run array', { ...demoReadyA, runs: { length: 0 } }],
+    ['sparse run array', { ...demoReadyA, runs: sparseRows }],
+    ['unknown matching discriminator', { ...demoReadyA, kind: 'unknown' }],
+    ['null steps', { ...demoReadyA, runs: [{ ...valid, steps: null }, other] }],
+    ['object steps', { ...demoReadyA, runs: [{ ...valid, steps: { length: 2 } }, other] }],
+    ['null step', { ...demoReadyA, runs: [{ ...valid, steps: [null, valid.steps[1]] }, other] }],
+    ['sparse completed steps', { ...demoReadyA, runs: [{ ...valid, steps: sparseSteps }, other] }],
+    ['non-object row', { ...demoReadyA, runs: [valid, 'not-a-row'] }],
+    ['object display name', { ...demoReadyA, runs: [{ ...valid, name: { label: 'private-marker' } }, other] }],
+    ['null key', { ...demoReadyA, runs: [{ ...valid, runKey: null }, other] }],
+    ['blank key', { ...demoReadyA, runs: [{ ...valid, runKey: '  ' }, other] }],
+    ['overlong key', { ...demoReadyA, runs: [{ ...valid, runKey: 'k'.repeat(129) }, other] }],
+    ['blank name', { ...demoReadyA, runs: [{ ...valid, name: '  ' }, other] }],
+    ['overlong name', { ...demoReadyA, runs: [{ ...valid, name: 'n'.repeat(121) }, other] }],
+    ['object evidence', { ...demoReadyA, runs: [{ ...valid, steps: [{ ...valid.steps[0], evidence: { content: 'private-marker' } }, valid.steps[1]] }, other] }],
+    ['blank evidence', { ...demoReadyA, runs: [{ ...valid, steps: [{ ...valid.steps[0], evidence: ' ' }, valid.steps[1]] }, other] }],
+    ['overlong evidence', { ...demoReadyA, runs: [{ ...valid, steps: [{ ...valid.steps[0], evidence: 'e'.repeat(1025) }, valid.steps[1]] }, other] }],
+  ];
+  it.each(invalidCases)('given matched scope and %s, when resolving, then reject the entire list', (_label, malformed) => {
+    expect(resolveRuns(malformed, 'demo-a')).toEqual({ kind: 'error', scopeKey: 'demo-a' });
+  });
+
+  it('given a selected run, when the matching list becomes malformed, then clear the list and detail without rendering untrusted values', () => {
+    const view = render(tree(spaceA, demoReadyA));
+    fireEvent.click(row(runOne));
+    expect(detail()).toHaveTextContent('Evidência fictícia A de pesquisa');
+    view.rerender(tree(spaceA, { ...demoReadyA, runs: [{ ...valid, name: { label: 'private-marker' } }, other] } as unknown as RunsState));
+    expect(screen.getByRole('region', { name: 'Não foi possível carregar as execuções' })).toBeVisible();
+    expectNoRunData();
+    expect(screen.queryByText('private-marker')).not.toBeInTheDocument();
+    view.rerender(tree(spaceA, demoReadyA));
+    expectNothingSelected();
+  });
+
+  it('given invalid or mismatched scope, when resolving, then be unavailable without accessing other scope rows', () => {
+    for (const malformed of [null, {}, { kind: 'ready', scopeKey: 'demo-b', runs: null }, { kind: 'ready', scopeKey: null, runs: [valid] }]) {
+      expect(resolveRuns(malformed, 'demo-a')).toEqual({ kind: 'unavailable' });
+    }
+    const readRows = vi.fn(() => { throw new Error('synthetic getter must not run'); });
+    const foreign = { kind: 'ready', scopeKey: 'demo-b', get runs() { return readRows(); } };
+    expect(resolveRuns(foreign, 'demo-a')).toEqual({ kind: 'unavailable' });
+    expect(readRows).not.toHaveBeenCalled();
+  });
+
+  it('given matching scope with an accessor or inherited row, then reject the list without invoking a getter', () => {
+    const readName = vi.fn(() => 'synthetic accessor');
+    const accessorRow = { ...valid, get name() { return readName(); } };
+    const inheritedRow: unknown = Object.create(valid);
+    for (const row of [accessorRow, inheritedRow]) {
+      expect(resolveRuns({ ...demoReadyA, runs: [row, other] }, 'demo-a')).toEqual({ kind: 'error', scopeKey: 'demo-a' });
+    }
+    expect(readName).not.toHaveBeenCalled();
+  });
+
+  it('given valid data carrying extra fields, when resolving, then return only known presentation fields', () => {
+    const extra = { ...valid, extra: 'synthetic extra', steps: valid.steps.map((step) => ({ ...step, extra: 'synthetic extra' })) };
+    expect(resolveRuns({ ...demoReadyA, extra: 'synthetic extra', runs: [extra] }, 'demo-a')).toEqual({ kind: 'ready', scopeKey: 'demo-a', runs: [valid] });
+  });
+
+  it('given valid bounded data or empty rows, when resolving, then preserve visible behavior', () => {
+    const bounded = { ...valid, runKey: 'k'.repeat(128), name: 'n'.repeat(120), steps: [{ ...valid.steps[0], evidence: 'e'.repeat(1024) }, valid.steps[1]] };
+    expect(resolveRuns({ ...demoReadyA, runs: [bounded] }, 'demo-a')).toEqual({ ...demoReadyA, runs: [bounded] });
+    expect(resolveRuns({ ...demoReadyA, runs: [] }, 'demo-a')).toEqual({ kind: 'empty', scopeKey: 'demo-a' });
   });
 });

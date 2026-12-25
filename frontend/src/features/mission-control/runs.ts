@@ -34,20 +34,80 @@ export function isTerminal(status: RunStatus): boolean {
   return status === 'completed' || status === 'failed' || status === 'canceled';
 }
 
-/** Mirrors the AO-108 domain invariants: only a completed run has evidence for every task. */
-function isValidRun({ workflow, status, steps }: RunView): boolean {
-  if ((workflow as string) !== 'synthetic-two-specialists@1' || !RUN_STATUSES.includes(status)) return false;
-  if (!steps.every((step, index) => step.task === RUN_TASKS[index])) return false;
-  if (status === 'queued') return steps.length === 0;
-  return (status === 'completed') === (steps.length === RUN_TASKS.length);
+// Presentation-only limits, not an API contract.
+const MAX_RUN_KEY = 128;
+const MAX_RUN_NAME = 120;
+const MAX_EVIDENCE = 1024;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
 }
 
-/** Decides what one authorized Space may show. One invalid run rejects the list instead of hiding a row. */
-export function resolveRuns(state: RunsState, spaceKey: string): RunsState {
-  if (state.kind === 'unavailable' || state.scopeKey !== spaceKey) return RUNS_UNAVAILABLE;
-  if (state.kind !== 'ready') return state;
-  const { scopeKey, runs } = state;
-  if (runs.length === 0) return { kind: 'empty', scopeKey };
-  const uniqueKeys = new Set(runs.map((run) => run.runKey)).size === runs.length;
-  return uniqueKeys && runs.every(isValidRun) ? state : { kind: 'error', scopeKey };
+/** Only own data fields: inherited values, accessors and array holes are not data. */
+function ownValue(value: object, key: PropertyKey): unknown {
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
+  return descriptor && 'value' in descriptor ? descriptor.value as unknown : undefined;
+}
+
+function boundedText(value: unknown, limit: number): value is string {
+  return typeof value === 'string' && value.length <= limit && value.trim().length > 0;
+}
+
+/** Mirrors the AO-108 domain invariants and returns only validated presentation fields. */
+function parseRun(input: unknown): RunView | null {
+  if (!isRecord(input)) return null;
+  const runKey = ownValue(input, 'runKey');
+  const name = ownValue(input, 'name');
+  const workflow = ownValue(input, 'workflow');
+  const rawStatus = ownValue(input, 'status');
+  const status = RUN_STATUSES.find((candidate) => candidate === rawStatus);
+  const rawSteps = ownValue(input, 'steps');
+  if (!boundedText(runKey, MAX_RUN_KEY) || !boundedText(name, MAX_RUN_NAME)
+    || workflow !== 'synthetic-two-specialists@1' || status === undefined
+    || !Array.isArray(rawSteps) || rawSteps.length > RUN_TASKS.length) return null;
+  if (status === 'queued' && rawSteps.length !== 0) return null;
+  if ((status === 'completed') !== (rawSteps.length === RUN_TASKS.length)) return null;
+
+  const steps: RunStep[] = [];
+  for (let index = 0; index < rawSteps.length; index++) {
+    const step = ownValue(rawSteps, index);
+    const task = RUN_TASKS[index];
+    if (!isRecord(step) || ownValue(step, 'task') !== task) return null;
+    const evidence = ownValue(step, 'evidence');
+    if (!boundedText(evidence, MAX_EVIDENCE)) return null;
+    steps.push({ task, evidence });
+  }
+  return { runKey, name, workflow, status, steps };
+}
+
+/** Scope is matched before any run data is read; invalid matched data rejects the whole list. */
+export function resolveRuns(state: unknown, spaceKey: string): RunsState {
+  let matched = false;
+  const error: RunsState = { kind: 'error', scopeKey: spaceKey };
+  try {
+    if (!isRecord(state) || ownValue(state, 'scopeKey') !== spaceKey) return RUNS_UNAVAILABLE;
+    matched = true;
+    const kind = ownValue(state, 'kind');
+    if (kind === 'unavailable') return RUNS_UNAVAILABLE;
+    if (kind === 'empty' || kind === 'error') return { kind, scopeKey: spaceKey };
+    if (kind !== 'ready') return error;
+
+    const rawRuns = ownValue(state, 'runs');
+    if (!Array.isArray(rawRuns)) return error;
+    if (rawRuns.length === 0) return { kind: 'empty', scopeKey: spaceKey };
+    const runs: RunView[] = [];
+    const keys = new Set<string>();
+    for (let index = 0; index < rawRuns.length; index++) {
+      const run = parseRun(ownValue(rawRuns, index));
+      if (run === null || keys.has(run.runKey)) return error;
+      keys.add(run.runKey);
+      runs.push(run);
+    }
+    return { kind: 'ready', scopeKey: spaceKey, runs };
+  } catch {
+    // Even an unexpected adapter shape cannot surface raw values or exceptions.
+    return matched ? error : RUNS_UNAVAILABLE;
+  }
 }

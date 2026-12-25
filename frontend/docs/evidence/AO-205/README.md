@@ -74,3 +74,52 @@ Não executados: guardrails Python (exigem versão mais nova que a 3.9 da máqui
 |---|---|---|
 | Lista sem seleção | [ver](list-desktop.png) | [ver](list-mobile.png) |
 | Detalhe | [ver](detail-desktop.png) | [ver](detail-mobile.png) |
+
+
+## Rework independente — boundary de apresentação (Codex Cloud)
+
+Head original do Claude `7f4a93249cd17f51b336b8f8bb62c3ca61195b7f`.
+Parecer AppSec reproduziu shapes inválidos que escapavam de `resolveRuns`
+ou provocavam exceção. Claude Desktop indisponível; Codex Cloud aplicou
+correção mínima na mesma branch, preservando o commit original. Sem mudança
+de layout, screenshots, dependência, transporte, contrato ou efeito.
+
+| Given | When | Then | Prova (U) |
+|---|---|---|---|
+| Space autorizado, escopo igual, lista/linha/etapa nula, não objeto, array inválido ou esparso, discriminação desconhecida ou string inválida | resolver lista | erro genérico, rejeitar lista inteira, sem passar dados brutos à UI | `given matched scope and %s, when resolving, then reject the entire list` (19 variantes) |
+| lista pronta e execução selecionada | lista do mesmo escopo torna-se inválida | limpa lista/detalhe, exibe erro e não restaura seleção ao voltar a válida | `given a selected run…` |
+| fonte ausente, escopo inválido ou diferente | resolver | indisponível, sem ler linhas do outro escopo | `given invalid or mismatched scope…` |
+| valores válidos no limite ou lista vazia | resolver | mesmo comportamento de ready/empty | `given valid bounded data or empty rows…` |
+| linha com getter ou dados herdados; dados válidos com campos extras | resolver | rejeitar getter/herdado sem invocá-lo; retornar apenas campos da projeção conhecida | `given matching scope with an accessor or inherited row…`, `given valid data carrying extra fields…` (cobertura adicional GREEN) |
+
+**RED significativo:** checkout isolado no head original, `npm ci --ignore-scripts
+--no-audit --no-fund` com lock existente, Node 24.24.0 / npm 11.21.3.
+Antes de editar `runs.ts`, executar `npm test -- --run
+src/features/mission-control/mission-control.test.tsx --reporter=dot`: exit 1,
+20 falharam / 46 passaram (66). Reexecutado após ajustar fixture para buracos
+reais no array, ainda antes de código: mesmos 20/46. Falhas de comportamento
+observadas: exceções por null e objeto React child, objeto inválido considerado
+vazio, discriminante desconhecido ou dados inválidos aceitos. Não são falhas
+de setup. Positivo válido/vazio passou antes e depois. O RED histórico do
+Claude continua relato original acima, não reexecutado aqui.
+
+**GREEN + refactor + rerun:** guarda de entrada desconhecida valida objetos
+e arrays densos, campos próprios de dados, os limites locais de apresentação
+de 128/120/1024 unidades UTF-16 para chave/nome/evidência, respectivamente,
+não vazios, status/workflow conhecidos, ordem/prefixo e chaves únicas; retorna
+apenas snapshot da projeção validada. Escopo diferente ou ausente retorna
+indisponível; não lê linhas de outro escopo. Escopo igual e dado inválido vira
+erro genérico sem raw exception. Primeiro focused GREEN 66/66; typecheck
+passou, lint indicou casts/condição redundantes. Ajustados sem mudar aceites,
+acrescidas duas verificações de getter/campo extra como cobertura GREEN
+(sem inventar RED).
+`npm run typecheck`, `npm run lint`, `npm test -- --reporter=dot`
+(254/254, 7 arquivos), `npm run build`, `git diff --check`: PASS.
+Nenhum marcador sintético de fixture de Run no build de produção. O ambiente
+temporário desconectou após a execução; o checkout foi recriado do head
+original e a mesma alteração restaurada para rerun final antes da publicação.
+Sem Chromium gerenciado instalado no ambiente de rework, então Playwright
+não foi executado localmente; exigir o runner CI no novo head, sem reutilizar
+evidência anterior. Limites locais não equivalem a um contrato futuro,
+autenticação ou sandbox contra código arbitrário de adapter; a sessão ainda
+é não conectada em produção. Nenhuma chamada paga, request ou storage.
