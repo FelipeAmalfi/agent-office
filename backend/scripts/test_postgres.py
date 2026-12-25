@@ -86,7 +86,7 @@ def docker(*args: str, env: dict[str, str]) -> str:
     return result.stdout.strip()
 
 
-def run_fixture(folder: Path) -> int:
+def run_fixture(folder: Path, *, browser: bool = False) -> int:
     name = f"ao-postgres-test-{uuid4().hex}"
     admin_secret = secrets.token_urlsafe(32)
     reader_secret = secrets.token_urlsafe(32)
@@ -183,9 +183,15 @@ def run_fixture(folder: Path) -> int:
             "AO_PG_REQUIRED": "1",
         }
         result = subprocess.run(
-            [sys.executable, "-m", "pytest", "-m", "postgres"],
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "-m",
+                "browser" if browser else "postgres and not browser",
+            ],
             env=child_env,
-            timeout=120,
+            timeout=240 if browser else 120,
             check=False,
         ).returncode
     except (OSError, RuntimeError, subprocess.TimeoutExpired, psycopg.Error):
@@ -207,8 +213,11 @@ def main() -> int:
     if any(key.startswith(("PG", "DOCKER_")) for key in os.environ):
         print("FAIL: ambient database or Docker configuration forbidden", file=sys.stderr)
         return 1
+    if sys.argv[1:] not in ([], ["--browser"]):
+        print("Usage: test_postgres.py [--browser]", file=sys.stderr)
+        return 1
     with TemporaryDirectory(prefix="ao-pg-tls-") as folder:
-        return run_fixture(Path(folder))
+        return run_fixture(Path(folder), browser=sys.argv[1:] == ["--browser"])
 
 
 if __name__ == "__main__":

@@ -33,6 +33,7 @@ def create_app(
             allow_credentials=False,
             allow_methods=["GET"],
             allow_headers=["Authorization"],
+            expose_headers=["WWW-Authenticate"],
         )
     app.add_middleware(NoSpaceCache)
     app.state.space_services = load_space_services(source)
