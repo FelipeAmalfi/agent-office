@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Agent Office API - planning proposal
-  version: 0.1.0
+  version: 0.2.0
   description: Draft contract only. Not deployed. All IDs and examples are synthetic.
 servers:
   - url: http://localhost:8000/api/v1
@@ -35,6 +35,71 @@ paths:
                   status:
                     type: string
                     const: ok
+  /spaces/{spaceId}:
+    get:
+      operationId: getSpace
+      summary: Read one Space through verified identity and active membership
+      description: No discovery, listing, write, or session issuance. Auth precedes path and request validation.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: spaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+      responses:
+        '200':
+          description: Authorized Space and budget preference
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpaceView'
+        '400':
+          description: Invalid request
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/SpaceProblem'
+        '401':
+          description: Authentication required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            WWW-Authenticate:
+              required: true
+              schema:
+                type: string
+                const: Bearer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/SpaceProblem'
+        '404':
+          description: Space unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/SpaceProblem'
+        '503':
+          description: Service unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/SpaceProblem'
   /runs:
     post:
       operationId: createRun
@@ -240,7 +305,7 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: Placeholder; authentication transport and browser token UX are pending ADR.
+      description: Verified JWT access bearer token for implemented Space read; other operations and browser session UX remain planned.
   parameters:
     IdempotencyKey:
       name: Idempotency-Key
@@ -288,7 +353,54 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+  headers:
+    NoStore:
+      required: true
+      schema:
+        type: string
+        const: no-store
   schemas:
+    SpaceView:
+      type: object
+      additionalProperties: false
+      required: [id, displayName, budget]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        budget:
+          $ref: '#/components/schemas/BudgetView'
+    BudgetView:
+      type: object
+      additionalProperties: false
+      required: [currency, limitMinor]
+      properties:
+        currency:
+          type: string
+          enum: [BRL, USD]
+        limitMinor:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+    SpaceProblem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          const: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+          enum: [400, 401, 404, 503]
+        code:
+          type: string
     Problem:
       type: object
       required: [type, title, status, code]
