@@ -1,0 +1,140 @@
+name: Engineering guardrails
+
+# No path filters: stable jobs report for every PR, including wrong target routes.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  contracts-gate:
+    name: contracts-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install hash-pinned CI-only libraries
+        run: python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
+      - name: Fetch immutable dated OpenAPI schema and check digest
+        run: |
+          curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --retry 2 --max-time 60 --output "$RUNNER_TEMP/oas-schema.json" https://spec.openapis.org/oas/3.1/schema/2025-09-15
+          printf '%s  %s\n' 'd0a3955182364c7b5fdebfd0583ecad259a870b4a2fe86a1b0fe8785f8224fed' "$RUNNER_TEMP/oas-schema.json" | sha256sum --check
+          python -B tools/ci/guardrails.py contracts --schema "$RUNNER_TEMP/oas-schema.json"
+  architecture-gate:
+    name: architecture-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install hash-pinned CI-only libraries
+        run: python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
+      - name: Deterministic guardrail tests
+        run: python -B -m unittest discover -s tools/ci -p 'test_*.py' -v
+      - name: Python architecture boundaries and independent manifests
+        run: python -B tools/ci/guardrails.py architecture
+      - name: Verify pinned TypeScript parser (never execute product code)
+        run: |
+          curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --retry 2 --max-time 60 --output "$RUNNER_TEMP/typescript.tgz" https://registry.npmjs.org/typescript/-/typescript-6.0.3.tgz
+          printf '%s  %s\n' '33cd0ee1beaa8c9e9d15a9da836c62ddea4c34a42d7c2d349dbc80d94165d22a' "$RUNNER_TEMP/typescript.tgz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/ao-ts"
+          tar -xzf "$RUNNER_TEMP/typescript.tgz" -C "$RUNNER_TEMP/ao-ts" --strip-components=2 package/lib/typescript.js
+          node tools/ci/check-ts-boundaries.test.cjs "$RUNNER_TEMP/ao-ts/typescript.js"
+          node tools/ci/check-ts-boundaries.cjs "$RUNNER_TEMP/ao-ts/typescript.js"
+  security-gate:
+    name: security-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install hash-pinned CI-only libraries
+        run: python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
+      - name: Sensitive paths, privacy patterns, and CI policy
+        run: python -B tools/ci/guardrails.py security
+      - name: Verify Gitleaks CLI and scan snapshot and full reachable history (redacted)
+        run: |
+          curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --retry 2 --max-time 60 --output "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          printf '%s  %s\n' '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb' "$RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/ao-gitleaks"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/ao-gitleaks" gitleaks
+          test "$(git rev-parse --is-shallow-repository)" = false
+          git rev-list --count HEAD
+          "$RUNNER_TEMP/ao-gitleaks/gitleaks" version
+          # Scanner logs can contain sensitive filenames; retain only exit summary, not raw report/artifacts.
+          if ! "$RUNNER_TEMP/ao-gitleaks/gitleaks" dir --redact=100 --ignore-gitleaks-allow --no-banner . > "$RUNNER_TEMP/gitleaks-dir.log" 2>&1; then
+            echo 'FAIL: Gitleaks rejected snapshot or scan failed (no raw findings displayed)'
+            exit 1
+          fi
+          if ! "$RUNNER_TEMP/ao-gitleaks/gitleaks" git --log-opts=HEAD --redact=100 --ignore-gitleaks-allow --no-banner . > "$RUNNER_TEMP/gitleaks-history.log" 2>&1; then
+            echo 'FAIL: Gitleaks rejected history or scan failed (no raw findings displayed)'
+            exit 1
+          fi
+          echo 'PASS: Gitleaks snapshot and reachable history; not a guarantee of absence of secrets'
+  dependency-gate:
+    name: dependency-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install hash-pinned CI-only libraries
+        run: python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
+      - name: Validate manifests, lockfiles, approved registries and artifact integrity
+        run: python -B tools/ci/guardrails.py dependencies
+      - name: Verify OSV Scanner and scan pinned lockfiles (fail closed)
+        run: |
+          curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --retry 2 --max-time 90 --output "$RUNNER_TEMP/ao-osv" https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+          printf '%s  %s\n' '57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f' "$RUNNER_TEMP/ao-osv" | sha256sum --check
+          chmod 0700 "$RUNNER_TEMP/ao-osv"
+          "$RUNNER_TEMP/ao-osv" --version
+          # Use a reviewed, empty override config to disable any ambient vulnerability-ignore config.
+          printf '# No vulnerability suppressions\n' > "$RUNNER_TEMP/ao-osv-config.toml"
+          for lock in tools/ci/requirements.txt backend/uv.lock frontend/package-lock.json; do
+            if [ ! -f "$lock" ]; then
+              echo "NOT APPLICABLE: $lock absent (manifest pairing already checked)"
+              continue
+            fi
+            if "$RUNNER_TEMP/ao-osv" scan source --lockfile="$lock" --config="$RUNNER_TEMP/ao-osv-config.toml" --format=json > "$RUNNER_TEMP/ao-osv-result.json" 2> "$RUNNER_TEMP/ao-osv-stderr.log"; then
+              echo "PASS: OSV scanned $lock, no reported known vulnerabilities"
+            else
+              code=$?
+              echo "FAIL: OSV scan $lock rejected or unavailable (exit $code); investigate advisory or scanner failure"
+              exit 1
+            fi
+          done
+  git-flow-gate:
+    name: git-flow-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install hash-pinned CI-only libraries
+        run: python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
+      - name: Validate PR branch category and destination
+        run: python -B tools/ci/guardrails.py git-flow
