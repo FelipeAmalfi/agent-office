@@ -14,6 +14,8 @@ Escritório de agentes de IA com colaboração visual, automações e desenvolvi
 - [ADR-0001: separação de aplicações](docs/adr/0001-separate-applications.md)
 - [Contrato OpenAPI experimental](contracts/openapi.yaml)
 - [Backend](backend/README.md) e [Frontend](frontend/README.md)
+- [Protótipo visual (53 telas)](docs/prototype/atlas-azul.html): baixe o HTML e abra localmente.
+- [Kit de desenvolvimento compartilhado](tools/devkit/README.md): 18 skills, versões fixadas e configuração MCP.
 
 ## Limites
 
