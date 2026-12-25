@@ -44,9 +44,12 @@ class SpaceMembership:
     def __post_init__(self) -> None:
         if type(self.principal_id) is not PrincipalId or type(self.space_id) is not SpaceId:
             raise ValueError("Invalid membership identity")
-        if type(self.status) is not MembershipStatus:
+        if (
+            self.status is not MembershipStatus.ACTIVE
+            and self.status is not MembershipStatus.REVOKED
+        ):
             raise ValueError("Invalid membership status")
-        if type(self.role) is not MembershipRole:
+        if self.role is not MembershipRole.OWNER and self.role is not MembershipRole.MEMBER:
             raise ValueError("Invalid membership role")
         object.__setattr__(self, "principal_id", PrincipalId(self.principal_id.value))
         object.__setattr__(self, "space_id", SpaceId(self.space_id.value))

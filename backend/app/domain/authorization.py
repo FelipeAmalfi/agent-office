@@ -26,7 +26,7 @@ def can_read_space(
         return False
     return (
         grant.status is MembershipStatus.ACTIVE
-        and grant.role in (MembershipRole.MEMBER, MembershipRole.OWNER)
+        and (grant.role is MembershipRole.MEMBER or grant.role is MembershipRole.OWNER)
         and grant.principal_id == identity.id
         and grant.space_id == target
     )

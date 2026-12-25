@@ -305,3 +305,35 @@ def test_repository_argument_mutation_cannot_change_expected_scope() -> None:
         GetSpace(MutatingRepo()).execute(principal, target)
     assert principal.id == ALICE
     assert target == A
+
+
+@pytest.mark.parametrize(
+    ("target", "enum_type", "attribute", "value"),
+    [
+        ("budget", Currency, "currency", "EUR"),
+        ("budget", Currency, "currency", "BRL"),
+        ("budget", Currency, "currency", "USD"),
+        ("membership", MembershipRole, "role", "owner"),
+        ("membership", MembershipRole, "role", "member"),
+        ("membership", MembershipRole, "role", "admin"),
+        ("membership", MembershipStatus, "status", "active"),
+        ("membership", MembershipStatus, "status", "revoked"),
+        ("membership", MembershipStatus, "status", "unknown"),
+    ],
+)
+def test_use_case_fails_closed_with_exact_type_forged_enum_snapshot(
+    target: str,
+    enum_type: type[Currency] | type[MembershipRole] | type[MembershipStatus],
+    attribute: str,
+    value: str,
+) -> None:
+    snapshot = fresh_snapshot()
+    fake_member = str.__new__(enum_type, value)
+    assert type(fake_member) is enum_type
+    record = snapshot.space.budget if target == "budget" else snapshot.membership
+    object.__setattr__(record, attribute, fake_member)
+    repo = MemoryFixture({(ALICE, A): snapshot})
+    with pytest.raises(SpaceUnavailable) as error:
+        GetSpace(repo).execute(Principal(ALICE), A)
+    assert str(error.value) == "Space unavailable"
+    assert error.value.__context__ is None

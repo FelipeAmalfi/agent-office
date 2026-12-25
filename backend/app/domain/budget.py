@@ -23,7 +23,7 @@ class BudgetPreference:
     limit_minor: int
 
     def __post_init__(self) -> None:
-        if type(self.currency) is not Currency:
+        if self.currency is not Currency.BRL and self.currency is not Currency.USD:
             raise ValueError("Unsupported budget currency")
         if type(self.limit_minor) is not int or not 0 <= self.limit_minor <= MAX_BUDGET_MINOR:
             raise ValueError("Invalid budget limit in minor units")

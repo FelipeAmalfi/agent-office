@@ -100,3 +100,27 @@ def test_private_fields_are_not_in_default_repr() -> None:
     assert ID not in repr(space)
     assert space.display_name not in repr(space)
     assert "4100" not in repr(space)
+
+
+@pytest.mark.parametrize("value", ["EUR", "BRL", "USD"])
+def test_budget_rejects_forged_currency_even_if_text_matches(value: str) -> None:
+    fake = str.__new__(Currency, value)
+    assert type(fake) is Currency
+    with pytest.raises(ValueError, match="Unsupported budget currency"):
+        BudgetPreference(fake, 10)
+
+
+@pytest.mark.parametrize("value", ["owner", "member", "admin"])
+def test_membership_rejects_forged_roles_even_if_text_matches(value: str) -> None:
+    fake = str.__new__(MembershipRole, value)
+    assert type(fake) is MembershipRole
+    with pytest.raises(ValueError, match="Invalid membership role"):
+        SpaceMembership(ACTOR, SPACE, MembershipStatus.ACTIVE, fake)
+
+
+@pytest.mark.parametrize("value", ["active", "revoked", "unknown"])
+def test_membership_rejects_forged_status_even_if_text_matches(value: str) -> None:
+    fake = str.__new__(MembershipStatus, value)
+    assert type(fake) is MembershipStatus
+    with pytest.raises(ValueError, match="Invalid membership status"):
+        SpaceMembership(ACTOR, SPACE, fake, MembershipRole.MEMBER)

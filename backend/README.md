@@ -88,7 +88,9 @@ de produção enquanto os ADRs e gates de segurança estiverem pendentes.
 - `BudgetPreference` armazena limite inteiro em unidades menores de uma moeda
   explícita (`BRL` ou `USD`, ambas em centavos); de zero ao máximo técnico
   de int32. Zero significa nenhum gasto permitido, não ilimitado. Sem float,
-  arredondamento, conversão cambial, inferência de custos, saldo ou cobrança.
+  arredondamento, conversão cambial, inferência de custos, saldo ou cobrança. Os
+  valores de moeda, papel e status devem ser membros canônicos de seus enums;
+  valores não reconhecidos ou pseudo-membros fabricados não são aceitos.
   Este valor não é autorização para efetuar gastos; futuras chamadas devem
   passar por política de custo e aprovação própria.
 - Dados de teste são sintéticos; a implementação em memória fica exclusivamente
