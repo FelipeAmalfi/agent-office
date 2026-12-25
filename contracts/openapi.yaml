@@ -1,0 +1,460 @@
+openapi: 3.1.0
+info:
+  title: Agent Office API - planning proposal
+  version: 0.1.0
+  description: Draft contract only. Not deployed. All IDs and examples are synthetic.
+servers:
+  - url: http://localhost:8000/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /runs:
+    post:
+      operationId: createRun
+      summary: Request a run in an authorized space
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRun'
+      responses:
+        '202':
+          description: Accepted; no external action implied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /runs/{runId}:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      operationId: getRun
+      responses:
+        '200':
+          description: Authorized run snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /runs/{runId}/events:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      operationId: streamRunEvents
+      summary: Stream sanitized run status/output notifications
+      description: SSE records carry an id; reconnect using Last-Event-ID. If the cursor has expired, fetch the authoritative snapshot before reconnecting.
+      parameters:
+        - in: header
+          name: Last-Event-ID
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Server-sent event stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /runs/{runId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    post:
+      operationId: cancelRun
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Cancellation requested; already completed effects are not silently undone
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /approvals/{approvalId}/decision:
+    parameters:
+      - in: path
+        name: approvalId
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: decideApproval
+      summary: Record a human decision bound to an immutable action version
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecision'
+      responses:
+        '200':
+          description: Decision recorded; execution independently rechecks policy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /projects/{projectId}/semantic-model:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    get:
+      operationId: getSemanticModel
+      x-planned-phase: whiteboard
+      responses:
+        '200':
+          description: Current authorized semantic model, not layout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SemanticModel'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /projects/{projectId}/patches:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    post:
+      operationId: proposeSemanticPatch
+      x-planned-phase: whiteboard
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchProposal'
+      responses:
+        '201':
+          description: Validated proposal only; canonical state unchanged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /projects/{projectId}/patches/{patchId}/apply:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - in: path
+        name: patchId
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: applySemanticPatch
+      x-planned-phase: whiteboard
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expectedVersion]
+              properties:
+                expectedVersion:
+                  type: integer
+                  minimum: 0
+      responses:
+        '200':
+          description: Applied after authorization and version validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SemanticModel'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Placeholder; authentication transport and browser token UX are pending ADR.
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+      description: Same principal, action and payload key must not cause duplicate effect. Key reuse with different payload returns conflict.
+    RunId:
+      name: runId
+      in: path
+      required: true
+      schema:
+        type: string
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Policy does not permit requested action
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource not visible to authenticated principal
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Version, state, expired cursor, idempotency or stale approval conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+        detail:
+          type: string
+          description: Sanitized detail without credentials or sensitive context.
+    CreateRun:
+      type: object
+      additionalProperties: false
+      required: [spaceId, agentId, request]
+      properties:
+        spaceId:
+          type: string
+        agentId:
+          type: string
+        request:
+          type: string
+          minLength: 1
+          maxLength: 20000
+        simulation:
+          type: boolean
+          default: false
+          description: Prohibit real tool side effects when true.
+    Run:
+      type: object
+      required: [id, spaceId, status, workflowVersion, updatedAt]
+      properties:
+        id:
+          type: string
+        spaceId:
+          type: string
+        status:
+          type: string
+          enum: [queued, running, awaiting_approval, paused, completed, failed, canceled]
+        workflowVersion:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        lastEventId:
+          type: string
+        summary:
+          type: string
+    ApprovalDecision:
+      type: object
+      additionalProperties: false
+      required: [decision, actionVersion]
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject]
+        actionVersion:
+          type: string
+          description: Must match presented immutable action including payload and destination.
+    Approval:
+      type: object
+      required: [id, runId, actionVersion, state, expiresAt]
+      properties:
+        id:
+          type: string
+        runId:
+          type: string
+        actionVersion:
+          type: string
+        state:
+          type: string
+          enum: [pending, approved, rejected, expired]
+        expiresAt:
+          type: string
+          format: date-time
+        purpose:
+          type: string
+        destination:
+          type: string
+        payloadPreview:
+          type: string
+    SemanticNode:
+      type: object
+      additionalProperties: false
+      required: [id, kind, label]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [actor, step, decision, requirement, rule, entity, component, acceptance]
+        label:
+          type: string
+        evidenceRefs:
+          type: array
+          items:
+            type: string
+    SemanticEdge:
+      type: object
+      additionalProperties: false
+      required: [id, sourceId, targetId, relation]
+      properties:
+        id:
+          type: string
+        sourceId:
+          type: string
+        targetId:
+          type: string
+        relation:
+          type: string
+    SemanticModel:
+      type: object
+      required: [id, projectId, version, nodes, edges]
+      properties:
+        id:
+          type: string
+        projectId:
+          type: string
+        version:
+          type: integer
+          minimum: 0
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SemanticNode'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/SemanticEdge'
+        description:
+          type: string
+    PatchOperation:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [op, node]
+          properties:
+            op:
+              const: upsert_node
+            node:
+              $ref: '#/components/schemas/SemanticNode'
+        - type: object
+          additionalProperties: false
+          required: [op, nodeId]
+          properties:
+            op:
+              const: remove_node
+            nodeId:
+              type: string
+        - type: object
+          additionalProperties: false
+          required: [op, edge]
+          properties:
+            op:
+              const: upsert_edge
+            edge:
+              $ref: '#/components/schemas/SemanticEdge'
+        - type: object
+          additionalProperties: false
+          required: [op, edgeId]
+          properties:
+            op:
+              const: remove_edge
+            edgeId:
+              type: string
+    PatchProposal:
+      type: object
+      additionalProperties: false
+      required: [baseVersion, operations]
+      properties:
+        baseVersion:
+          type: integer
+          minimum: 0
+        operations:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/PatchOperation'
+        rationale:
+          type: string
+    Patch:
+      type: object
+      required: [id, status, proposal]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [pending, applied, rejected, stale]
+        proposal:
+          $ref: '#/components/schemas/PatchProposal'
