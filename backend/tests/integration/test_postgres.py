@@ -1,6 +1,8 @@
 """Real PostgreSQL migration and adapter checks using synthetic records only."""
 
+import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -463,3 +465,144 @@ async def test_tls_validation_failure_is_generic(
         "status": 503,
         "code": "SERVICE_UNAVAILABLE",
     }
+
+
+@pytest.mark.browser
+def test_real_browser_space_flow(
+    db: tuple[psycopg.Connection, PostgresReadRepository],
+    tmp_path: Path,
+) -> None:
+    """Real browser, app factory, Uvicorn and TLS DB; no production identity provider."""
+    admin, _ = db
+    admin.execute("UPDATE agent_office.space SET limit_minor=15000 WHERE id=%s", (SPACE_A.value,))
+    admin.execute("UPDATE agent_office.space SET limit_minor=27550 WHERE id=%s", (SPACE_B.value,))
+    admin.execute(
+        "INSERT INTO agent_office.subject_binding VALUES "
+        "(%s, 'subject-b', %s, true), (%s, 'inactive-subject', %s, false)",
+        (ISSUER_A, BOB.value, ISSUER_A, ALICE.value),
+    )
+    source, key = _space_source(tmp_path)
+    source["AGENT_OFFICE_ALLOWED_ORIGINS"] = "http://127.0.0.1:4174"
+    source["AGENT_OFFICE_EXPOSE_DOCS"] = "false"
+    now = int(time.time())
+    tokens = {
+        "alice": _jwt(key, exp=now + 600),
+        "rotated": _jwt(key, exp=now + 600, jti="synthetic-rotation"),
+        "bob": _jwt(key, sub="subject-b", exp=now + 600),
+        "inactive": _jwt(key, sub="inactive-subject", exp=now + 600),
+        "expired": _jwt(key, iat=now - 120, nbf=now - 110, exp=now - 1),
+    }
+    private = tmp_path / "browser-private"
+    private.mkdir(mode=0o700)
+    fixture = private / "fixture.json"
+    frontend = Path(__file__).resolve().parents[3] / "frontend"
+    # Explicit minimal child environments. DB configuration never enters the browser process.
+    base_env = {
+        "PATH": os.environ["PATH"],
+        "HOME": str(private),
+        "LANG": "C.UTF-8",
+        "CI": "1",
+        "PYTHONNOUSERSITE": "1",
+        "PYTHONUTF8": "1",
+    }
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        api = f"http://127.0.0.1:{port}"
+        fd = os.open(fixture, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump({"api": api, "tokens": tokens}, handle)
+        process = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "app.main:create_app",
+                "--factory",
+                "--fd",
+                str(sock.fileno()),
+                "--no-access-log",
+                "--no-proxy-headers",
+            ],
+            pass_fds=(sock.fileno(),),
+            env={**base_env, **source},
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+    try:
+        with httpx.Client(base_url=api, timeout=1, trust_env=False) as client:
+            for _ in range(100):
+                if process.poll() is not None:
+                    pytest.fail("Browser API exited during startup")
+                try:
+                    if client.get("/health").json() == {"status": "ok"}:
+                        break
+                except httpx.HTTPError:
+                    time.sleep(0.05)
+            else:
+                pytest.fail("Browser API startup timed out")
+            path = "/api/v1/spaces/" + SPACE_A.as_text()
+            preflight = {
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization",
+            }
+            allowed = client.options(path, headers={**preflight, "Origin": "http://127.0.0.1:4174"})
+            assert allowed.status_code == 200
+            assert allowed.headers["access-control-allow-origin"] == "http://127.0.0.1:4174"
+            assert "authorization" in allowed.headers["access-control-allow-headers"].lower()
+            assert allowed.headers.get("access-control-allow-credentials") is None
+            blocked = client.options(path, headers={**preflight, "Origin": "http://127.0.0.1:4175"})
+            assert blocked.status_code == 400
+            assert blocked.headers.get("access-control-allow-origin") is None
+        browser_env = {
+            **base_env,
+            "AO_BROWSER_FIXTURE": str(fixture),
+            "PLAYWRIGHT_BROWSERS_PATH": os.environ["PLAYWRIGHT_BROWSERS_PATH"],
+        }
+        # Direct locked Playwright runner, with no credential-bearing argv.
+        browser = subprocess.Popen(
+            [
+                "node",
+                "node_modules/@playwright/test/cli.js",
+                "test",
+                "--config",
+                "e2e-integration/space.config.ts",
+            ],
+            cwd=frontend,
+            env=browser_env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        try:
+            output, _ = browser.communicate(timeout=150)
+        except subprocess.TimeoutExpired:
+            # Signal only the session created for this specific runner and its children.
+            if browser.poll() is None:
+                browser.terminate()
+            try:
+                browser.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                os.killpg(browser.pid, signal.SIGKILL)
+                browser.communicate(timeout=5)
+            pytest.fail("Owned browser runner timed out", pytrace=False)
+        protected = (*tokens.values(), source["AGENT_OFFICE_DB_PASSWORD"])
+        if any(value.encode() in output for value in protected):
+            pytest.fail("Browser runner output contained protected fixture data", pytrace=False)
+        print(output.decode(errors="replace"))
+        assert browser.returncode == 0, "Real browser Space assertions failed"
+    finally:
+        fixture.unlink(missing_ok=True)
+        if process.poll() is None:
+            process.terminate()
+        try:
+            logs, _ = process.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            logs, _ = process.communicate(timeout=5)
+            pytest.fail("Owned browser API did not shut down gracefully", pytrace=False)
+        if any(
+            value.encode() in logs
+            for value in (*tokens.values(), source["AGENT_OFFICE_DB_PASSWORD"])
+        ):
+            pytest.fail("API log contained protected fixture data", pytrace=False)

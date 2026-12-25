@@ -39,4 +39,7 @@ python-version = "3.12"
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q --strict-markers"
-markers = ["postgres: real disposable PostgreSQL integration tests"]
+markers = [
+    "postgres: real disposable PostgreSQL integration tests",
+    "browser: real browser plus PostgreSQL TLS integration tests",
+]

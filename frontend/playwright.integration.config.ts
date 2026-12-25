@@ -5,6 +5,7 @@ const browserExecutable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
 // The real-backend suite is intentionally independent of the local-mode suite.
 export default defineConfig({
   testDir: './e2e-integration',
+  testMatch: 'live-health.spec.ts',
   workers: 1,
   timeout: 60000,
   forbidOnly: Boolean(process.env.CI),
