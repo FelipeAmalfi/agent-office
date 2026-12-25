@@ -303,13 +303,43 @@
     {
       "name": "esquie-architecture-guardian",
       "sha256": {
-        "SKILL.md": "8052befc1030cf019bb8695fce385a1122677ce3132b79f67860f79160e84a50"
+        "SKILL.md": "a5cd77e0850a5d6ecfcece02689c156e1d815e14819caa24635496630b4a7336"
+      }
+    },
+    {
+      "name": "esquie-bdd-tdd-qa",
+      "sha256": {
+        "SKILL.md": "ed0a21afc1a4dad9cc6d2777a3fa9db310a1316b68f2a83ac89ed9ab42355a6c"
       }
     },
     {
       "name": "esquie-engineering-loop",
       "sha256": {
-        "SKILL.md": "a53dee767a2d8fb717034ffedbb078c374fb2bb160ff0d4f62973b256e67633e"
+        "SKILL.md": "1e952a2bb83b4f52ab507c51bf00811b2e5bea5fcc5b1d3e6516a77a542e9539"
+      }
+    },
+    {
+      "name": "esquie-python-core",
+      "sha256": {
+        "SKILL.md": "9c207886998229ddef133a91cc7c4983859ae16d17a8a77c684bfd7a8442c54a"
+      }
+    },
+    {
+      "name": "esquie-fastapi-backend",
+      "sha256": {
+        "SKILL.md": "7b98f58dedf917457de33e07d42efee810ac7cd713535a19869088037c66b4dc"
+      }
+    },
+    {
+      "name": "esquie-typescript-core",
+      "sha256": {
+        "SKILL.md": "be621fd9bcf3eccc3dcf40c04dc4db0673d6c7f619c90193a28f680a29e8d4ca"
+      }
+    },
+    {
+      "name": "esquie-react-vite-frontend",
+      "sha256": {
+        "SKILL.md": "24cba4bdf1dcb50d17af70478f8d3baa13340022aea77c18d66ad7f9440a2993"
       }
     }
   ]

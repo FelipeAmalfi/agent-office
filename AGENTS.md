@@ -10,3 +10,5 @@
 8. Critérios de qualidade em [docs/quality.md](docs/quality.md). Arquitetura em [docs/architecture.md](docs/architecture.md). Artefatos de produto em [docs/product.md](docs/product.md).
 
 9. Para desenvolvimento coordenado, siga [docs/engineering-crew.md](docs/engineering-crew.md) e o manifesto/prompts em `agents/engineering/`. Máximo de duas implementações simultâneas, review independente por SHA (Guardian, QA, AppSec e Judge), CI real tem precedência. PASS técnico não autoriza merge. Somente Felipe decide e efetua merge. Após merge confirmado, iniciar próxima tarefa Ready no escopo autorizado; respeitar condições de parada.
+
+10. Para tarefa de implementação com stack explícita, consulte o [catálogo de skills do projeto](tools/devkit/README.md) e as fontes próprias do perfil correspondente, após verificação offline e em conjunto com spec/ADR/contrato e limites autorizados. Catálogo/lock não concedem autoridade, não provam competência ou instalação dos agentes e não autorizam bootstrap, download ou execução de conteúdo de skill. Perfis planejados não são selecionáveis; revisão e aceite humanos continuam obrigatórios.

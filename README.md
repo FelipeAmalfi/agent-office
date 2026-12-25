@@ -18,7 +18,7 @@ Escritório de agentes de IA com colaboração visual, automações e desenvolvi
 - [Contrato OpenAPI experimental](contracts/openapi.yaml)
 - [Backend](backend/README.md) e [Frontend](frontend/README.md)
 - [Protótipo visual (53 telas)](docs/prototype/atlas-azul.html): baixe o HTML e abra localmente.
-- [Kit de desenvolvimento compartilhado](tools/devkit/README.md): 18 skills, versões fixadas e configuração MCP.
+- [Kit de desenvolvimento compartilhado](tools/devkit/README.md): 23 fontes de skills no lock (16 upstream e 7 próprias), perfis explícitos, verificação offline e configuração MCP.
 
 ## Limites
 

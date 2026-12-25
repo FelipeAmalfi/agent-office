@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "id": "esquie-architecture-guardian",
+      "family": "core",
+      "source": "project",
+      "path": "tools/devkit/skills/esquie-architecture-guardian/SKILL.md",
+      "requires": []
+    },
+    {
+      "id": "esquie-bdd-tdd-qa",
+      "family": "core",
+      "source": "project",
+      "path": "tools/devkit/skills/esquie-bdd-tdd-qa/SKILL.md",
+      "requires": []
+    },
+    {
+      "id": "esquie-engineering-loop",
+      "family": "core",
+      "source": "project",
+      "path": "tools/devkit/skills/esquie-engineering-loop/SKILL.md",
+      "requires": [
+        "esquie-architecture-guardian",
+        "esquie-bdd-tdd-qa"
+      ]
+    },
+    {
+      "id": "esquie-python-core",
+      "family": "language",
+      "source": "project",
+      "path": "tools/devkit/skills/esquie-python-core/SKILL.md",
+      "requires": [
+        "esquie-engineering-loop"
+      ]
+    },
+    {
+      "id": "esquie-fastapi-backend",
+      "family": "framework",
+      "source": "project",
+      "path": "tools/devkit/skills/esquie-fastapi-backend/SKILL.md",
+      "requires": [
+        "esquie-python-core"
+      ]
+    },
+    {
+      "id": "esquie-typescript-core",
+      "family": "language",
+      "source": "project",
+      "path": "tools/devkit/skills/esquie-typescript-core/SKILL.md",
+      "requires": [
+        "esquie-engineering-loop"
+      ]
+    },
+    {
+      "id": "esquie-react-vite-frontend",
+      "family": "framework",
+      "source": "project",
+      "path": "tools/devkit/skills/esquie-react-vite-frontend/SKILL.md",
+      "requires": [
+        "esquie-typescript-core"
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "id": "python-fastapi",
+      "stack": [
+        "python",
+        "fastapi"
+      ],
+      "root": "esquie-fastapi-backend",
+      "evidence": "backend/pyproject.toml"
+    },
+    {
+      "id": "typescript-react-vite",
+      "stack": [
+        "typescript",
+        "react",
+        "vite"
+      ],
+      "root": "esquie-react-vite-frontend",
+      "evidence": "frontend/package.json"
+    }
+  ],
+  "candidates": [
+    {
+      "id": "android-kotlin-compose",
+      "family": "mobile",
+      "status": "planned"
+    },
+    {
+      "id": "ios-swift-swiftui",
+      "family": "mobile",
+      "status": "planned"
+    },
+    {
+      "id": "react-native-typescript",
+      "family": "mobile",
+      "status": "planned"
+    },
+    {
+      "id": "flutter-dart",
+      "family": "mobile",
+      "status": "planned"
+    },
+    {
+      "id": "node-typescript-nestjs",
+      "family": "backend",
+      "status": "planned"
+    },
+    {
+      "id": "java-kotlin-spring",
+      "family": "backend",
+      "status": "planned"
+    },
+    {
+      "id": "dotnet-aspnetcore",
+      "family": "backend",
+      "status": "planned"
+    },
+    {
+      "id": "go-http",
+      "family": "backend",
+      "status": "planned"
+    },
+    {
+      "id": "nextjs-react",
+      "family": "web",
+      "status": "planned"
+    }
+  ]
+}
