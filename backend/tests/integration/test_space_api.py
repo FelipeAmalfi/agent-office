@@ -1,8 +1,11 @@
 """HTTP boundary checks without a database or an authentication bypass."""
 
+import logging
+
 import httpx
 import pytest
 
+from app.api import spaces
 from app.config import Settings
 from app.main import create_app
 
@@ -87,3 +90,33 @@ async def test_explicit_cors_preflight_without_auth_or_db() -> None:
         denied = await client.options(SPACE, headers=headers)
         assert denied.status_code == 400
         assert "access-control-allow-origin" not in denied.headers
+
+
+@pytest.mark.anyio
+async def test_unexpected_fault_is_sanitized_and_no_store(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def corrupt(_: spaces.Request) -> str:
+        raise RuntimeError("synthetic-internal-detail-must-not-escape")
+
+    monkeypatch.setattr(spaces, "_token", corrupt)
+    with caplog.at_level(logging.ERROR, logger=spaces.__name__):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=create_app(Settings(), source={})),
+            base_url="http://testserver",
+        ) as client:
+            response = await client.get(SPACE)
+            assert response.status_code == 503
+            assert response.headers["cache-control"] == "no-store"
+            assert response.headers["content-type"] == "application/problem+json"
+            assert response.json() == {
+                "type": "about:blank",
+                "title": "Service unavailable",
+                "status": 503,
+                "code": "SERVICE_UNAVAILABLE",
+            }
+            assert (await client.get("/health")).json() == {"status": "ok"}
+    assert "Unexpected protected Space failure" in caplog.text
+    assert "synthetic-internal-detail-must-not-escape" not in caplog.text
+    assert SPACE not in caplog.text

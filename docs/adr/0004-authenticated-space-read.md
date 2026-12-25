@@ -24,7 +24,11 @@ indisponível → 503; verificação/associação negadas → 401; falha operaci
 → 503; UUID inválido depois de autenticar → 404; query ou corpo inesperado
 depois de UUID válido → 400 (stream interrompido após primeiro chunk não
 vazio, espera máxima de 1s; sem echo); objeto sem membership ativo/inexistente
-→ 404; falha operacional DB → 503. 401 com WWW-Authenticate: Bearer. Erros
+→ 404; falha operacional DB → 503. Falha inesperada antes dos headers de
+resposta sob o prefixo protegido também retorna 503 genérico; registra apenas
+categoria fixa de falha, sem exceção/trace/valores. Se resposta já começou,
+no-store já foi enviado e a conexão é interrompida com erro sanitizado, sem
+segunda resposta. Cancelamento não é capturado. 401 com WWW-Authenticate: Bearer. Erros
 application/problem+json fechados, code/title/status genéricos, sem detalhe
 ou request target; Cache-Control no-store em todas respostas de GET e
 também preflight/métodos sob o prefixo. CORS origens explícitas, GET e
@@ -66,8 +70,11 @@ momento do efeito.
 Testes HTTP/contrato/header/config offline; CI PostgreSQL real com TLS
 verify-full e CA/cert SAN IP de loopback gerados somente por execução
 descartável, role leitora, migração admin, JWT RSA assinado efêmero e
-Uvicorn loopback sem access logs. Negativos CA/hostname, scope, actor
-claim, revogação, erro operacional e no-store; sem OAuth ou DB externo.
+Uvicorn loopback sem access logs, socket transferido ao processo filho e
+cliente sem proxy ambiental. Startup/encerramento limitados; cleanup opera
+somente no processo próprio. Negativos CA/hostname, scope, actor
+claim, JWT assinado expirado antes de path/query/body inválidos, revogação,
+erro operacional/inesperado e no-store; sem OAuth ou DB externo.
 Harness rejeita PG*/DOCKER_* ambientais, força socket Docker Unix local,
 config Docker isolado sem credencial e mount apenas diretório TLS
 temporário read-only; imagem oficial fixada por digest como ADR-0003.

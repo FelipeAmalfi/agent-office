@@ -316,31 +316,35 @@ def test_real_uvicorn_tls_space_flow(
     source, key = _space_source(tmp_path)
     token = _jwt(key, actor_id=BOB.as_text(), role="owner")
     headers = {"Authorization": f"Bearer {token}", "X-Actor-Id": BOB.as_text()}
+    # Transfer an already-owned loopback socket, avoiding a release/rebind race.
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    process = subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "uvicorn",
-            "app.main:create_app",
-            "--factory",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(port),
-            "--no-access-log",
-            "--no-proxy-headers",
-        ],
-        env={**os.environ, **source},
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-    )
+        process = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "app.main:create_app",
+                "--factory",
+                "--fd",
+                str(sock.fileno()),
+                "--no-access-log",
+                "--no-proxy-headers",
+            ],
+            pass_fds=(sock.fileno(),),
+            env={**os.environ, **source},
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
     path = "/api/v1/spaces/" + SPACE_A.as_text()
     try:
-        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10) as client:
+        with httpx.Client(
+            base_url=f"http://127.0.0.1:{port}", timeout=10, trust_env=False
+        ) as client:
             for _ in range(100):
+                if process.poll() is not None:
+                    pytest.fail("Protected HTTP integration server exited during startup")
                 try:
                     assert client.get("/health").json() == {"status": "ok"}
                     break
@@ -374,6 +378,27 @@ def test_real_uvicorn_tls_space_flow(
                 unauth = client.get(path, headers=bad)
                 assert unauth.status_code == 401
                 assert unauth.headers["www-authenticate"] == "Bearer"
+            # A genuine signature with expired claims wins over malformed path/query/body.
+            now = int(time.time())
+            expired = _jwt(key, iat=now - 120, nbf=now - 110, exp=now - 1)
+            invalid = client.request(
+                "GET",
+                "/api/v1/spaces/malformed-opaque-id?actor=synthetic",
+                headers={"Authorization": f"Bearer {expired}"},
+                content=b"synthetic",
+            )
+            assert invalid.status_code == 401
+            assert invalid.headers["cache-control"] == "no-store"
+            assert invalid.headers["www-authenticate"] == "Bearer"
+            assert invalid.headers["content-type"] == "application/problem+json"
+            assert invalid.json() == {
+                "type": "about:blank",
+                "title": "Authentication required",
+                "status": 401,
+                "code": "AUTHENTICATION_REQUIRED",
+            }
+            for marker in (expired, "malformed-opaque-id", "actor=synthetic"):
+                assert marker not in invalid.text
             assert client.get(path + "?actor=synthetic", headers=headers).status_code == 400
             assert (
                 client.request("GET", path, headers=headers, content=b"synthetic").status_code
@@ -395,9 +420,15 @@ def test_real_uvicorn_tls_space_flow(
             assert client.get(path, headers=headers).status_code == 503
             assert client.get("/health").json() == {"status": "ok"}
     finally:
-        process.terminate()
-        logs, _ = process.communicate(timeout=10)
-    for value in (token, path, SUBJECT, source["AGENT_OFFICE_DB_PASSWORD"]):
+        if process.poll() is None:
+            process.terminate()
+        try:
+            logs, _ = process.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            logs, _ = process.communicate(timeout=5)
+            pytest.fail("Owned integration server did not shut down gracefully")
+    for value in (token, expired, path, SUBJECT, source["AGENT_OFFICE_DB_PASSWORD"]):
         assert value.encode() not in logs
 
 

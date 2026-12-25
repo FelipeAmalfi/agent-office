@@ -1,5 +1,6 @@
 """Strict HTTP transport for the authenticated, read-only Space slice."""
 
+import logging
 import re
 from typing import Annotated, Any, Literal
 
@@ -40,6 +41,7 @@ PROBLEM_SCHEMA = {
     },
 }
 router = APIRouter(tags=["spaces"])
+_LOG = logging.getLogger(__name__)
 
 
 class NoSpaceCache:
@@ -53,12 +55,26 @@ class NoSpaceCache:
             await self.app(scope, receive, send)
             return
 
+        started = False
+
         async def no_store(message: Message) -> None:
+            nonlocal started
             if message["type"] == "http.response.start":
                 MutableHeaders(scope=message)["Cache-Control"] = "no-store"
+                started = True
             await send(message)
 
-        await self.app(scope, receive, no_store)
+        try:
+            await self.app(scope, receive, no_store)
+            return
+        except Exception:
+            # Record only a fixed category, never exception/trace/request values.
+            _LOG.error("Unexpected protected Space failure")
+        # Outside exception handling: no raw cause/context reaches the server.
+        if started:
+            # The no-store header was already sent. Do not attempt a second response.
+            raise RuntimeError("Protected response interrupted") from None
+        await _problem(503)(scope, receive, no_store)
 
 
 class BudgetView(BaseModel):
