@@ -80,12 +80,17 @@ jobs:
           test "$(git rev-parse --is-shallow-repository)" = false
           git rev-list --count HEAD
           "$RUNNER_TEMP/ao-gitleaks/gitleaks" version
-          # Scanner logs can contain sensitive filenames; retain only exit summary, not raw report/artifacts.
-          if ! "$RUNNER_TEMP/ao-gitleaks/gitleaks" dir --redact=100 --ignore-gitleaks-allow --no-banner . > "$RUNNER_TEMP/gitleaks-dir.log" 2>&1; then
+          # Never upload raw reports. Report only validated rule identifiers and counts, not values.
+          diagnose() {
+            python -B tools/ci/scan_summary.py "$1"
+          }
+          if ! "$RUNNER_TEMP/ao-gitleaks/gitleaks" dir --redact=100 --ignore-gitleaks-allow --no-banner --report-format=json --report-path="$RUNNER_TEMP/gitleaks-dir.json" . > "$RUNNER_TEMP/gitleaks-dir.log" 2>&1; then
+            diagnose "$RUNNER_TEMP/gitleaks-dir.json"
             echo 'FAIL: Gitleaks rejected snapshot or scan failed (no raw findings displayed)'
             exit 1
           fi
-          if ! "$RUNNER_TEMP/ao-gitleaks/gitleaks" git --log-opts=HEAD --redact=100 --ignore-gitleaks-allow --no-banner . > "$RUNNER_TEMP/gitleaks-history.log" 2>&1; then
+          if ! "$RUNNER_TEMP/ao-gitleaks/gitleaks" git --log-opts=HEAD --redact=100 --ignore-gitleaks-allow --no-banner --report-format=json --report-path="$RUNNER_TEMP/gitleaks-history.json" . > "$RUNNER_TEMP/gitleaks-history.log" 2>&1; then
+            diagnose "$RUNNER_TEMP/gitleaks-history.json"
             echo 'FAIL: Gitleaks rejected history or scan failed (no raw findings displayed)'
             exit 1
           fi

@@ -177,5 +177,15 @@ sdist = { url = "https://files.pythonhosted.org/packages/pkg.tar.gz", hash = "sh
         self.assertTrue(self.with_ci({"backend/pyproject.toml": spec, "backend/uv.lock": lock.replace("https://pypi.org/simple", "https://example.com/simple")})[0])
 
 
+class ScannerSummaryTest(unittest.TestCase):
+    def test_summary_omits_values_paths_and_untrusted_rule(self):
+        from scan_summary import summarize
+        result = summarize([{"RuleID":"generic-api-key","Secret":"synthetic demo","File":"some private filename","Match":"synthetic matched value"},{"RuleID":"bad\nrule"}])
+        self.assertIn("generic-api-key=1", result)
+        self.assertIn("(redacted rule)=1", result)
+        self.assertNotIn("synthetic", result)
+        self.assertNotIn("filename", result)
+
+
 if __name__ == "__main__":
     unittest.main()
