@@ -109,3 +109,7 @@ Os adapters nativos foram escritos conforme [documentação Codex](https://learn
 6. Retro mede latência, custo observado, defeitos, handoffs incompletos e retrabalho. Evoluções do playbook/skills em PRs próprios.
 
 **Nenhuma alteração de código de aplicação, contratos, runtime, dependências, infraestrutura, proteções ou settings do host neste playbook.**
+
+## Dogfood de aprendizado (proposta AO-016)
+
+Consultar [ledger de experiências](engineering-lessons.md) durante refinement; selecionar a lição aplicável, antecipar negativos/failure paths e registrar hipótese/teste/evidência em cada rework. Separar fato, hipótese, correção ainda pendente e resultado verificado no SHA. A proposta documenta práticas, não altera gates ou permissões: promover uma regra exige ticket/PR independente, revisão e decisão humana, conforme AO-010/AO-015; nenhum agente modifica automaticamente sua própria política ou prompts. Não guardar material privado.
