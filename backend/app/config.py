@@ -22,6 +22,8 @@ def _validate_origin(origin: str) -> None:
         or parts.path
         or parts.query
         or parts.fragment
+        or "?" in origin
+        or "#" in origin
         or "*" in origin
         or any(char.isspace() for char in origin)
         or "\\" in origin

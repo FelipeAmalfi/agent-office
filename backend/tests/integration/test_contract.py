@@ -17,6 +17,11 @@ async def test_operational_health_matches_public_contract() -> None:
     assert health["servers"] == [{"url": "http://localhost:8000"}]
     operation = health["get"]
     assert operation["security"] == []
+    expected_header = operation["responses"]["200"]["headers"]["Cache-Control"]
+    assert expected_header == {
+        "required": True,
+        "schema": {"type": "string", "const": "no-store"},
+    }
     schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
     assert schema["additionalProperties"] is False
     assert schema["required"] == ["status"]
@@ -33,6 +38,8 @@ async def test_operational_health_matches_public_contract() -> None:
         actual = (await client.get("/openapi.json")).json()
         actual_operation = actual["paths"]["/health"]["get"]
         assert actual_operation["operationId"] == operation["operationId"]
+        actual_header = actual_operation["responses"]["200"]["headers"]["Cache-Control"]
+        assert actual_header == expected_header
         actual_response = actual_operation["responses"]["200"]["content"]["application/json"][
             "schema"
         ]

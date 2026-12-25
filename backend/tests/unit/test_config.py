@@ -29,6 +29,8 @@ def test_origins_and_docs_can_be_explicitly_enabled() -> None:
         "https://example.test/path",
         "https://example.test?q=1",
         "https://example.test#fragment",
+        "https://example.test?",
+        "https://example.test#",
         "https://example.test:99999",
         "https://example.test:",
         "https://bad host",

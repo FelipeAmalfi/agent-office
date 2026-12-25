@@ -21,6 +21,7 @@ paths:
           description: Process alive
           headers:
             Cache-Control:
+              required: true
               schema:
                 type: string
                 const: no-store

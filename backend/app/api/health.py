@@ -16,7 +16,21 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
 
 
-@router.get("/health", response_model=HealthResponse, operation_id="healthCheck")
+@router.get(
+    "/health",
+    response_model=HealthResponse,
+    operation_id="healthCheck",
+    responses={
+        200: {
+            "headers": {
+                "Cache-Control": {
+                    "required": True,
+                    "schema": {"type": "string", "const": "no-store"},
+                }
+            }
+        }
+    },
+)
 def health(response: Response) -> HealthResponse:
     response.headers["Cache-Control"] = "no-store"
     return HealthResponse(status=liveness())

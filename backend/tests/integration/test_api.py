@@ -57,3 +57,12 @@ async def test_cors_is_an_explicit_allowlist_without_credentials() -> None:
         assert allowed.headers["access-control-allow-origin"] == "http://localhost:5173"
         assert "access-control-allow-credentials" not in allowed.headers
         assert "access-control-allow-origin" not in denied.headers
+        preflight = await client.options(
+            "/health",
+            headers={
+                "Origin": "https://untrusted.example",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert preflight.status_code == 400
+        assert "access-control-allow-origin" not in preflight.headers
