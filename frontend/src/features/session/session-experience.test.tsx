@@ -77,10 +77,45 @@ describe('session and Space experience', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('isolates drafts for distinct authorized Spaces with identical names and preferences', () => {
+    const other = demoSessions['authorized-second'].session;
+    expect(other.space.displayName).toBe(authorized.space.displayName);
+    expect(other.space.budget).toEqual(authorized.space.budget);
+    expect(other.space.spaceKey).not.toBe(authorized.space.spaceKey);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const storageWrite = vi.spyOn(Storage.prototype, 'setItem');
+    const tree = (session: SessionState) => (
+      <MemoryRouter initialEntries={['/orcamento']}><App session={session} /></MemoryRouter>
+    );
+    try {
+      const view = render(tree(authorized));
+      fireEvent.change(screen.getByLabelText('Limite'), { target: { value: '99' } });
+      fireEvent.change(screen.getByLabelText('Moeda'), { target: { value: 'USD' } });
+      view.rerender(tree({ ...authorized, space: { ...authorized.space } }));
+      expect(screen.getByLabelText('Limite')).toHaveValue('99');
+      expect(screen.getByLabelText('Moeda')).toHaveValue('USD');
+
+      view.rerender(tree(other));
+      expect(screen.getByLabelText('Limite')).toHaveValue('150,00');
+      expect(screen.getByLabelText('Moeda')).toHaveValue('BRL');
+      fireEvent.change(screen.getByLabelText('Limite'), { target: { value: '11' } });
+      view.rerender(tree(authorized));
+      expect(screen.getByLabelText('Limite')).toHaveValue('150,00');
+      expect(screen.getByLabelText('Moeda')).toHaveValue('BRL');
+      expect(screen.getByRole('region', { name: 'Limite do Space' })).toHaveTextContent(/R\$\s150,00/);
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(storageWrite).not.toHaveBeenCalled();
+    } finally {
+      storageWrite.mockRestore();
+    }
+  });
+
   it('discards the draft when the authoritative preference changes', () => {
     const tree = (limitMinor: number) => (
       <MemoryRouter initialEntries={['/orcamento']}>
-        <App session={{ kind: 'authorized', space: { displayName: 'Space fictício', budget: { currency: 'BRL', limitMinor } } }} />
+        <App session={{ kind: 'authorized', space: { spaceKey: 'demo-a', displayName: 'Space fictício', budget: { currency: 'BRL', limitMinor } } }} />
       </MemoryRouter>
     );
     const view = render(tree(1000));

@@ -9,9 +9,13 @@ export const demoSessions = {
   error: { label: 'Erro de verificação', session: { kind: 'error' } },
   authorized: {
     label: 'Space sintético',
-    session: { kind: 'authorized', space: { displayName: 'Space fictício de demonstração', budget: { currency: 'BRL', limitMinor: 15_000 } } },
+    session: { kind: 'authorized', space: { spaceKey: 'demo-a', displayName: 'Space fictício de demonstração', budget: { currency: 'BRL', limitMinor: 15_000 } } },
   },
-} as const satisfies Record<SessionState['kind'], { readonly label: string; readonly session: SessionState }>;
+  'authorized-second': {
+    label: 'Space sintético alternativo',
+    session: { kind: 'authorized', space: { spaceKey: 'demo-b', displayName: 'Space fictício de demonstração', budget: { currency: 'BRL', limitMinor: 15_000 } } },
+  },
+} as const satisfies Record<SessionState['kind'] | 'authorized-second', { readonly label: string; readonly session: SessionState }>;
 
 export type DemoKey = keyof typeof demoSessions;
 

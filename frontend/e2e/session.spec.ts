@@ -55,3 +55,25 @@ test('demo budget draft works by keyboard and disappears when access is denied',
   await expect(page.getByLabel('Limite', { exact: true })).toHaveCount(0);
   await expect(page).toHaveURL(/estado=authorization-denied#\/orcamento$/);
 });
+
+
+test('demo switches identical authorized Spaces without carrying a local budget draft', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (!['GET', 'HEAD'].includes(request.method()) || ['xhr', 'fetch'].includes(request.resourceType())) {
+      requests.push(request.method());
+    }
+  });
+  await page.goto(demo('authorized', '/orcamento'));
+  await page.getByLabel('Limite', { exact: true }).fill('99');
+  await page.getByLabel('Moeda').selectOption('USD');
+  await page.getByLabel('Estado').selectOption('authorized-second');
+  await expect(page.getByLabel('Limite', { exact: true })).toHaveValue('150,00');
+  await expect(page.getByLabel('Moeda')).toHaveValue('BRL');
+  await page.getByLabel('Limite', { exact: true }).fill('11');
+  await page.getByLabel('Estado').selectOption('authorized');
+  await expect(page.getByLabel('Limite', { exact: true })).toHaveValue('150,00');
+  await expect(page.getByLabel('Moeda')).toHaveValue('BRL');
+  await expect(page.getByRole('button')).toHaveCount(0);
+  expect(requests).toEqual([]);
+});

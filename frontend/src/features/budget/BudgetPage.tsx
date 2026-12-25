@@ -4,7 +4,7 @@ import { BudgetPreferences } from './BudgetPreferences';
 
 export function BudgetPage({ session }: { readonly session: SessionState }) {
   if (session.kind !== 'authorized') return <SessionNotice kind={session.kind} />;
-  const { budget } = session.space;
-  // Remount when the authoritative preference changes, so a stale draft never sits next to it.
-  return <BudgetPreferences key={`${budget.currency}:${String(budget.limitMinor)}`} budget={budget} />;
+  const { spaceKey, budget } = session.space;
+  // Reset drafts on a Space switch even if the two authoritative preferences are identical.
+  return <BudgetPreferences key={JSON.stringify([spaceKey, budget.currency, budget.limitMinor])} budget={budget} />;
 }

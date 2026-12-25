@@ -2,6 +2,8 @@ import type { BudgetPreference } from '../budget/money';
 
 /** What the UI needs from one Space the backend already authorized. View model, not a contract type. */
 export interface SpaceView {
+  /** Opaque, stable presentation identity, unique per Space; never a credential or display name. */
+  readonly spaceKey: string;
   readonly displayName: string;
   readonly budget: BudgetPreference;
 }
