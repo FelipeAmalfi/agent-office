@@ -16,14 +16,14 @@ export default defineConfig({
     screenshot: 'off',
     video: 'off',
   },
-  webServer: [4174, 4175].map((port) => ({
+  webServer: {
     cwd,
-    command: `npm run dev -- --port ${String(port)} --strictPort`,
-    url: `http://127.0.0.1:${String(port)}/e2e/harness/space-session.html`,
+    command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4174 --strictPort',
+    url: 'http://127.0.0.1:4174/e2e/harness/space-session.html',
     reuseExistingServer: false,
     timeout: 15000,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 3000 },
     stdout: 'ignore',
-    stderr: 'ignore',
-  })),
+    stderr: 'pipe',
+  },
 });

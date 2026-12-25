@@ -1,4 +1,5 @@
 import { readFileSync, lstatSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { expect, test } from '@playwright/test';
 import type { Page, BrowserContext } from '@playwright/test';
 import type { SpaceHarness } from '../../e2e/harness/space-session';
@@ -7,7 +8,6 @@ const A = '33333333-3333-4333-8333-333333333333';
 const B = '44444444-4444-4444-8444-444444444444';
 const UNKNOWN = '55555555-5555-4555-8555-555555555555';
 const ALLOWED = 'http://127.0.0.1:4174';
-const BLOCKED = 'http://127.0.0.1:4175';
 interface Fixture {
   readonly api: string;
   readonly tokens: Record<'alice' | 'rotated' | 'bob' | 'inactive' | 'expired', string>;
@@ -163,12 +163,30 @@ test('expired session purges draft and latches across Space, rotation and remoun
 });
 
 test('another actual browser origin cannot read protected response', async ({ page }) => {
-  await open(page, BLOCKED);
-  const denied = await page.evaluate(async ({ url, token }) => {
-    try {
-      await fetch(url, { headers: { Authorization: `Bearer ${token}` }, credentials: 'omit', redirect: 'error' });
-      return false;
-    } catch { return true; }
-  }, { url: path(A), token: fixture.tokens.alice });
-  expect(denied).toBe(true);
+  // Distinct real loopback origin, no second Vite cache or existing service.
+  const server = createServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end('<!doctype html><title>Untrusted synthetic origin</title>');
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  try {
+    const address = server.address();
+    if (address === null || typeof address === 'string') throw new Error('No untrusted origin');
+    await page.goto(`http://127.0.0.1:${String(address.port)}`);
+    const denied = await page.evaluate(async ({ url, token }) => {
+      try {
+        await fetch(url, { headers: { Authorization: `Bearer ${token}` }, credentials: 'omit', redirect: 'error' });
+        return false;
+      } catch { return true; }
+    }, { url: path(A), token: fixture.tokens.alice });
+    expect(denied).toBe(true);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => { if (error) reject(error); else resolve(); });
+    });
+  }
 });
