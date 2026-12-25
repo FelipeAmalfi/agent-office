@@ -1,6 +1,7 @@
 """PostgreSQL implementation of two application-owned read ports."""
 
 from dataclasses import dataclass, field
+from os import environ
 from typing import Any, LiteralString
 
 import psycopg
@@ -47,6 +48,8 @@ class PostgresReadRepository:
     conninfo: str = field(repr=False)
 
     def _fetch_one(self, query: LiteralString, args: tuple[object, ...]) -> tuple[Any, ...] | None:
+        if any(key.startswith("PG") for key in environ):
+            raise PersistenceUnavailable()
         try:
             with (
                 psycopg.connect(

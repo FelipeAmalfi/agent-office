@@ -1,21 +1,32 @@
 """Real PostgreSQL migration and adapter checks using synthetic records only."""
 
 import os
+import socket
+import subprocess
+import sys
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal, LiteralString, cast
 
+import httpx
+import jwt
 import psycopg
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
 from app.adapters.postgres_read import PersistenceUnavailable, PostgresReadRepository
 from app.application.get_space import GetSpace, SpaceUnavailable
+from app.config import Settings
 from app.domain.budget import MAX_BUDGET_MINOR, BudgetPreference, Currency
 from app.domain.federated_identity import FederatedSubject
 from app.domain.identifiers import PrincipalId, SpaceId
 from app.domain.identity import Principal
+from app.main import create_app
+from scripts.test_postgres import generate_tls
 
 pytestmark = pytest.mark.postgres
 _MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
@@ -33,12 +44,24 @@ def connections() -> Iterator[tuple[psycopg.Connection, str]]:
     port = os.environ.get("AO_PG_TEST_PORT")
     admin = os.environ.get("AO_PG_ADMIN_SECRET")
     reader = os.environ.get("AO_PG_READER_SECRET")
-    if not (port and admin and reader and os.environ.get("AO_PG_REQUIRED") == "1"):
+    ca = os.environ.get("AO_PG_CA_FILE")
+    if not (port and admin and reader and ca and os.environ.get("AO_PG_REQUIRED") == "1"):
         if os.environ.get("AO_PG_REQUIRED") == "1":
             pytest.fail("Required disposable PostgreSQL fixture configuration absent")
         pytest.skip("Run scripts/test_postgres.py for the real PostgreSQL suite")
     assert port.isdecimal() and 1024 <= int(port) <= 65535
-    base = {"host": "127.0.0.1", "port": port, "dbname": "ao_disposable", "connect_timeout": "3"}
+    base = {
+        "host": "127.0.0.1",
+        "port": port,
+        "dbname": "ao_disposable",
+        "connect_timeout": "3",
+        "sslmode": "verify-full",
+        "sslrootcert": ca,
+        "gssencmode": "disable",
+        "sslcertmode": "disable",
+        "require_auth": "scram-sha-256",
+        "passfile": "/dev/null",
+    }
     with psycopg.connect(
         make_conninfo(**base, user="ao_test_admin", password=admin), autocommit=True
     ) as connection:
@@ -239,3 +262,173 @@ def test_read_role_cannot_write_and_operational_failure_sanitized(
         repo.find_access_snapshot(ALICE, SPACE_A)
     assert error.value.__context__ is None
     assert "ao_test_reader" not in repr(repo)
+
+
+def _space_source(tmp_path: Path) -> tuple[dict[str, str], rsa.RSAPrivateKey]:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public = tmp_path / "issuer.pem"
+    public.write_bytes(
+        key.public_key().public_bytes(
+            serialization.Encoding.PEM,
+            serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+    )
+    return {
+        "AGENT_OFFICE_AUTH_ISSUER": ISSUER_A,
+        "AGENT_OFFICE_AUTH_AUDIENCE": "agent-office-api",
+        "AGENT_OFFICE_AUTH_CLIENT_ID": "synthetic-client",
+        "AGENT_OFFICE_AUTH_KEY_ID": "synthetic-key",
+        "AGENT_OFFICE_AUTH_PUBLIC_KEY_FILE": str(public),
+        "AGENT_OFFICE_DB_HOST": "127.0.0.1",
+        "AGENT_OFFICE_DB_PORT": os.environ["AO_PG_TEST_PORT"],
+        "AGENT_OFFICE_DB_NAME": "ao_disposable",
+        "AGENT_OFFICE_DB_READER": "ao_test_reader",
+        "AGENT_OFFICE_DB_PASSWORD": os.environ["AO_PG_READER_SECRET"],
+        "AGENT_OFFICE_DB_CA_FILE": os.environ["AO_PG_CA_FILE"],
+    }, key
+
+
+def _jwt(key: rsa.RSAPrivateKey, **overrides: object) -> str:
+    now = int(time.time())
+    return jwt.encode(
+        {
+            "iss": ISSUER_A,
+            "aud": "agent-office-api",
+            "client_id": "synthetic-client",
+            "sub": SUBJECT,
+            "jti": "synthetic-id",
+            "iat": now - 10,
+            "nbf": now - 5,
+            "exp": now + 90,
+            **overrides,
+        },
+        key,
+        algorithm="RS256",
+        headers={"typ": "at+jwt", "kid": "synthetic-key"},
+    )
+
+
+def test_real_uvicorn_tls_space_flow(
+    db: tuple[psycopg.Connection, PostgresReadRepository],
+    tmp_path: Path,
+) -> None:
+    admin, _ = db
+    source, key = _space_source(tmp_path)
+    token = _jwt(key, actor_id=BOB.as_text(), role="owner")
+    headers = {"Authorization": f"Bearer {token}", "X-Actor-Id": BOB.as_text()}
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    process = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app.main:create_app",
+            "--factory",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            "--no-access-log",
+            "--no-proxy-headers",
+        ],
+        env={**os.environ, **source},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    path = "/api/v1/spaces/" + SPACE_A.as_text()
+    try:
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10) as client:
+            for _ in range(100):
+                try:
+                    assert client.get("/health").json() == {"status": "ok"}
+                    break
+                except httpx.ConnectError:
+                    time.sleep(0.05)
+            else:
+                pytest.fail("Protected HTTP integration server did not start")
+            valid = client.get(path, headers=headers)
+            assert valid.status_code == 200
+            assert valid.headers["cache-control"] == "no-store"
+            assert valid.json() == {
+                "id": SPACE_A.as_text(),
+                "displayName": "Space A",
+                "budget": {"currency": "BRL", "limitMinor": 0},
+            }
+            denied = client.get("/api/v1/spaces/" + SPACE_B.as_text(), headers=headers)
+            unknown = client.get(
+                "/api/v1/spaces/55555555-5555-4555-8555-555555555555", headers=headers
+            )
+            malformed = client.get("/api/v1/spaces/not-a-space", headers=headers)
+            assert denied.status_code == unknown.status_code == malformed.status_code == 404
+            assert denied.json() == unknown.json() == malformed.json()
+            for response in (denied, unknown, malformed):
+                assert response.headers["cache-control"] == "no-store"
+            wrong = _jwt(rsa.generate_private_key(public_exponent=65537, key_size=2048))
+            for bad in (
+                [("Authorization", f"Bearer {wrong}")],
+                [("Authorization", f"Bearer {token}"), ("Authorization", f"Bearer {token}")],
+                [],
+            ):
+                unauth = client.get(path, headers=bad)
+                assert unauth.status_code == 401
+                assert unauth.headers["www-authenticate"] == "Bearer"
+            assert client.get(path + "?actor=synthetic", headers=headers).status_code == 400
+            assert (
+                client.request("GET", path, headers=headers, content=b"synthetic").status_code
+                == 400
+            )
+            admin.execute(
+                "UPDATE agent_office.space_membership SET status='revoked' "
+                "WHERE principal_id=%s AND space_id=%s",
+                (ALICE.value, SPACE_A.value),
+            )
+            assert client.get(path, headers=headers).status_code == 404
+            admin.execute(
+                "UPDATE agent_office.subject_binding SET active=false "
+                "WHERE issuer=%s AND subject=%s",
+                (ISSUER_A, SUBJECT),
+            )
+            assert client.get(path, headers=headers).status_code == 401
+            admin.execute("REVOKE SELECT ON agent_office.subject_binding FROM ao_test_reader")
+            assert client.get(path, headers=headers).status_code == 503
+            assert client.get("/health").json() == {"status": "ok"}
+    finally:
+        process.terminate()
+        logs, _ = process.communicate(timeout=10)
+    for value in (token, path, SUBJECT, source["AGENT_OFFICE_DB_PASSWORD"]):
+        assert value.encode() not in logs
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("case", ["wrong-ca", "wrong-host"])
+async def test_tls_validation_failure_is_generic(
+    db: tuple[psycopg.Connection, PostgresReadRepository],
+    tmp_path: Path,
+    case: str,
+) -> None:
+    source, key = _space_source(tmp_path)
+    if case == "wrong-ca":
+        folder = tmp_path / "other"
+        folder.mkdir()
+        source["AGENT_OFFICE_DB_CA_FILE"] = str(generate_tls(folder))
+    else:
+        # Same loopback address, but fixture certificate has IP SAN only.
+        source["AGENT_OFFICE_DB_HOST"] = "localhost"
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app(Settings(), source=source)),
+        base_url="http://testserver",
+    ) as client:
+        response = await client.get(
+            "/api/v1/spaces/" + SPACE_A.as_text(),
+            headers={"Authorization": f"Bearer {_jwt(key)}"},
+        )
+    assert response.status_code == 503
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {
+        "type": "about:blank",
+        "title": "Service unavailable",
+        "status": 503,
+        "code": "SERVICE_UNAVAILABLE",
+    }

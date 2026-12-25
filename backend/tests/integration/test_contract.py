@@ -46,3 +46,43 @@ async def test_operational_health_matches_public_contract() -> None:
         actual_schema = actual["components"]["schemas"][actual_response["$ref"].rsplit("/", 1)[1]]
         assert actual_schema["additionalProperties"] is False
         assert actual_schema["properties"]["status"]["const"] == "ok"
+
+
+@pytest.mark.anyio
+async def test_space_openapi_matches_canonical_and_only_actual_paths() -> None:
+    spec = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
+    operation = spec["paths"]["/spaces/{spaceId}"]["get"]
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app(Settings(expose_docs=True), source={})),
+        base_url="http://testserver",
+    ) as client:
+        actual = (await client.get("/openapi.json")).json()
+    assert actual["info"]["version"] == spec["info"]["version"] == "0.2.0"
+    assert set(actual["paths"]) == {"/health", "/api/v1/spaces/{spaceId}"}
+    live = actual["paths"]["/api/v1/spaces/{spaceId}"]["get"]
+    assert live["operationId"] == operation["operationId"] == "getSpace"
+    assert live["security"] == operation["security"] == [{"bearerAuth": []}]
+    assert live["parameters"] == operation["parameters"]
+    assert (
+        set(live["responses"]) == set(operation["responses"]) == {"200", "400", "401", "404", "503"}
+    )
+    for code, response in live["responses"].items():
+        expected = operation["responses"][code]
+        assert response["headers"]["Cache-Control"] == spec["components"]["headers"]["NoStore"]
+        if code == "401":
+            assert (
+                response["headers"]["WWW-Authenticate"] == expected["headers"]["WWW-Authenticate"]
+            )
+        if code != "200":
+            assert (
+                response["content"]["application/problem+json"]["schema"]
+                == (spec["components"]["schemas"]["SpaceProblem"])
+            )
+    assert actual["components"]["securitySchemes"]["bearerAuth"]["scheme"] == "bearer"
+    for model in ("SpaceView", "BudgetView"):
+        live_model = actual["components"]["schemas"][model]
+        canonical_model = spec["components"]["schemas"][model]
+        assert live_model["additionalProperties"] is False
+        assert set(live_model["required"]) == set(canonical_model["required"])
+        for prop, desc in canonical_model["properties"].items():
+            assert all(live_model["properties"][prop][key] == value for key, value in desc.items())
