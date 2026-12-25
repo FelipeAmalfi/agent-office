@@ -10,6 +10,7 @@ import argparse
 import json
 import re
 import sys
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +25,7 @@ WEIGHTS = {
 SPECIALISTS = {"architecture-guardian", "qa", "appsec"}
 LATE_STATES = {"READY_FOR_REVIEW", "WAITING_HUMAN", "DONE"}
 SHA = re.compile(r"^[0-9a-f]{40}$")
+CENT = Decimal("0.01")
 
 
 def nonblank(value: Any) -> bool:
@@ -94,20 +96,73 @@ def validate_specialist_reviews(
             errors.append(f"specialist review {row.get('role')!r} has stale head SHA")
 
 
+def numeric_decimal(value: Any, maximum: int) -> Decimal | None:
+    """Accept a JSON number with at most two fractional decimal places."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        return None
+    try:
+        number = Decimal(str(value))
+        if not number.is_finite() or not Decimal(0) <= number <= Decimal(maximum):
+            return None
+        # Exact decimal equality, no float tolerance. Trailing zeroes are harmless.
+        if number != number.quantize(CENT):
+            return None
+        return number
+    except (InvalidOperation, ValueError):
+        return None
+
+
+def weighted_total(record: dict[str, Any], errors: list[str]) -> Decimal | None:
+    """Weighted contribution sum, normalized only when a justified N/A removes weight."""
+    score = record.get("scores")
+    excluded = record.get("not_applicable")
+    if not isinstance(score, dict) or set(score) != set(WEIGHTS):
+        errors.append("scores must have exactly the six rubric dimensions")
+        return None
+    if not isinstance(excluded, dict) or not set(excluded).issubset(WEIGHTS):
+        errors.append("not_applicable must map excluded rubric dimensions to justifications")
+        return None
+    excluded_fields = {name for name, points in score.items() if points is None}
+    if set(excluded) != excluded_fields or not all(nonblank(reason) for reason in excluded.values()):
+        errors.append("null scores require exactly matching nonblank N/A justifications")
+        return None
+    applicable_weight = sum(weight for name, weight in WEIGHTS.items() if name not in excluded_fields)
+    if not applicable_weight:
+        errors.append("at least one rubric dimension must be applicable")
+        return None
+    contributions: list[Decimal] = []
+    for name, weight in WEIGHTS.items():
+        if name in excluded_fields:
+            continue
+        points = numeric_decimal(score[name], weight)
+        if points is None:
+            errors.append(f"invalid decimal score in {name}: use 0..{weight}, at most two decimal places")
+        else:
+            contributions.append(points)
+    if len(contributions) != len(WEIGHTS) - len(excluded_fields):
+        return None
+    points_total = sum(contributions, Decimal(0))
+    if applicable_weight == 100:
+        return points_total
+    # Applicable points are bounded and exact decimals; finite local context prevents
+    # an ambient Decimal context from changing rounding of the purely rational ratio.
+    with localcontext() as ctx:
+        ctx.prec = 28
+        return (points_total * Decimal(100) / Decimal(applicable_weight)).quantize(
+            CENT, rounding=ROUND_HALF_UP
+        )
+
+
 def validate_verdict(record: Any) -> list[str]:
     errors: list[str] = []
     if not isinstance(record, dict):
         return ["verdict record must be an object"]
-    score = record.get("scores")
-    if not isinstance(score, dict) or set(score) != set(WEIGHTS):
-        errors.append("scores must have exactly the six rubric dimensions")
-    elif any(type(score[k]) is not int or not 0 <= score[k] <= weight
-             for k, weight in WEIGHTS.items()):
-        errors.append("rubric scores must be integers within their weight")
-    else:
-        total = record.get("total")
-        if type(total) is not int or total != sum(score.values()):
-            errors.append("total does not equal the sum of rubric scores")
+    expected = weighted_total(record, errors)
+    total = numeric_decimal(record.get("total"), 100)
+    if total is None:
+        errors.append("total must be a JSON number from 0..100 with at most two decimal places")
+    elif expected is not None and total != expected:
+        errors.append("total does not equal exact weighted sum or normalized applicable score")
     verdict = record.get("verdict")
     if verdict not in ("PASS", "REWORK", "BLOCKED"):
         errors.append("invalid verdict")
@@ -119,7 +174,7 @@ def validate_verdict(record: Any) -> list[str]:
     if not valid_sha(head):
         errors.append("head_sha must be a full commit SHA")
     if verdict == "PASS":
-        if type(record.get("total")) is not int or record["total"] < 85:
+        if total is None or total < Decimal(85):
             errors.append("PASS requires total >= 85")
         if any(row.get("severity") in ("high", "critical") and
                row.get("status") == "open" for row in findings):
@@ -163,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("path", type=Path)
     args = parser.parse_args(argv)
     try:
-        document = json.loads(args.path.read_text(encoding="utf-8"))
+        document = json.loads(args.path.read_text(encoding="utf-8"), parse_float=Decimal)
     except (OSError, ValueError) as exc:
         print(f"Invalid input: {exc}", file=sys.stderr)
         return 2

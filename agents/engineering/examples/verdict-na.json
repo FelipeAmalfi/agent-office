@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "ticket": "AO-999",
+  "pr": 999,
+  "base_sha": "1111111111111111111111111111111111111111",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "reviewer": "ai-judge",
+  "verdict": "PASS",
+  "scores": {
+    "architecture": 24,
+    "spec_contract": 19.01,
+    "security_hitl": 19,
+    "tests": 19,
+    "maintainability": 9.5,
+    "observability_cost": null
+  },
+  "total": 95.27,
+  "findings": [],
+  "checks": [
+    {
+      "name": "synthetic-gate",
+      "required": true,
+      "status": "success",
+      "reference": "synthetic-ci (fixture only)",
+      "head_sha": "2222222222222222222222222222222222222222"
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "ci",
+      "reference": "synthetic-ci (fixture only)",
+      "status": "pass",
+      "head_sha": "2222222222222222222222222222222222222222"
+    }
+  ],
+  "rationale": "Exemplo inteiramente fictício: soma das contribuições 90,51; peso aplicável 95; normalização 95,273684... para 95,27. Nenhum parecer ou teste real.",
+  "next_step": "Fixture de teste apenas.",
+  "specialist_review_refs": [
+    {
+      "role": "architecture-guardian",
+      "reference": "synthetic-architecture-guardian",
+      "head_sha": "2222222222222222222222222222222222222222"
+    },
+    {
+      "role": "qa",
+      "reference": "synthetic-qa",
+      "head_sha": "2222222222222222222222222222222222222222"
+    },
+    {
+      "role": "appsec",
+      "reference": "synthetic-appsec",
+      "head_sha": "2222222222222222222222222222222222222222"
+    }
+  ],
+  "not_applicable": {
+    "observability_cost": "Hipótese sintética: dimensão sem efeito operacional ou de consumo aplicável."
+  }
+}

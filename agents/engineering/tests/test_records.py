@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 import sys
 import unittest
 from pathlib import Path
@@ -20,7 +21,7 @@ H = "2222222222222222222222222222222222222222"
 
 
 def read(name):
-    return json.loads((ROOT / name).read_text(encoding="utf-8"))
+    return json.loads((ROOT / name).read_text(encoding="utf-8"), parse_float=Decimal)
 
 
 def valid_verdict():
@@ -62,6 +63,46 @@ class SemanticTests(unittest.TestCase):
     def test_inconsistent_total(self):
         value = valid_verdict()
         value["total"] = 99
+        self.assertTrue(validate_verdict(value))
+
+    def test_decimal_fixtures_and_exact_sum(self):
+        value = read("examples/verdict-decimal.json")
+        self.assertEqual(validate_verdict(value), [])
+        self.assertEqual(value["total"], Decimal("95.95"))
+        value["scores"]["observability_cost"] = Decimal("3.65")
+        value["total"] = Decimal("95.1")
+        self.assertEqual(validate_verdict(value), [])
+        value["total"] = Decimal("95.11")
+        self.assertTrue(validate_verdict(value))
+
+    def test_decimal_precision_and_non_finite_rejected(self):
+        for points in (Decimal("24.501"), Decimal("NaN"), Decimal("Infinity"), "24.50"):
+            with self.subTest(points=points):
+                value = read("examples/verdict-decimal.json")
+                value["scores"]["architecture"] = points
+                self.assertTrue(validate_verdict(value))
+        value = read("examples/verdict-decimal.json")
+        value["total"] = Decimal("95.9501")
+        self.assertTrue(validate_verdict(value))
+
+    def test_na_normalization_and_invalid_justifications(self):
+        value = read("examples/verdict-na.json")
+        self.assertEqual(validate_verdict(value), [])
+        self.assertEqual(value["total"], Decimal("95.27"))
+        value["total"] = Decimal("90.51")
+        self.assertTrue(validate_verdict(value))
+        value = read("examples/verdict-na.json")
+        value["not_applicable"] = {}
+        self.assertTrue(validate_verdict(value))
+        value = read("examples/verdict-na.json")
+        value["not_applicable"]["observability_cost"] = "   "
+        self.assertTrue(validate_verdict(value))
+        value = read("examples/verdict-decimal.json")
+        value["not_applicable"]["observability_cost"] = "not excluded"
+        self.assertTrue(validate_verdict(value))
+        value = read("examples/verdict-na.json")
+        value["scores"] = {k: None for k in value["scores"]}
+        value["not_applicable"] = {k: "synthetic" for k in value["scores"]}
         self.assertTrue(validate_verdict(value))
 
     def test_invalid_weight_bool_and_bounds(self):
@@ -154,6 +195,21 @@ class SchemaTests(unittest.TestCase):
         self.assertTrue(hv.is_valid(read("examples/handoff.json")))
         for status in ("READY_FOR_REVIEW", "WAITING_HUMAN", "DONE"):
             self.assertTrue(hv.is_valid(valid_handoff(status)))
+
+    def test_schema_decimal_and_na(self):
+        validator = Draft202012Validator(read("verdict.schema.json"))
+        self.assertTrue(validator.is_valid(read("examples/verdict-decimal.json")))
+        self.assertTrue(validator.is_valid(read("examples/verdict-na.json")))
+        value = read("examples/verdict-na.json")
+        value["not_applicable"] = {}
+        self.assertFalse(validator.is_valid(value))
+        value = read("examples/verdict-decimal.json")
+        value["not_applicable"]["observability_cost"] = "not excluded"
+        self.assertFalse(validator.is_valid(value))
+        value = read("examples/verdict-na.json")
+        value["scores"] = {k: None for k in value["scores"]}
+        value["not_applicable"] = {k: "synthetic" for k in value["scores"]}
+        self.assertFalse(validator.is_valid(value))
 
     def test_schema_rejects_empty_checks_evidence_required_not_run(self):
         validator = Draft202012Validator(read("verdict.schema.json"))

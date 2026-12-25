@@ -18,7 +18,8 @@
     "evidence",
     "rationale",
     "next_step",
-    "specialist_review_refs"
+    "specialist_review_refs",
+    "not_applicable"
   ],
   "properties": {
     "schema_version": {
@@ -63,41 +64,90 @@
       ],
       "properties": {
         "architecture": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 25
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 25
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Weighted contribution (0..weight) with at most two decimal places, or null if genuinely not applicable."
         },
         "spec_contract": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 20
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Weighted contribution (0..weight) with at most two decimal places, or null if genuinely not applicable."
         },
         "security_hitl": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 20
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Weighted contribution (0..weight) with at most two decimal places, or null if genuinely not applicable."
         },
         "tests": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 20
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Weighted contribution (0..weight) with at most two decimal places, or null if genuinely not applicable."
         },
         "maintainability": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 10
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Weighted contribution (0..weight) with at most two decimal places, or null if genuinely not applicable."
         },
         "observability_cost": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 5
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 5
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Weighted contribution (0..weight) with at most two decimal places, or null if genuinely not applicable."
         }
       }
     },
     "total": {
-      "type": "integer",
+      "type": "number",
       "minimum": 0,
-      "maximum": 100
+      "maximum": 100,
+      "description": "Exact sum of contributions without N/A; otherwise normalized across applicable weights and rounded HALF_UP to two decimals."
     },
     "findings": {
       "type": "array",
@@ -281,6 +331,48 @@
           }
         }
       }
+    },
+    "not_applicable": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "architecture": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Required justification iff the corresponding score is null."
+        },
+        "spec_contract": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Required justification iff the corresponding score is null."
+        },
+        "security_hitl": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Required justification iff the corresponding score is null."
+        },
+        "tests": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Required justification iff the corresponding score is null."
+        },
+        "maintainability": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Required justification iff the corresponding score is null."
+        },
+        "observability_cost": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Required justification iff the corresponding score is null."
+        }
+      }
     }
   },
   "allOf": [
@@ -448,7 +540,280 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "required": [
+          "scores"
+        ],
+        "properties": {
+          "scores": {
+            "required": [
+              "architecture"
+            ],
+            "properties": {
+              "architecture": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "not_applicable": {
+            "required": [
+              "architecture"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "not_applicable": {
+            "not": {
+              "required": [
+                "architecture"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "scores"
+        ],
+        "properties": {
+          "scores": {
+            "required": [
+              "spec_contract"
+            ],
+            "properties": {
+              "spec_contract": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "not_applicable": {
+            "required": [
+              "spec_contract"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "not_applicable": {
+            "not": {
+              "required": [
+                "spec_contract"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "scores"
+        ],
+        "properties": {
+          "scores": {
+            "required": [
+              "security_hitl"
+            ],
+            "properties": {
+              "security_hitl": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "not_applicable": {
+            "required": [
+              "security_hitl"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "not_applicable": {
+            "not": {
+              "required": [
+                "security_hitl"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "scores"
+        ],
+        "properties": {
+          "scores": {
+            "required": [
+              "tests"
+            ],
+            "properties": {
+              "tests": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "not_applicable": {
+            "required": [
+              "tests"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "not_applicable": {
+            "not": {
+              "required": [
+                "tests"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "scores"
+        ],
+        "properties": {
+          "scores": {
+            "required": [
+              "maintainability"
+            ],
+            "properties": {
+              "maintainability": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "not_applicable": {
+            "required": [
+              "maintainability"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "not_applicable": {
+            "not": {
+              "required": [
+                "maintainability"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "scores"
+        ],
+        "properties": {
+          "scores": {
+            "required": [
+              "observability_cost"
+            ],
+            "properties": {
+              "observability_cost": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "not_applicable": {
+            "required": [
+              "observability_cost"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "not_applicable": {
+            "not": {
+              "required": [
+                "observability_cost"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "scores"
+        ],
+        "properties": {
+          "scores": {
+            "required": [
+              "architecture",
+              "spec_contract",
+              "security_hitl",
+              "tests",
+              "maintainability",
+              "observability_cost"
+            ],
+            "properties": {
+              "architecture": {
+                "type": "null"
+              },
+              "spec_contract": {
+                "type": "null"
+              },
+              "security_hitl": {
+                "type": "null"
+              },
+              "tests": {
+                "type": "null"
+              },
+              "maintainability": {
+                "type": "null"
+              },
+              "observability_cost": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
     }
   ],
-  "description": "Structural gates only: use validate_records.py for score arithmetic, head SHA consistency, required-check and specialist dependency checks. Actual external CI, evidence, actor independence and approval must be separately verified."
+  "description": "Structural gates only: verify decimal precision, exact arithmetic, proportional N/A redistribution, head SHA consistency, required checks and specialist dependencies with validate_records.py. Actual external CI, evidence, actor independence and approval must be separately verified."
 }

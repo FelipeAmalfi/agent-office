@@ -45,7 +45,12 @@
       "appsec",
       "ai-judge"
     ],
-    "missing_evidence": "BLOCKED"
+    "missing_evidence": "BLOCKED",
+    "score_format": {
+      "scores": "weighted contribution 0..dimension weight, decimal up to two places, or null with nonblank N/A justification",
+      "total": "exact sum without N/A; 100 * sum(applicable contributions) / sum(applicable weights), ROUND_HALF_UP to two places only for normalized result",
+      "missing_evidence": "not a reason for N/A"
+    }
   },
   "roles": [
     {

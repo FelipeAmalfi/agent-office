@@ -15,11 +15,13 @@ Use [playbook](../../docs/engineering-crew.md) e utilize uma sessão autorizada 
 
 ### Validação offline
 
-Execute na raiz do repo:
+O coordenador executa na raiz do repo e entrega o resultado ao Judge no SHA correto. Judge read-only não deve tentar executar Bash/MCP indisponíveis; falta de evidência indispensável implica BLOCKED. Exemplos abaixo são fixtures fictícias:
 
 ```bash
 python -B agents/engineering/validate_records.py handoff agents/engineering/examples/handoff.json
 python -B agents/engineering/validate_records.py verdict agents/engineering/examples/verdict.json
+python -B agents/engineering/validate_records.py verdict agents/engineering/examples/verdict-decimal.json
+python -B agents/engineering/validate_records.py verdict agents/engineering/examples/verdict-na.json
 python -B -m unittest discover -s agents/engineering/tests -p 'test_*.py'
 ```
 

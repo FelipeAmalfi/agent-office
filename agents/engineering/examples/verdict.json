@@ -43,5 +43,6 @@
   ],
   "rationale": "Demonstra registro BLOCKED, não parecer real. Total é soma das parcelas; nenhuma evidência de teste apresentada.",
   "next_step": "Aguardar testes e revisão independente.",
-  "specialist_review_refs": []
+  "specialist_review_refs": [],
+  "not_applicable": {}
 }
