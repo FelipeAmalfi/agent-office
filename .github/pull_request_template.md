@@ -17,11 +17,14 @@
 - ID do requisito/tarefa:
 - Spec, ADR e contrato:
 - Resumo e não objetivos:
+- IDs BDD / Given-When-Then / locators / matriz de falhas (ligar ao [catálogo](../docs/behavior-catalog.md)):
+- QA test-first e TDD: RED significativo, GREEN, refactor/rerun (ou N/A executável justificado para docs/spike):
 
 ## Evidências
 
 - [ ] Branch correta e isolada; nenhum push direto em main/develop
 - [ ] Método obrigatório pela rota identificado; sem bypass, rebase merge ou método alternativo se bloqueado
+- [ ] Cenários BDD positivos/negativos/transições rastreados a testes e resultados por SHA/ambiente, sem RED histórico inventado; mock/integração real distintos
 - [ ] Testes executados e seus resultados descritos; não executados explicitados
 - [ ] CI aplicável e checks obrigatórios existentes verificados; bloqueios explicitados
 - [ ] Contratos e fronteiras verificados; ambos builds se houver alteração de contrato
