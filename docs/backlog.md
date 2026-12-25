@@ -1,0 +1,34 @@
+# Backlog e plano de sprints
+
+Sem datas ou estimativas de esforço fabricadas. Cada sprint é hipótese de entrega, sujeita à aprovação, capacidade e critérios de aceite. Requisitos EO abaixo serão ligados a tickets de engenharia AO em cada PR; planejar a atribuição de executor e branch antes da implementação. Todas as tarefas de sprint partem de develop e voltam para develop; releases/hotfixes seguem [Git Flow](git-flow.md).
+
+| Sprint | Objetivo | Backend/IA (Cloud) | Frontend (Local) | Gate |
+|---|---|---|---|---|
+| 0 | Fundação documental | ADR, contratos, segurança e riscos runtime | Wireframes e fluxo UI | Aprovação de arquitetura e escopo |
+| 1 | Fundação executável | Python/FastAPI, porta DB, auth e health, CI independente | React TS Vite, shell, mocks, API client e CI separado | Build+test de ambos; sem segredos; contrato válido |
+| 2 | Fatia de execução | Run durável, dois agentes sintéticos, SSE e evidência | Chat, execução/mission control, feed e fila | Retoma sem duplicação e teste E2E |
+| 3 | Controle e prioridades | Policy, approvals, ingestão/dedupe, orçamento | Mesa, detalhe, aprovação/rejeição, atraso | Dados autorizados; orçamento e HITL |
+| 4 | SDD mínimo | Modelo semântico, patch, versão, histórico, exportação | Whiteboard de fluxo, descrição, diff, histórico | Bidirecional, conflito e revert |
+| 5 | Agentes e rotinas | Templates, simulation/replay, automação autorizada | Catálogo, criação, simulação, rotinas | Simulação sem efeito; replay com evidências |
+| 6 | Integrações e dogfood | Primeiro conector público/read-only autorizado, logs e custos | Integrações, settings, detalhe de custo | Autorização, revogação, testes e review |
+
+Futuro: editor de workflows visual, conhecimento/RAG, vistas adicionais, exportações e integrações mais sensíveis; só depois do piloto, conforme métricas.
+
+## Stories iniciais
+
+- EO-01 sessão/Space e orçamento (S1)
+- EO-02 delegação de dois especialistas com evidências (S2)
+- EO-03 prioridades e feedback (S3)
+- EO-04 status/run e SSE reconectável (S2)
+- EO-05 approval vinculada ao payload e destino (S3)
+- EO-06 patch bidirecional aprovado (S4)
+- EO-07 conflito de versão + histórico e undo (S4)
+- EO-08 exportação spec/ADR com lacunas (S4)
+- EO-09 simulação de agente sem efeito (S5)
+- EO-10 custo limite e interrupção (S3)
+- EO-11 isolamento e autorização por contexto (S1 e gates)
+- EO-12 pipeline/contrato e review humano (S1 e todos os sprints)
+
+## Decisões antes de executar S1
+
+Escolher mecanismo de lock Python e JS, contrato e política de auth, runtime após prova comparativa, hospedagem conforme compatibilidade/custo, modelo de fila e orçamento; revisão de licenças e stack de teste. Nenhuma compra ou provisionamento nesta etapa documental.
