@@ -153,7 +153,9 @@
         ],
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
           },
           "required": {
             "type": "boolean"
@@ -168,13 +170,34 @@
             ]
           },
           "reference": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
           },
           "head_sha": {
             "type": "string",
             "pattern": "^[0-9a-f]{40}$"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "required"
+              ],
+              "properties": {
+                "required": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "head_sha"
+              ]
+            }
+          }
+        ]
       }
     },
     "evidence": {
@@ -200,7 +223,9 @@
             ]
           },
           "reference": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
           },
           "status": {
             "enum": [
@@ -246,7 +271,9 @@
             ]
           },
           "reference": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
           },
           "head_sha": {
             "type": "string",
@@ -317,6 +344,33 @@
                   }
                 }
               }
+            },
+            "minItems": 1,
+            "contains": {
+              "type": "object",
+              "required": [
+                "required",
+                "status",
+                "head_sha",
+                "reference"
+              ],
+              "properties": {
+                "required": {
+                  "const": true
+                },
+                "status": {
+                  "const": "success"
+                },
+                "head_sha": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "reference": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
             }
           },
           "specialist_review_refs": {
@@ -360,13 +414,41 @@
                   }
                 }
               }
-            ]
+            ],
+            "minItems": 3,
+            "maxItems": 3
           },
           "evidence": {
-            "minItems": 1
+            "minItems": 1,
+            "contains": {
+              "type": "object",
+              "required": [
+                "status",
+                "head_sha",
+                "reference"
+              ],
+              "properties": {
+                "status": {
+                  "enum": [
+                    "pass",
+                    "observed"
+                  ]
+                },
+                "head_sha": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "reference": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
           }
         }
       }
     }
-  ]
+  ],
+  "description": "Structural gates only: use validate_records.py for score arithmetic, head SHA consistency, required-check and specialist dependency checks. Actual external CI, evidence, actor independence and approval must be separately verified."
 }

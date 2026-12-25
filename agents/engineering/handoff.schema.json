@@ -135,7 +135,9 @@
       }
     },
     "diff_ref": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
     },
     "evidence": {
       "type": "array",
@@ -160,7 +162,9 @@
             ]
           },
           "reference": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
           },
           "status": {
             "enum": [
@@ -195,6 +199,16 @@
     },
     "next_step": {
       "type": "string"
+    },
+    "verdict_ref": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "merge_ref": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
     }
   },
   "allOf": [
@@ -202,7 +216,11 @@
       "if": {
         "properties": {
           "status": {
-            "const": "READY_FOR_REVIEW"
+            "enum": [
+              "READY_FOR_REVIEW",
+              "WAITING_HUMAN",
+              "DONE"
+            ]
           }
         },
         "required": [
@@ -213,9 +231,108 @@
         "required": [
           "head_sha",
           "diff_ref",
-          "pr"
+          "pr",
+          "evidence"
+        ],
+        "properties": {
+          "evidence": {
+            "minItems": 1,
+            "contains": {
+              "type": "object",
+              "required": [
+                "status",
+                "head_sha",
+                "reference"
+              ],
+              "properties": {
+                "status": {
+                  "enum": [
+                    "observed",
+                    "pass",
+                    "fail"
+                  ]
+                },
+                "head_sha": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "reference": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "WAITING_HUMAN",
+              "DONE"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "verdict_ref"
+        ],
+        "properties": {
+          "evidence": {
+            "contains": {
+              "type": "object",
+              "required": [
+                "status",
+                "head_sha",
+                "reference"
+              ],
+              "properties": {
+                "status": {
+                  "enum": [
+                    "pass",
+                    "observed"
+                  ]
+                },
+                "head_sha": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "reference": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "DONE"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "merge_ref"
         ]
       }
     }
-  ]
+  ],
+  "description": "Structural gates only: use validate_records.py to check matching evidence SHA. Human decision, successful review and actual merge are verified externally."
 }

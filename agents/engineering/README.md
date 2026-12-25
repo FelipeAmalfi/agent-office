@@ -13,4 +13,16 @@ Use [playbook](../../docs/engineering-crew.md) e utilize uma sessão autorizada 
 
 **Importante:** o schema estrutural valida forma e alguns limiares; soma das parcelas, head SHA efetiva, proveniência, independência, checks completos, presença de pareceres e evidência de autorização são regras operacionais a verificar no orquestrador/review, não são garantidas pelo JSON schema. O prompt não é enforcement. O gate de CI e decisão humana prevalecem.
 
+### Validação offline
+
+Execute na raiz do repo:
+
+```bash
+python -B agents/engineering/validate_records.py handoff agents/engineering/examples/handoff.json
+python -B agents/engineering/validate_records.py verdict agents/engineering/examples/verdict.json
+python -B -m unittest discover -s agents/engineering/tests -p 'test_*.py'
+```
+
+Os testes usam fixtures sintéticas e cobrem score incorreto, ausência de evidência, required checks não executados, head stale e dependências de revisão ausentes. A bateria estrutural adicional usa `jsonschema` somente se já estiver presente no ambiente de teste; sem ele os testes semânticos stdlib passam independentemente, e a validação completa de schema aparece explicitamente como skipped. Não instalar dependência no backend/frontend para este check.
+
 Documentação oficial conferida em 25/12/2026: [Codex custom subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents) e [config project](https://learn.chatgpt.com/docs/config-file/config-basic); [Claude Code project subagents e frontmatter](https://code.claude.com/docs/en/sub-agents). Não assumir que a configuração local de Codex está automaticamente ativa na nuvem. Não alteramos configuração global, provider, MCP, approval ou sandbox. Em Claude, Bash para dev/QA é ferramenta permitida pelo papel apenas quando aprovada e já disponível na sessão; não garante sandbox nem read-only. Pareceres não editam código; execute testes somente com checkout isolado e permissões efetivas.

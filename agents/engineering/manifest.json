@@ -18,7 +18,7 @@
   "limits": {
     "simultaneous_implementation_prs": 2,
     "parallel_write_scopes": "disjoint",
-    "correction_rounds_without_replan": 2,
+    "correction_rounds_without_replan": 3,
     "unapproved_external_effects": 0,
     "automerge": false,
     "require_human_merge": true
@@ -184,5 +184,6 @@
       }
     }
   ],
-  "specialist_review_schema": "agents/engineering/specialist-review.schema.json"
+  "specialist_review_schema": "agents/engineering/specialist-review.schema.json",
+  "record_validator": "agents/engineering/validate_records.py"
 }

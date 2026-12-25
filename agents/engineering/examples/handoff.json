@@ -6,7 +6,7 @@
   ],
   "role": "backend-dev",
   "executor": "codex-cloud",
-  "status": "READY_FOR_REVIEW",
+  "status": "BLOCKED",
   "branch": "feat/AO-999-codex-example",
   "target": "develop",
   "base_sha": "1111111111111111111111111111111111111111",
@@ -46,5 +46,5 @@
   "risks": [
     "Exemplo de registro apenas; falta CI verdadeiro."
   ],
-  "next_step": "Aguardar QA e CI; não autorizar merge."
+  "next_step": "Fixture sintética: aguardar evidência real, QA e CI; não autorizar review/merge."
 }
