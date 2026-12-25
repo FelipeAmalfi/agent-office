@@ -8,6 +8,7 @@ Escritório de agentes de IA com colaboração visual, automações e desenvolvi
 - [Arquitetura e diagramas](docs/architecture.md)
 - [Whiteboard e SDD](docs/whiteboard-sdd.md)
 - [Squads e colaboração entre ambientes](docs/delivery.md)
+- [Git Flow, worktrees e política de branches](docs/git-flow.md)
 - [Backlog e sprints](docs/backlog.md)
 - [Segurança, integrações e custos](docs/security-integrations.md)
 - [Qualidade e feedback dogfood](docs/quality.md)
@@ -23,4 +24,4 @@ As aplicações são independentes. A integração é HTTP/OpenAPI e eventos SSE
 
 ## Contribuir
 
-Trabalhe em branch de tarefa própria, referencie a spec e abra PR draft. Não altere `main` diretamente. Merge somente com revisão humana, evidências de teste e critérios de aceite. Dados reais privados, segredos e materiais proprietários não pertencem ao repositório público. Exemplos são fictícios. Ver [AGENTS.md](AGENTS.md).
+O Git Flow usa `develop` (integração) e `main` (releases). Inicie cada tarefa a partir da `develop` atualizada, em branch própria com ticket, executor e checkout/worktree isolado. Abra PR draft para `develop`. Release e hotfix seguem as rotas específicas em [Git Flow](docs/git-flow.md). Proibido push direto em `main` e `develop`. Merge somente com revisão humana independente, evidências e critérios de aceite; não há autoaprovação. Dados reais privados, segredos e materiais proprietários não pertencem ao repositório público. Exemplos são fictícios. Ver [AGENTS.md](AGENTS.md).
