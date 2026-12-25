@@ -12,30 +12,31 @@
 
 A distribuição é proposta, flexível por tarefa. Usar o modelo mais capaz para decisões arquiteturais, recuperação de sistemas e revisão de risco, e modelo econômico para tarefas pequenas previsíveis, docs, triagem e testes repetitivos. Seleção de LLM fica por configuração/limite do plano e disponibilidade; não compartilhar chave ou sessão de assinatura. Modelo e custo de cada execução são registráveis; nenhuma modalidade paga sem aprovação.
 
-## Colaboração Git
+## Colaboração Git Flow
 
 - Um repositório de planejamento e código, com duas aplicações completamente separadas e `contracts/` versionado.
+- `develop` é integração; `main` contém versões e releases. Feature, fix, docs e chore partem de `origin/develop` e voltam via PR a `develop`; release sai de develop→main; hotfix sai de main→main; ambos exigem backmerge via PR main→develop. Consulte [Git Flow](git-flow.md).
 - Branch/worktree distinta para cada tarefa. Cloud usa checkout próprio, local usa checkout/worktree próprio. Não utilizar mesma branch para mudanças concorrentes.
-- Convenção `feat/EO-xx-backend-...`, `feat/EO-xx-frontend-...`, `docs/EO-xx-...`; PR pequeno, draft até evidências.
+- Convenção `feat/AO-101-codex-runtime`, `feat/AO-201-claude-shell`, `fix/AO-301-codex-approval` ou `docs/AO-401-human-spec`. ID AO identifica tarefa de engenharia, ligada ao requisito EO no PR; PR pequeno, draft até evidências.
 - O contrato e ADR coordenam dependências. Mudança transversal é tarefa bloqueante coordenada pelo Guardian. Ambos podem trabalhar com fixtures/mock contract-first.
 - PR registra escopo, issue/requisito, revisão base, arquivos, testes executados (com resultados), riscos, limites, screenshots de UI, checklist, dependência e handoff.
-- Não force push, não faça merge automático, não altere a main. Revisão humana decide aprovar, replanejar ou rejeitar.
+- Sem push direto/force push em main ou develop, sem autoaprovação. Autor não é revisor independente. Revisão humana decide aprovar, replanejar ou rejeitar. Os checks existentes são gate obrigatório; os futuros só serão requeridos quando emitirem status validado.
 
 ```mermaid
 flowchart TD
-  S["Spec e ADR aprovados"] --> B["Base Git estável"]
+  S["Spec e ADR aprovados"] --> B["origin/develop atualizada"]
   B --> C["Codex Cloud em branch backend"]
   B --> L["Claude local em branch frontend"]
-  C --> PC["PR backend"]
-  L --> PL["PR frontend"]
+  C --> PC["PR backend → develop"]
+  L --> PL["PR frontend → develop"]
   PC --> T["CI separado + contratos"]
   PL --> T
   T --> G["Architecture Guardian + QA"]
   G --> H{"Humano aprova?"}
   H -->|não| C
   H -->|não| L
-  H -->|sim| M["Merge coordenado"]
-  M --> D["Demo integrada / dogfood"]
+  H -->|sim| M["Merge humano em develop"]
+  M --> D["Demo integrada / dogfood em develop"]
   D --> N["Feedback e backlog"]
 ```
 
