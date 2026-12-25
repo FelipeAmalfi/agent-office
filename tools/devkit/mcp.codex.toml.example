@@ -1,0 +1,7 @@
+# Project-scoped template only. Merge after reviewing the existing config.
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+
+[mcp_servers.playwright]
+command = "npx"
+args = ["-y", "@playwright/mcp@0.0.88", "--headless", "--isolated", "--allowed-origins", "http://localhost:5173;http://localhost:4173;http://localhost:3000;http://localhost:8000;http://127.0.0.1:5173;http://127.0.0.1:4173;http://127.0.0.1:3000;http://127.0.0.1:8000"]
