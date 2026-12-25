@@ -62,3 +62,42 @@ a proteção obrigatória do host permanece configuração externa ao código.
 Sem DB, auth, runtime de agentes, integração de ferramentas, migrações,
 deploy ou CI de frontend nesta fatia. Não use este servidor como ambiente
 de produção enquanto os ADRs e gates de segurança estiverem pendentes.
+
+## Domínio e acesso a Space (AO-102; EO-01 / EO-11)
+
+- IDs opacos UUID v4 canônicos, `PrincipalId` e `SpaceId` são tipos distintos.
+  IDs não são credenciais nem autorizam acesso.
+- `Principal` representa identidade já autenticada por uma fronteira confiável.
+  Criá-lo ou receber um UUID de um caller não é autenticação. Nenhuma credencial,
+  sessão, mock de autenticação ou bypass foi criado.
+- `GetSpace` aceita apenas o principal e o ID de um Space. A porta
+  `SpaceReadRepository.find_access_snapshot` exige os dois IDs e uma leitura
+  consistente de Space + membership, sem listar outros objetos. A policy
+  revalida membership ativo, papel reconhecido (owner/member, ambos sem
+  privilégio extra de leitura), identidade e Space requisitado a cada leitura;
+  revogação, ausência, objeto inexistente ou snapshot fora do escopo retornam
+  o mesmo erro `SpaceUnavailable`. Falhas operacionais não expõem detalhes. A fronteira
+  reconstrói o snapshot e IDs/payload aninhados por constructors validados,
+  retornando uma cópia independente; slots ausentes ou registros inválidos
+  também resultam na mesma indisponibilidade. Não compara valores aninhados
+  inválidos por igualdade. Isso protege contra dados de adapter malformados;
+  código Python arbitrário executado em processo continua parte da fronteira
+  de confiança, e adapter/DB reais precisam ser confiáveis.
+  O futuro adapter real deve garantir consistência da leitura (uma consulta
+  com join ou transação equivalente), sem reusar grants após revogação.
+- `BudgetPreference` armazena limite inteiro em unidades menores de uma moeda
+  explícita (`BRL` ou `USD`, ambas em centavos); de zero ao máximo técnico
+  de int32. Zero significa nenhum gasto permitido, não ilimitado. Sem float,
+  arredondamento, conversão cambial, inferência de custos, saldo ou cobrança. Os
+  valores de moeda, papel e status devem ser membros canônicos de seus enums;
+  valores não reconhecidos ou pseudo-membros fabricados não são aceitos.
+  Este valor não é autorização para efetuar gastos; futuras chamadas devem
+  passar por política de custo e aprovação própria.
+- Dados de teste são sintéticos; a implementação em memória fica exclusivamente
+  nos testes. As entidades não exibem IDs, nome ou budget de Space no repr
+  padrão. Nenhum logging de PII é introduzido.
+
+Neste slice, a única rota HTTP continua `/health` pública. Autenticação real,
+endpoints protegidos e persistência consistente seguem para próximas fatias
+após definição de ADR e validação de fronteiras. Não exponha o caso de uso
+diretamente enquanto não houver autenticação e autorização verificadas.
