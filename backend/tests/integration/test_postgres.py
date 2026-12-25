@@ -3,6 +3,7 @@
 import json
 import os
 import secrets
+import selectors
 import shutil
 import signal
 import socket
@@ -38,6 +39,7 @@ from app.domain.identity import Principal
 from app.domain.run import (
     Evidence,
     EvidenceKind,
+    Run,
     RunConflict,
     RunId,
     RunScope,
@@ -1245,3 +1247,311 @@ def test_run_fail_transition_persists_without_late_evidence(
     assert DurableRunService(PostgresRunUnitOfWork(conn)).read(SCOPE_A) == failed
     with pytest.raises(RunConflict):
         service.advance(SCOPE_A, WORKER, 1, 3, ANALYSIS)
+
+
+@contextmanager
+def run_crash_child(
+    home: Path,
+    conninfo: str,
+    operation: Literal["create", "cancel", "advance"],
+    phase: Literal["precommit", "postcommit", "recover"],
+    deadline: int,
+    lease_expiry: int = 0,
+) -> Generator[subprocess.Popen[bytes]]:
+    """Private pipe, fresh child, no secret in argv/env/diagnostics."""
+    home.mkdir(mode=0o700)
+    backend = Path(__file__).resolve().parents[2]
+    child = subprocess.Popen(
+        [
+            sys.executable,
+            "-P",
+            "-s",
+            "-B",
+            str(Path(__file__).resolve().with_name("run_crash_child.py")),
+        ],
+        cwd=backend,
+        env={
+            "PATH": os.environ["PATH"],
+            "HOME": str(home),
+            "LANG": "C.UTF-8",
+            "PYTHONNOUSERSITE": "1",
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONSAFEPATH": "1",
+            "PYTHONPATH": str(backend),
+        },
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    try:
+        pipe = child.stdin
+        if pipe is None:
+            pytest.fail("Private child stdin unavailable", pytrace=False)
+        payload = json.dumps(
+            {
+                "conninfo": conninfo,
+                "operation": operation,
+                "phase": phase,
+                "deadline": deadline,
+                "lease_expiry": lease_expiry,
+            }
+        ).encode("utf-8")
+        if len(payload) > 16_384:
+            pytest.fail("Private child payload exceeded bound", pytrace=False)
+        try:
+            pipe.write(payload)
+            pipe.close()
+        except OSError:
+            pytest.fail("Private child input failed", pytrace=False)
+        finally:
+            child.stdin = None
+        yield child
+    finally:
+        if child.poll() is None:
+            # Cleanup for a failed harness; never count it as a crash proof.
+            child.terminate()
+            try:
+                child.communicate(timeout=3)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.communicate(timeout=3)
+        else:
+            child.communicate(timeout=3)
+
+
+def expect_crash_marker(child: subprocess.Popen[bytes], phase: str) -> None:
+    stdout = child.stdout
+    if stdout is None:
+        pytest.fail("Owned child marker pipe unavailable", pytrace=False)
+    expected = f"AO110 {phase} {child.pid}\n".encode("ascii")
+    deadline = time.monotonic() + 7
+    received = b""
+    with selectors.DefaultSelector() as selector:
+        selector.register(stdout, selectors.EVENT_READ)
+        while len(received) < len(expected) and time.monotonic() < deadline:
+            ready = selector.select(max(0, deadline - time.monotonic()))
+            if not ready:
+                break
+            chunk = os.read(stdout.fileno(), 256)
+            if not chunk:
+                break
+            received += chunk
+    if received != expected:
+        pytest.fail("Owned child did not emit expected fixed marker", pytrace=False)
+
+
+def finish_crash_child(child: subprocess.Popen[bytes], *, crash: bool) -> None:
+    if crash:
+        if child.poll() is not None:
+            pytest.fail("Crash child exited before owned SIGKILL", pytrace=False)
+        child.kill()
+    try:
+        output, errors = child.communicate(timeout=5)
+    except subprocess.TimeoutExpired:
+        pytest.fail("Owned child did not exit within bound", pytrace=False)
+    # Do not echo even unexpected output.
+    assert (not output and not errors) is True
+    assert child.returncode == (-signal.SIGKILL if crash else 0)
+
+
+def writer_backend(admin: psycopg.Connection) -> tuple[int, str, bool] | None:
+    rows = admin.execute(
+        "SELECT pid,state,backend_xid IS NOT NULL FROM pg_stat_activity "
+        "WHERE application_name='ao_run_uow' AND usename='ao_test_writer'"
+    ).fetchall()
+    assert len(rows) <= 1
+    if not rows:
+        return None
+    return rows[0]
+
+
+def wait_writer_gone(admin: psycopg.Connection, pid: int | None) -> None:
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        remaining = writer_backend(admin)
+        old_locks = (
+            admin.execute("SELECT EXISTS(SELECT 1 FROM pg_locks WHERE pid=%s)", (pid,)).fetchone()
+            if pid is not None
+            else (False,)
+        )
+        if remaining is None and old_locks == (False,):
+            return
+        time.sleep(0.025)
+    pytest.fail("Disposable writer connection or locks did not disappear", pytrace=False)
+
+
+def observe_precommit(admin: psycopg.Connection) -> int:
+    session = writer_backend(admin)
+    assert session is not None
+    pid, state, has_xid = session
+    assert state == "idle in transaction" and has_xid is True
+    # Both actual writes acquired RowExclusive locks; no private repo hook.
+    assert admin.execute(
+        "SELECT count(DISTINCT relation) FROM pg_locks WHERE pid=%s AND granted "
+        "AND mode='RowExclusiveLock' AND relation IN "
+        "('agent_office.run'::regclass,'agent_office.run_receipt'::regclass)",
+        (pid,),
+    ).fetchone() == (2,)
+    return pid
+
+
+def assert_crash_state(admin: psycopg.Connection, expected: Run | None, receipt_count: int) -> None:
+    # Independent MVCC read, no row lock or application service blocking on writer.
+    args = (ALICE.value, SPACE_A.value, RUN_A.value)
+    row = admin.execute(
+        "SELECT workflow,deadline,status,revision,fence,evidence_count,"
+        "lease_owner,lease_expires_at "
+        "FROM agent_office.run WHERE principal_id=%s AND space_id=%s AND run_id=%s",
+        args,
+    ).fetchone()
+    receipts = admin.execute(
+        "SELECT operation,workflow,deadline,status,revision,fence,evidence_count "
+        "FROM agent_office.run_receipt WHERE principal_id=%s AND space_id=%s AND run_id=%s "
+        "ORDER BY operation",
+        args,
+    ).fetchall()
+    if expected is None:
+        assert row is None
+        assert receipt_count == 0
+    else:
+        assert row == (
+            expected.workflow.value,
+            expected.deadline,
+            expected.status.value,
+            expected.revision,
+            expected.fence,
+            len(expected.evidence),
+            None if expected.lease is None else expected.lease.owner.value,
+            None if expected.lease is None else expected.lease.expires_at,
+        )
+        original = (
+            "create",
+            expected.workflow.value,
+            expected.deadline,
+            "queued",
+            0,
+            0,
+            0,
+        )
+        if receipt_count == 1:
+            assert receipts == [original]
+        else:
+            assert receipt_count == 2 and expected.status is RunStatus.CANCELED
+            assert receipts == [
+                (
+                    "cancel",
+                    expected.workflow.value,
+                    expected.deadline,
+                    "canceled",
+                    expected.revision,
+                    expected.fence,
+                    len(expected.evidence),
+                ),
+                original,
+            ]
+    assert len(receipts) == receipt_count
+    # All records in this disposable fixture are for the one scoped run.
+    assert admin.execute("SELECT count(*) FROM agent_office.run").fetchone() == (
+        0 if expected is None else 1,
+    )
+    assert admin.execute("SELECT count(*) FROM agent_office.run_receipt").fetchone() == (
+        receipt_count,
+    )
+
+
+@pytest.mark.parametrize(
+    ("operation", "phase"),
+    [
+        ("create", "precommit"),
+        ("create", "postcommit"),
+        ("cancel", "precommit"),
+        ("cancel", "postcommit"),
+    ],
+    ids=["create-precommit", "create-postcommit", "cancel-precommit", "cancel-postcommit"],
+)
+def test_run_process_crash_create_or_cancel(
+    run_db: tuple[psycopg.Connection, str],
+    tmp_path: Path,
+    operation: Literal["create", "cancel"],
+    phase: Literal["precommit", "postcommit"],
+) -> None:
+    """Given a command; When the process dies at a barrier; Then recover exact receipt."""
+    admin, conn = run_db
+    deadline = db_tick(admin) + 120
+    service = DurableRunService(PostgresRunUnitOfWork(conn))
+    before: Run | None = None
+    before_receipts = 0
+    after = Run(SCOPE_A, Workflow.TWO_SPECIALISTS, deadline)
+    after_receipts = 1
+    if operation == "cancel":
+        service.create(SCOPE_A, "ao110-create", Workflow.TWO_SPECIALISTS, deadline)
+        service.claim(SCOPE_A, WORKER, 0, 30)
+        before = service.advance(SCOPE_A, WORKER, 1, 1, RESEARCH)
+        before_receipts = 1
+        after = Run(
+            SCOPE_A, Workflow.TWO_SPECIALISTS, deadline, RunStatus.CANCELED, 3, 1, None, (RESEARCH,)
+        )
+        after_receipts = 2
+    assert_crash_state(admin, before, before_receipts)
+    with run_crash_child(tmp_path / "first", conn, operation, phase, deadline) as child:
+        expect_crash_marker(child, phase.upper())
+        owned_pid = child.pid
+        if phase == "precommit":
+            backend_pid = observe_precommit(admin)
+            assert_crash_state(admin, before, before_receipts)
+        else:
+            backend_pid = None
+            wait_writer_gone(admin, None)
+            assert_crash_state(admin, after, after_receipts)
+        finish_crash_child(child, crash=True)
+    wait_writer_gone(admin, backend_pid)
+    if phase == "precommit":
+        assert_crash_state(admin, before, before_receipts)
+    else:
+        assert_crash_state(admin, after, after_receipts)
+    with run_crash_child(tmp_path / "recovered", conn, operation, "recover", deadline) as recovery:
+        assert recovery.pid != owned_pid
+        expect_crash_marker(recovery, "RECOVERED")
+        finish_crash_child(recovery, crash=False)
+    wait_writer_gone(admin, None)
+    assert_crash_state(admin, after, after_receipts)
+    assert service.read(SCOPE_A) == after
+
+
+def test_run_process_crash_advance_reconciles_read_only(
+    run_db: tuple[psycopg.Connection, str], tmp_path: Path
+) -> None:
+    """Given committed evidence and lost response, recover by fresh read, never retry advance."""
+    admin, conn = run_db
+    deadline = db_tick(admin) + 120
+    service = DurableRunService(PostgresRunUnitOfWork(conn))
+    service.create(SCOPE_A, "ao110-create", Workflow.TWO_SPECIALISTS, deadline)
+    claimed = service.claim(SCOPE_A, WORKER, 0, 30)
+    assert claimed.lease is not None
+    expected = Run(
+        SCOPE_A,
+        Workflow.TWO_SPECIALISTS,
+        deadline,
+        RunStatus.RUNNING,
+        2,
+        1,
+        claimed.lease,
+        (RESEARCH,),
+    )
+    with run_crash_child(
+        tmp_path / "first", conn, "advance", "postcommit", deadline, claimed.lease.expires_at
+    ) as child:
+        expect_crash_marker(child, "POSTCOMMIT")
+        owned_pid = child.pid
+        wait_writer_gone(admin, None)
+        assert_crash_state(admin, expected, 1)
+        finish_crash_child(child, crash=True)
+    with run_crash_child(
+        tmp_path / "recovered", conn, "advance", "recover", deadline, claimed.lease.expires_at
+    ) as recovery:
+        assert recovery.pid != owned_pid
+        expect_crash_marker(recovery, "RECOVERED")
+        finish_crash_child(recovery, crash=False)
+    wait_writer_gone(admin, None)
+    assert_crash_state(admin, expected, 1)
+    assert service.read(SCOPE_A) == expected

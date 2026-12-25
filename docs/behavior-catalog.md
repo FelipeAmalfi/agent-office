@@ -286,3 +286,42 @@ No corte exato, os logs do push develop confirmam [backend-gate](https://github.
 | EO-13/14/15 | Conhecimento ACL pré-ranking/revalidação, provenance/deleção; experiências curadas e proposta de regra sem auto-promoção; revogação/HITL por versão. | AO-015/016 docs/processo, sem RAG/memória/approval de produto. |
 
 AO-017 é somente documental. AO-109/AO-205 são tickets independentes; owners/QA devem estender o catálogo conforme os próprios PRs, não editar arquivos concorrentes nesta alteração. Sem runtime, API/SSE, contrato, infraestrutura, provider, efeito externo ou custo novo. Aceitação de AO-017: revisão de catálogo/links/names e diff documental, checks existentes no SHA atual e revisão independente. RED/GREEN executável AO-017 N/A por não haver mudança de comportamento executável; não N/A para futuras regressões.
+
+## Extensão EO-02 — AO-109 e AO-110
+
+### BDD-EO02-004 — Run transacional PostgreSQL e receipt imutável (AO-109)
+
+- **Proveniência:** [PR #22](https://github.com/FelipeAmalfi/agent-office/pull/22),
+  [BDD/GWT e testes](../backend/docs/evidence/AO-109.md). TDD RED
+  [51861542966](https://github.com/FelipeAmalfi/agent-office/actions/runs/51861542966)
+  no head de scaffold: capability/entrada indisponível observados em PG real;
+  dois testes sem schema não contam como RED comportamental. Expansão QA
+  GREEN sem mudança de produção [51862506114](https://github.com/FelipeAmalfi/agent-office/actions/runs/51862506114),
+  head `085baa55d6e30c6cf96310052b1419ff4a2390fc`: 310 gerais + 46 PG TLS.
+- **Given** membership/grants explícitos e run/receipt no namespace de
+  principal, Space e operação, **When** comandos duplicados/divergentes,
+  CAS/lease, revogação, falha parcial e retomada nova conexão, **Then** estado e
+  receipt atômicos, replay exato, conflito/negação uniformes, fence e prefixo
+  preservados, sem autorização por IDs nem escrita de autoridade pelo writer.
+- **Locators:** `backend/tests/integration/test_postgres.py::test_run_durable_create_read_reopen_receipt`,
+  `::test_run_actual_duplicate_overlap`, `::test_run_actual_mutation_overlap`,
+  `::test_run_reclaim_after_committed_research_preserves_prefix`,
+  `::test_run_command_first_revocation_waits_then_replay_denies`,
+  `::test_run_receipt_insert_failure_rolls_back_row`; matriz completa AO-109.
+  Camada: integração real PG TLS. Processo abrupto não coberto em AO-109.
+
+### BDD-EO02-005 — Processo perdido antes/depois de commit (AO-110)
+
+- **Given** Run sintética persistida ou create autorizado e writer TLS distinto,
+  **When** filho Python é interrompido após writes antes do commit (a,c) ou
+  após commit antes da entrega (b,d), **Then** rollback ou estado commitado é
+  observável por conexão independente; novo processo reexecuta create/cancel
+  mesmo intent, obtém receipt original exato, não duplica row/receipt;
+  cancel mantém evidence prefix e worker tardio é negado. (e) Advance após
+  commit perde resposta: novo processo só lê para reconciliar, sem retry cego.
+- **Locators:** `backend/tests/integration/test_postgres.py::test_run_process_crash_create_or_cancel`
+  e `::test_run_process_crash_advance_reconciles_read_only`. IDs/subcasos,
+  protocolo e evidência em [AO-110](../backend/docs/evidence/AO-110.md).
+  Camada: processos reais distintos + PG TLS descartável, **prova planejada**,
+  não claim de produção/efeito externo exactly-once/crash do próprio DB.
+  TDD sem RED artificial (prova test-only de comportamento existente).
