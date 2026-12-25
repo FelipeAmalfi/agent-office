@@ -17,6 +17,7 @@
 - ID do requisito/tarefa:
 - Spec, ADR e contrato:
 - Resumo e não objetivos:
+- ADR-0018: contexto/ownership, invariantes, ports/adapters/mapeamento/transação, Clean Code; provas aplicáveis e N/A ou exceção ADR previamente aprovada:
 - IDs BDD / Given-When-Then / locators / matriz de falhas (ligar ao [catálogo](../docs/behavior-catalog.md)):
 - QA test-first e TDD: RED significativo, GREEN, refactor/rerun (ou N/A executável justificado para docs/spike):
 
@@ -28,6 +29,7 @@
 - [ ] Testes executados e seus resultados descritos; não executados explicitados
 - [ ] CI aplicável e checks obrigatórios existentes verificados; bloqueios explicitados
 - [ ] Contratos e fronteiras verificados; ambos builds se houver alteração de contrato
+- [ ] Hexagonal + DDD + Clean Code comprovados no diff/locators, sem camadas artificiais/exceção silenciosa
 - [ ] Dados sintéticos, sem segredos ou materiais privados
 - [ ] Segurança, aprovações, idempotência e custos verificados quando aplicáveis
 - [ ] Screenshots/demo se UI; revisão de acessibilidade

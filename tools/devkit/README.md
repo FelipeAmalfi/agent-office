@@ -47,6 +47,8 @@ Refine each only with approved stack ADR, source/license review, specific
 platform and negative-test evidence, and human review. They do not have
 skill files, lock entries, proved coverage or profile selection here.
 
+Mandatory engineering standard: [ADR-0018](../../docs/adr/0018-hexagonal-ddd-clean-code.md), Hexagonal + DDD + Clean Code proportional to the domain/flow. Python skill cites PEPs and actual project lint configuration, not blanket PEP enforcement. Guardian and QA review concrete evidence; no artificial layers for trivial UI/CRUD.
+
 The current bootstrap remains unchanged. Its `--verify` and `--apply`
 can download locked upstream sources, and `--apply` copies to project skill
 directories; neither command is part of AO-018. Existing installations may

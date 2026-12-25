@@ -1,10 +1,32 @@
 # Arquitetura proposta
 
+## Padrão obrigatório de desenvolvimento
+
+Hexagonal Architecture (ports/adapters), Domain-Driven Design (DDD) e Clean Code são obrigatórios por decisão do mantenedor, com aplicação proporcional à responsabilidade. Ver [ADR-0018](adr/0018-hexagonal-ddd-clean-code.md) e [auditoria inicial](architecture-conformance.md). Diagramas abaixo são visão de arquitetura, não certificam implementação completa ou deploy.
+
 ## Decisões, fronteiras e contratos
 
 Monólito modular backend Python/FastAPI; SPA React/TypeScript/Vite separada. Portas/adaptadores para não acoplar o domínio ao runtime, ORM, framework web ou provedor de IA. Persistência proposta PostgreSQL; API versionada REST/OpenAPI + SSE para eventos. Ia e tool calls somente no backend. Workflow durável sob adapter `WorkflowEngine` (LangGraph preferido inicialmente, CrewAI candidato; ADR após teste real de checkpoints, recuperação, HITL, concorrência e custo). Sem provisionar agora.
 
 Domínios: `identity`, `spaces/projects`, `agents/skills`, `chat`, `runs/tasks`, `workflows/routines`, `events/priorities`, `specs/diagrams`, `approvals/policy`, `integrations`, `artifacts/memory`, `usage`. Entidades puras; casos de uso orquestram; adapters implementam ports. Dependências fluem para o domínio, não para o transporte. Modelo e interface de UI nunca autorizam ações diretamente.
+
+## Mapa inicial de contextos
+
+| Contexto conceitual | Ownership e linguagem | Estado/integração |
+|---|---|---|
+| Identity | Principal, issuer/subject verificados, binding | Fronteira JWT e binding em fixture/DB descartável; não login real. Entrega PrincipalId confiável, não autoridade por claim arbitrário. |
+| Spaces / Budget preference | Space, membership, preferência monetária (currency/minor units) | Domínio/porta/leitura PG TLS existentes; budget é preferência read-only/rascunho, não usage/metering. |
+| Run | Run agregado de estado, Task/Evidence, lease, fence/revision, deadline, receipt/idempotência | Domínio/caso de uso/UoW/adapter PG duráveis sintéticos presentes; não execução de especialista, scheduler ou HTTP/SSE. |
+| Policy/grants | Decisão por ação/escopo (membership + grant) | Grant de Run separado; approvals por payload/destino, cotas e política de efeito externo futuras. |
+
+Mapa de ownership para refinamento estratégico DDD, não declaração de
+bounded contexts totalmente validados ou serviços distintos. Identity fornece
+contexto confiável; Spaces fornece membership/escopo; Policy decide operação;
+Run preserva invariantes sob UoW. Exigir contratos e mapeamento nas travessias.
+Knowledge/memory, integrations, usage, specs, agents/workflows e approvals
+são contextos candidatos/fatias futuras; sem módulos vazios por nomenclatura.
+Frontend mantém apresentação, fluxo/estado e portas/gateways proporcionais,
+mapeamento DTO e composição separados. Read-model não é domínio autoritativo.
 
 ## Contexto e containers
 

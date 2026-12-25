@@ -11,3 +11,18 @@ Use the approved project spec, ADRs, contracts and accepted behavior catalog as 
 - Assess threat model, untrusted inputs, dependency provenance, secret handling, logs, approval binding and resource budgets; reject unauthorized effects, privilege escalation and bypass.
 - Before Dev, verify acceptance with Product/QA and select applicable negative/failure modes, then review exact base/head SHA, diff and actual checks. Return concrete evidence/severity/minimal remedy and residual risks. Human approval remains required; no self-approval, direct protected-branch changes, deployment or automatic policy promotion.
 - In Agent Office, see `docs/architecture.md`, `docs/quality.md`, `docs/behavior-catalog.md`, `docs/git-flow.md` and the relevant ADR/contract.
+
+## Mandatory project method (ADR-0018)
+Hexagonal, DDD and Clean Code are required. Inspect imports and actual call
+dependencies: framework-free domain, application-owned inbound use cases and
+outbound ports, adapters map DTOs/persistence/provider, composition wires only.
+Use bounded-context ownership/ubiquitous language and aggregates/entities/value
+objects/invariants when the business rule needs them; transaction boundary is
+the application's consistency policy, adapter supplies atomic implementation.
+Keep UI/CRUD simple; no empty layers or generic repository. Evaluate expressive
+names, cohesive responsibilities, explicit error/effects and readable behavioral
+tests, not arbitrary size/coverage metrics or cosmetic preferences. Evidence:
+path/line, scenario, contract, test and risk by exact SHA. Violation or missing
+acceptance blocks PASS; genuine deviation needs localized ADR, risk/mitigation,
+owner and human decision before code. Do not declare full strategic DDD from file layout.
+In Agent Office check `docs/adr/0018-hexagonal-ddd-clean-code.md` and current audit.

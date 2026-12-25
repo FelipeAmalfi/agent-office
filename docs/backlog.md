@@ -47,3 +47,14 @@ Preserva os tickets Ready atuais e as dependências EO-01/EO-11/S1. Não há tar
 ### Dogfood documental AO-016 (EO-14)
 
 Primeiro [ledger versionado de lições](engineering-lessons.md): captura curada de experiências públicas/sintéticas de PR/Judge, classificação de causa e lacuna, correção/evidência por SHA e checklist de prevenção proposto. Não implementar RAG, coleta automática, alteração de regras/gates ou runtime agora. Futuro EO-14 pode usar esse formato sob escopo, consentimento/retention e revisão; não amplia o Sprint 1.
+
+
+## Conformidade arquitetural (AO-018 / EO-12)
+
+[ADR-0018](adr/0018-hexagonal-ddd-clean-code.md) obrigatório. [Auditoria inicial](architecture-conformance.md) identifica fronteira de sessão frontend diretamente ligada ao cliente HTTP e lacunas no enforcement de imports. Refinar recortes separados, QA-first, antes de features que dependam desses limites:
+
+- Backend: guard positivo de importação para camadas internas, incluir composition root e módulos externos futuros; negativos sintéticos antes de mudar guard, sem framework novo ou mudar auth/Run.
+- Frontend: porta de leitura Session e injeção na composição; preservar isolamento, aborto, latch 401, headers/erro e testes live/sintéticos. Depois fortalecer fronteira interna por AST com casos proporcionais; sem reorganização massiva.
+- Estratégico DDD: confirmar ownership, linguagem e contratos ao refinar novas stories; separar models/projeções e efeitos. Não gerar microserviços, tabelas, eventos ou interfaces sem regra/invariante.
+
+Planejamento, não implementação ou autorização automática. Guardian/QA definem aceites, coordenador ordena dependências, Felipe decide merge.

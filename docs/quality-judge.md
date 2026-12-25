@@ -14,11 +14,11 @@ invalidam o parecer anterior e exigem reavaliação do diff e testes relevantes.
 
 | Critério | Peso | O que verificar |
 |---|---:|---|
-| Arquitetura e dependências | 25 | Fronteiras, modularidade, ausência de acoplamento não autorizado, lock e origem das dependências |
+| Arquitetura e dependências | 25 | Hexagonal: dependências para dentro, domínio framework-free, ports/adapters/DTO mapping; DDD: contexto, linguagem, aggregate/VO/invariantes e transações proporcionais à regra; lock e origem |
 | Spec e contrato | 20 | Critérios Given/When/Then rastreados a requisito e teste, comportamento, compatibilidade de interfaces, ausência de escopo inventado |
 | Segurança | 20 | Menor privilégio, isolamento, validação, ausência de segredos e efeitos externos indevidos |
 | Testes e confiabilidade | 20 | Evidência reproduzível por cenário e SHA, positivos/negativos/transições, RED significativo → GREEN/refactor/rerun ou N/A justificado, falhas/invariantes, camada e comportamento no entrypoint real |
-| Manutenibilidade | 10 | Legibilidade, tipos, simplicidade, documentação e mudanças localizadas |
+| Manutenibilidade | 10 | Clean Code: nomes expressivos, coesão, responsabilidade, tipos/fluxo explícitos e simples, erros seguros e testes legíveis; sem abstração gratuita/métrica arbitrária |
 | Observabilidade e custo | 5 | Sinais operacionais adequados, ausência de exposição de dados, limites de uso e custo quando aplicáveis |
 
 Cada critério aplicável recebe nota de 0 a 100 e justificativa verificável.
@@ -26,7 +26,7 @@ O resultado é a média ponderada dos critérios aplicáveis. Se um critério
 não for aplicável à fatia, registre N/A e justificativa; redistribua o peso
 proporcionalmente entre os restantes (divida pela soma dos pesos aplicáveis).
 Critério relevante sem evidência não é N/A: marque a lacuna e não simule
-aprovação. Um score não substitui análise de severidade.
+aprovação. Um score não substitui análise de severidade. [ADR-0018](adr/0018-hexagonal-ddd-clean-code.md) é obrigatório proporcionalmente ao recorte. Verificar path/linha, negativos/invariantes e exceções ADR aprovadas antes do código. Violação objetiva ou aceite faltante impede PASS; não penalizar CRUD/UI simples por ausência de aggregate artificial nem substituir evidência por preferência cosmética. Pesos permanecem iguais.
 
 ## Veredito
 

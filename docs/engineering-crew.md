@@ -20,6 +20,18 @@ O executor pode variar por tarefa, conforme plano, acesso, custo e capacidade. A
 
 Scrum leve: planning define objetivo, pequena fatia, aceite, dependências e responsável; daily assíncrono (feito/próximo/bloqueio/PR); refinement atualiza spec e critérios; review mostra demo e evidências; retro alimenta backlog e mudanças de skills via PR. Cadência de sprint não autoriza gastos ou produção. Sprints têm capacidade a aprender, não prazo inventado.
 
+## Padrão técnico obrigatório
+
+[ADR-0018](adr/0018-hexagonal-ddd-clean-code.md): Hexagonal + DDD + Clean Code.
+Product nomeia contexto/ownership e regra/invariantes; Guardian revisa
+dependências, portas, adapters e transação antes de Dev. QA inclui GWT de
+fronteira, mapeamento, transições e efeitos/negações; no head exato Guardian
+e AppSec verificam diff/riscos, Judge aplica rubrica com provas.
+Ausência de camadas artificiais em CRUD/UI simples não é violação; exceção
+real exige ADR localizado e decisão humana antes de implementação.
+Lacunas legadas ficam no backlog para refactors isolados, antes de features
+que dependam da fronteira ainda não saneada.
+
 ## Macro loop
 
 ```mermaid

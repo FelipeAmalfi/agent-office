@@ -12,3 +12,13 @@ Apply TypeScript core and Guardian; implement the approved user journey and desi
 - Verify strict lint/typecheck, Vitest, production build and actual Playwright desktop/mobile where relevant. Distinguish synthetic HTTP fixture and disposable real browser→service→DB; use current CI and BDD/TDD. Validate no fake fixture marker in production and no unintended request/storage/effect. No deployment or paid request implicit.
 
 In Agent Office follow `frontend/README.md`, contract/ADR and independent frontend CI.
+
+## Required design boundary
+Hexagonal + DDD + Clean Code: feature-owned ports and application/state flow
+where I/O/rules require, adapters map transport DTO to typed feature model,
+composition injects concrete gateway rather than controller importing
+HTTP client. Presentation/read-model is not authoritative domain; keep
+components/CRUD simple, don't recreate React or force aggregate/value object
+patterns without real rules. Names reflect user/domain language, responsibilities
+cohesive, errors/effects explicit, readable BDD/TDD tests. Use ADR-0018, not
+cosmetic metrics. Backend remains authority; no new endpoint or login inferred.

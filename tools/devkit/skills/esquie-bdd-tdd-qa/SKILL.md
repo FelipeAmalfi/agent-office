@@ -11,3 +11,15 @@ Before Dev changes behavior, co-design with Product and Guardian:
 - Independent QA on final SHA validates requirement → scenario → locator → evidence, scope and machine results; record commands, counts, environment, failures, limitations, non-executed checks and head/base. Tests passing is not full coverage or safety. Use no real private data, live external effects or credential dumps. Missing required proof blocks.
 
 In Agent Office use `docs/behavior-catalog.md`, `docs/quality.md`, `docs/quality-judge.md` and `docs/engineering-lessons.md`.
+
+## Architecture acceptance
+Given changed domain/application boundary, when inspecting imports/calls
+and tests, then rules are framework-free, ports/adapters point inward and
+DTOs map at boundaries. Given mutation, when case runs, then aggregate/value
+object enforces invariants and scoped identity/transaction/effects are explicit.
+Given a diff, when reviewing, then names/cohesion/typed safe errors and
+behavioral tests support Clean Code; reject objective missed acceptance, not
+a function-length/formatting preference. N/A justified for simple UI/CRUD and
+docs-only; any real exception needs approved ADR before code. Preserve
+existing negative fixtures and document guard limitations, never simulate
+full DDD compliance or execution. See `docs/adr/0018-hexagonal-ddd-clean-code.md`.

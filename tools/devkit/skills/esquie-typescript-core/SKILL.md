@@ -11,3 +11,12 @@ description: Use on TypeScript implementation or review for strict types, runtim
 - Keep frontend and backend builds separate; no import of backend implementation/secret. Contract is the only shared interface.
 
 Match approved stack conventions; this skill does not determine framework or permission, and no tool execution is implicit.
+
+## Required design boundary
+Hexagonal + DDD + Clean Code proportional to feature: use domain language,
+typed value objects/discriminants where invariants matter; application/feature
+owns read/action port, adapter translates unknown DTO and provider/output.
+Keep business rules out of UI/HTTP implementation, don't force aggregates into
+simple view models or CRUD. Use intention-revealing names, cohesive functions,
+explicit safe errors/effects and readable tests; avoid artificial wrappers
+and arbitrary length/coverage metrics. ADR-0018 applies with evidence-focused review.

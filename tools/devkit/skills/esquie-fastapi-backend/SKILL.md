@@ -12,3 +12,13 @@ Apply Python core and Guardian first; actual OpenAPI and ADR govern paths, DTOs,
 - Verify canonical versus served OpenAPI, malformed input/auth precedence, status/mime/headers, actual ASGI/Uvicorn and contract tests. In Agent Office review `backend/`, `contracts/openapi.yaml`, relevant ADRs and independent backend CI; no frontend imports.
 
 Only synthetic fixtures and approved local test processes; no provider, credential provisioning or external side effects.
+
+## Required design boundary
+Hexagonal + DDD + Clean Code: FastAPI/Pydantic/driver types stop at adapters,
+domain uses pure model/invariants, application exposes use cases and owns
+outbound ports and transaction/authorization/effect policy. Map DTOs/rows via
+explicit adapters rather than reuse transport schema as aggregate. Use
+ubiquitous context language; rich entity/VO/aggregate only where rule requires,
+simple projection for read-only CRUD. Clear names, cohesive functions,
+specific safe errors and behavioral tests; no empty generic layer. Review
+evidence by SHA, ADR-0018 exception only before code with human decision.
