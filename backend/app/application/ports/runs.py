@@ -1,5 +1,6 @@
 """Pure application-owned ports; no adapter, storage or clock implementation."""
 
+from contextlib import AbstractContextManager
 from enum import StrEnum
 from typing import Protocol
 
@@ -51,3 +52,15 @@ class RunRepository(Protocol):
     def cancel_once(
         self, scope: RunScope, key: str, intent: str, revision: int, candidate: Run
     ) -> Run: ...
+
+
+class RunTransaction(RunRepository, RunAuthorization, RunClock, Protocol):
+    """A single scope-bound transaction owns authority, row locks, and time."""
+
+
+class RunUnitOfWork(Protocol):
+    """One complete command per transaction; no detached transaction ports."""
+
+    def transaction(
+        self, scope: RunScope, permission: RunPermission
+    ) -> AbstractContextManager[RunTransaction]: ...
