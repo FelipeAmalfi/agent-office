@@ -21,7 +21,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install hash-pinned CI-only libraries
-        run: python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
+        run: |
+          python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
       - name: Fetch immutable dated OpenAPI schema and check digest
         run: |
           curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --retry 2 --max-time 60 --output "$RUNNER_TEMP/oas-schema.json" https://spec.openapis.org/oas/3.1/schema/2025-09-15
@@ -39,7 +40,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install hash-pinned CI-only libraries
-        run: python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
+        run: |
+          python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
       - name: Deterministic guardrail tests
         run: python -B -m unittest discover -s tools/ci -p 'test_*.py' -v
       - name: Python architecture boundaries and independent manifests
@@ -65,7 +67,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install hash-pinned CI-only libraries
-        run: python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
+        run: |
+          python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
       - name: Sensitive paths, privacy patterns, and CI policy
         run: python -B tools/ci/guardrails.py security
       - name: Verify Gitleaks CLI and scan snapshot and full reachable history (redacted)
@@ -99,7 +102,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install hash-pinned CI-only libraries
-        run: python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
+        run: |
+          python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
       - name: Validate manifests, lockfiles, approved registries and artifact integrity
         run: python -B tools/ci/guardrails.py dependencies
       - name: Verify OSV Scanner and scan pinned lockfiles (fail closed)
@@ -135,6 +139,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install hash-pinned CI-only libraries
-        run: python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
+        run: |
+          python -m pip --isolated install --require-hashes --only-binary=:all: --index-url https://pypi.org/simple -r tools/ci/requirements.txt
       - name: Validate PR branch category and destination
         run: python -B tools/ci/guardrails.py git-flow
