@@ -49,9 +49,9 @@ flowchart LR
   H["Pessoa"] --> UI["Frontend SPA"]
   UI -->|"HTTPS + JWT de acesso"| G["Gateway/API lógica"]
   G -->|"Privado, mTLS ou credencial de serviço"| I["Identity privado"]
-  I -->|"Principal verificado, canal autenticado"| G
+  I -->|"Prova de usuário assinada para Authority"| G
   I --> Idb[("Identity binding / role limitada")]
-  G -->|"Principal em contexto confiável"| A["Workspace / Execution Authority"]
+  G -->|"Identidade de workload + prova de usuário"| A["Workspace / Execution Authority"]
   A --> T[("Workspace, grants, Run, receipts, outbox")]
   D["Dispatcher privado"] -->|"Porta de outbox autorizada"| A
   D -->|"MessageBus publish"| Q[("PGMQ candidata")]
@@ -104,12 +104,29 @@ consiga preservar suas garantias com novo ADR e testes reais.
 - Serviço Identity privado autentica a chamada de serviço *e* a identidade
   do usuário; comunicação TLS verificada, idealmente mTLS ou identidade
   de workload com credencial assinada curta, audience exata, rotação,
-  replay controlado e allowlist de operação. Não aceitar header
-  `X-Principal` vindo do navegador. Principal retorna pelo canal autenticado
-  e é mapeado para valor interno. Se for necessária asserção delegada,
-  desenhar contrato assinado curto com audience/escopo/operation/expiry,
-  não JWT de usuário copiado para múltiplos serviços. Indisponibilidade
-  do Identity é falha fechada, sem cache de grant ou fallback.
+  replay controlado e allowlist de operação. São duas credenciais e
+  decisões distintas: a identidade autenticada do workload identifica
+  o emissor da chamada, não o ator final e não autoriza escolher um
+  Principal arbitrário. Não aceitar header `X-Principal` ou ID declarado
+  pelo navegador ou mesmo por gateway com credencial de serviço válida.
+- Antes de separar Identity/Authority (R1), o contrato obrigatório de
+  proveniência autenticada do usuário deve ser definido e provado.
+  Proposta: Identity após verificar JWT e binding ativo emite asserção
+  curta assinada por chave confiável distinta, que Authority verifica
+  independentemente: tipo/issuer/algoritmo/chave allowlist, PrincipalId,
+  destinatário/audience Authority exato, workload delegado vinculado ao
+  canal autenticado, operação/ação, escopo canônico (Space/Run quando
+  aplicável), intent/fingerprint, prazo/expiração e nonce/controle de
+  replay. Reuso de nonce ou divergência de caller, intent, ação, escopo,
+  audience ou validade nega antes de consultar dados/mutar; retry de
+  comando exige nova autenticação e novo nonce ou protocolo de replay
+  explicitamente provado, sem dispensar grant/receipt da Authority.
+  Alternativa só com canal de confiança equivalente, documentando quem
+  pode atestar o usuário e como Authority valida independentemente essa
+  proveniência, incluindo spoof/replay/audience negativos. Não copiar JWT
+  de usuário a toda a rede ou fila; a asserção não é grant. Sem contrato
+  provado, manter Identity junto à Authority. Indisponibilidade do Identity
+  é falha fechada, sem cache de grant ou fallback.
 - Authority verifica membership ativa, grant específico e namespace
   exato em cada operação/receipt/lease; nenhum evento, credencial
   de serviço ou ID prova acesso a um Run. Leitura usa projeção escopada;
@@ -128,7 +145,7 @@ consiga preservar suas garantias com novo ADR e testes reais.
 ### Execução privada
 
 Worker autenticado recebe envelope sem JWT ou dado de domínio bruto.
-Contexto confiável assinado/armazenado pela Authority vincula job a
+Contexto de trabalho emitido/armazenado pela Authority após validar proveniência do usuário e autenticar o workload vincula job a
 principal, Space, Run, version, operação, prazo e capacidade de worker;
 IDs do envelope só são referências, nunca parâmetros que autorizem
 impersonação arbitrária. Authority revalida ator/escopo e grants atuais
@@ -217,7 +234,7 @@ sequenceDiagram
   D->>Q: Publish eventId estável
   Q-->>D: Confirmação de enqueue
   D->>A: Marcar envio do outbox (pode repetir)
-  W->>Q: Receive e receipt/visibility handle
+  W->>Q: Receive e handle de entrega com fence próprio
   W->>A: Validar job e claim esperado
   A-->>W: Fence/revision/deadline ou negação
   W->>W: Etapa limitada / resultado mínimo
@@ -225,7 +242,7 @@ sequenceDiagram
   A->>DB: Reautorizar e persistir resultado
   DB-->>A: Commit
   A-->>W: Resultado confirmado / reconciliação
-  W->>Q: ACK só após estado durável ou disposição terminal
+  W->>Q: ACK protegido após disposição durável exata e fence/owner atual
 ```
 
 - **Outbox:** inserir intent de publicação na mesma transação da mutação
@@ -245,6 +262,31 @@ sequenceDiagram
   consumo. Se não houver operação repetível, parar/reconciliar, não
   inventar exactly-once. Um ACK nunca significa que o efeito externo
   foi autorizado ou concluído sem prova.
+- **Disposição da entrega e proteção contra ACK/release tardio:**
+  [PGMQ](https://supabase.com/docs/guides/queues/pgmq) oferece delete/archive
+  por queue_name e msg_id; a mudança do visibility timeout com set_vt
+  também usa esses IDs, não uma geração de entrega independente.
+  Portanto, receber msg_id/read_ct não confere direito para ACK após
+  perder visibilidade. Adapter/broker facade precisa de ticket/fence
+  durável próprio por entrega, ligado a consumer/owner, evento, job,
+  namespace, intent, lease e estado da entrega. ACK só após disposição
+  durável confirmada desse exato evento/job (não apenas Run terminal),
+  com lease/owner/fence atuais validados, ou reconciliação idempotente
+  de prova terminal durável do mesmo evento/intent, sem trabalho
+  pendente mais novo. Retry, release, renew/alterar visibilidade e
+  archive/quarantine também exigem geração atual; nunca permitir
+  set_vt/delete/archive tardio de entrega já substituída. A proteção
+  deve ser atômica com a mutação da fila ou por mecanismo equivalente
+  demonstrado contra corrida; não basta checar fence e depois chamar
+  PGMQ sem proteção. Provar no mesmo PostgreSQL/facade com transação/
+  lock condicional onde possível, worker sem funções PGMQ de mutação
+  diretas. Caso não seja possível garantir a condição, não remover
+  nem liberar mensagem não terminal: deixar expirar e reconciliar,
+  ou rejeitar o adapter. Teste R3/M4: A recebe, expira, B recebe a
+  mesma mensagem enquanto trabalho pendente; ACK/release de A não
+  apaga, arquiva ou altera a visibilidade do trabalho de B. Só B
+  com fence atual e disposição exata ou prova terminal idempotente
+  pode finalizar; repetir também crash depois do commit antes do ACK.
 - **Erro/redo:** erro operacional transitório -> retry limitado com
   backoff/jitter e deadline global, sem chamada paga repetida
   automaticamente; lock/lease perdido, grant revogado, cancelamento,
@@ -255,7 +297,8 @@ sequenceDiagram
   orçamento, não repostagem indiscriminada. Não armazenar conteúdo
   sensível em logs/DLQ.
 - **Concorrência:** visibility timeout controla entrega, não autoridade.
-  Lease durável do Run e fences impedem worker antigo de gravar após
+  Lease durável do Run e fence da entrega da fila têm responsabilidades distintas.
+  O fence do Run impede worker antigo de gravar após
   novo claim. Dois workers podem ver a mesma mensagem; estado final,
   revisão e receipts impedem replay lógico quando suportado. Não
   depender de ordem global/FIFO; versões/revisões e leitura de autoridade.
@@ -360,10 +403,10 @@ custos publicados imutáveis. Nenhuma credencial ou billing criado.
 | Ordem | Fatia proposta | Gate antes de seguir |
 |---|---|---|
 | R0 | Concluir refactors dos contextos e design system/migração | Auditoria real, PRs humanos, paridade comportamental frontend/backend; retomada de features explícita |
-| R1 | ADR/contrato interno de Identity + Authority, sem distribuição ainda | Tipos/DTO fechados, limites, autenticação/delegação/revogação definidos, fixtures negativas; não separar grants/Run |
+| R1 | ADR/contrato interno de Identity + Authority, sem distribuição ainda | Tipos/DTO fechados, workload auth separado de proveniência autenticada do usuário verificada na Authority (audience/action/scope/expiry/nonce), revogação e fixtures negativas; não separar grants/Run |
 | R2 | Compose local, gateway + Identity privado candidato, Authority um processo/DB | Rede privada, TLS/service identity, DB roles correspondentes, health/readiness, falha do Identity/replica, nenhuma autorização enfraquecida |
-| R3 | Outbox + porta MessageBus e adapter PGMQ sintético | Prova PostgreSQL TLS/logged queue local, publicação após commit, crash publish/mark, duplicatas/visibilidade/ACK/quarentena, autorização fora da fila |
-| R4 | Worker sintético privado e API interna de comandos | Dois processos/contendores, claim/fence, prazo, grant/revoke, cancelamento, replay/receipt e efeito ambíguo tratado; sem credencial writer e sem LLM |
+| R3 | Outbox + porta MessageBus e adapter PGMQ sintético | Prova PostgreSQL TLS/logged queue local, publicação após commit, crash publish/mark, duplicatas/visibilidade, ACK/release tardio após nova entrega não remove trabalho pendente, quarentena, autorização fora da fila |
+| R4 | Worker sintético privado e API interna de comandos | Dois processos/contendores, claim/fence Run e entrega, stale ACK/release, prazo, grant/revoke, cancelamento, replay/receipt e efeito ambíguo tratado; sem credencial writer e sem LLM |
 | R5 | Replicação/resiliência e observabilidade local | Gateway failover, perda de worker, atraso/quarentena/backpressure, métricas P95/P99 e custo simulado; sem promessa de SLO anterior à medição |
 | R6 | Avaliação de runtime/hosting e orçamento | Medir Python/adapter, limites Vercel/Supabase e alternativa; aprovação explícita de custo/provedor/infra, ADR e checklist segurança/rollback antes de qualquer deploy |
 | R7 | Nova separação só quando houver evidência | Boundary/ownership, contrato versionado, compatibilidade, transação/isolamento preservados, CI/deploy independente; rollback demonstrado |
@@ -384,16 +427,16 @@ humana de PR/release e deploy separado. Nenhuma política de merge muda.
 
 | ID | Given / When / Then | Evidência exigida |
 |---|---|---|
-| M1 | JWT inválido/claims forjadas/Identity indisponível; gateway chama privado; acesso negado/503 sanitizado, sem fallback ou row retornada | Contrato HTTP, TLS real local, serviço identity fixture e falha injetada |
+| M1 | JWT inválido, claims/Principal forjados com workload válido, asserção ausente, spoof de caller/recipient/audience/action/scope, nonce reutilizado ou vencido/Identity indisponível; gateway chama privado; negação/503 sanitizada antes de qualquer row/mutação | Contrato HTTP, TLS real local, serviço identity fixture, delegação validada e falha injetada |
 | M2 | Token válido mas grant revogado antes da transação / concorrendo; worker tenta claim/advance/replay; nega/conflict conforme snapshot/lock e nenhuma mutação indevida | PG TLS real, duas transações, revogação ordenada, receipt e revisão |
 | M3 | Outbox criada junto de comando; rollback/commit e crash após publish antes de mark; sem evento de rollback, retry eventId estável, duplicata tolerada | PG/PGMQ real, processos independentes, verificação banco/fila/inbox |
-| M4 | Worker tira mensagem e perde lease antes de ACK; redelivery e novo worker; só fence válido muta, sem execução lógica duplicada onde receipt existe | Dois workers, visibility timeout, DB clock, stale fence e recuperação |
+| M4 | A recebe, perde lease/visibility, B recebe a mesma mensagem com trabalho pendente; A tenta ACK, release e archive tardios; nega sem remover/alterar entrega de B; só disposição durável exata com fence atual ou prova terminal idempotente permite ACK | Duas redeliveries concorrentes em PG/PGMQ real, clock DB, stale fence de Run e fila; B conclui, ACK/reconciliação, crash pós-commit |
 | M5 | Resposta perdida após commit ou efeito externo ambíguo; retry; leitura/reconciliação, recibo quando aplicável, sem retry cego | Crash injection antes/depois commit, prova de não duplicação interna e caso externo sintético que para |
 | M6 | Envelope desconhecido, malformado, enorme, vencido, escopo errado; consume; nenhuma ação, motivo sanitizado e DLQ limitada | Parser/contrato, fila real, logs/retention e no PII/secret |
 | M7 | Duas réplicas API e worker A/B; parada de uma e backlog; rota saudável, timeout bounded, autoridade persistente, parada graceful e retomada | Compose, process/health/readiness, duas conexões e métricas reais |
 | M8 | Quota e deadline alcançados, retry repetido; execução; backpressure/interrupção, sem cobrança/efeito não aprovado | Contadores de custo sintético, limite concurrency/attempts, cancel |
 | M9 | Dep versão N e N+1, evento desconhecido ou serviço desatualizado; rollout/rollback; compatibilidade conhecida preservada e desconhecido falha fechado | Contratos versionados, replay controlado, CI por serviço e integração |
-| M10 | Worker/gateway tenta tabela/role alheia, acesso cross-Space ou credencial inválida; falha antes de leitura/mutação | PG grants reais, rede privada/service auth, testes negativos por função |
+| M10 | Worker/gateway com identidade de workload válida tenta apresentar outro Principal por header, asserção audience/action/scope divergente, nonce replay, tabela/role alheia ou cross-Space; falha antes de leitura/mutação | PG grants reais, rede privada, service auth separada da prova de ator e testes negativos por função |
 
 Definir baseline e P95/P99 (latência gateway/identity/authority, tempo
 de claim/step, fila/age, taxa de retry/lease expiry/DLQ, número de

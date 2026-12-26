@@ -28,7 +28,11 @@ mensageria, replicação e baixo custo, sem perder os controles já comprovados.
    uma responsabilidade de domínio não exige um serviço separado por entidade.
 2. **Separar Identity** como primeira candidata a serviço privado, após provar
    autenticação entre serviços, comportamento de indisponibilidade e revogação.
-   Gateway não transforma claims, IDs ou cabeçalhos do cliente em autoridade.
+   Autenticação da identidade de serviço não é delegação de usuário:
+   Authority exige prova autenticada e verificável da identidade final,
+   delimitada a destinatário/audience, ação, escopo, prazo e nonce/replay
+   (ou canal de confiança equivalente definido e provado). Gateway não
+   pode transformar claims, IDs ou cabeçalhos do cliente em autoridade.
 3. **Preservar Workspace/Execution Authority como uma fronteira transacional.**
    Membership/grants, Run, lease/fence, revisão e receipts são verificados
    junto à mutação na autoridade local usando o UoW. Não separar suas
@@ -41,7 +45,12 @@ mensageria, replicação e baixo custo, sem perder os controles já comprovados.
 5. **Mensageria por porta própria `MessageBus`** com adapter a ser provado.
    Primeira candidata: Supabase Queues (PGMQ/PostgreSQL), adequada ao banco
    previsto e à redução de componentes. Publicação durável via outbox,
-   consumo idempotente/inbox/receipts, retry limitado e quarentena. Nada de
+   consumo idempotente/inbox/receipts, retry limitado e quarentena. PGMQ
+   não oferece geração de entrega na assinatura de delete/archive/set_vt:
+   o adapter deve impedir ACK/release tardio de trabalho pendente por
+   fence/owner atual e disposição durável do job exato, protegendo a
+   decisão e mutação da fila de corrida; somente prova terminal durável
+   idempotente do mesmo evento permite reconciliar ACK perdido. Nada de
    promessa de efeitos externos exactly-once. Vercel Queues é alternativa,
    não uma dependência ou escolha simultânea.
 6. **Infraestrutura inicial em avaliação**: Vercel para frontend e gateway/API
