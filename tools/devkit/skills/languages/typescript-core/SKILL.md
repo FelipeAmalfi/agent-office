@@ -1,5 +1,5 @@
 ---
-name: esquie-typescript-core
+name: typescript-core
 description: Use on TypeScript implementation or review for strict types, runtime decoding, deterministic state, scoped async behavior and locked build gates.
 ---
 # TypeScript engineering

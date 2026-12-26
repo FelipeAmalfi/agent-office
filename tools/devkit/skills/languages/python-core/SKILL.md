@@ -1,5 +1,5 @@
 ---
-name: esquie-python-core
+name: python-core
 description: Use on authorized Python implementation and review for typed domain logic, deterministic tests, error boundaries, and reproducible locked tooling.
 ---
 # Python engineering

@@ -1,5 +1,5 @@
 ---
-name: esquie-architecture-guardian
+name: architecture-guardian
 description: Use before implementation and on exact-head architecture review to verify modular boundaries, contracts, data ownership and operational safety.
 ---
 # Architecture guard

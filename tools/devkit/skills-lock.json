@@ -301,45 +301,52 @@
   ],
   "project": [
     {
-      "name": "esquie-architecture-guardian",
+      "name": "architecture-guardian",
+      "path": "core/architecture-guardian",
       "sha256": {
-        "SKILL.md": "3807bfb93695170605ed973196db8422b63701e79e94d12e124d34d1822fe784"
+        "SKILL.md": "2c71d66d8d163eda43ea85033d922f11cf6cc505753a3d35efc4c4a773f397d9"
       }
     },
     {
-      "name": "esquie-bdd-tdd-qa",
+      "name": "bdd-tdd-qa",
+      "path": "core/bdd-tdd-qa",
       "sha256": {
-        "SKILL.md": "05fb72b8ccaaa159c1b906e6a467a09bd93b18de64a03976fde72401f538b41c"
+        "SKILL.md": "c740ee076915ef8b38fa038c786453aad45ad6d9182d9bd86c89979ff9ef0d23"
       }
     },
     {
-      "name": "esquie-engineering-loop",
+      "name": "engineering-loop",
+      "path": "core/engineering-loop",
       "sha256": {
-        "SKILL.md": "d16f8c6bbbb1b27b7bb420aa85169687ca4f357f89d0e4881a3d5bb152b4a041"
+        "SKILL.md": "a3e7ec50877286ae44ec211c19a0fb569e81f2273173aff1015bf72be1441dcd"
       }
     },
     {
-      "name": "esquie-python-core",
+      "name": "python-core",
+      "path": "languages/python-core",
       "sha256": {
-        "SKILL.md": "b8cea82a611ee3611841ed90bf48b2e11b27f5dbaa5f7fa7b69ae7b5b123cbfb"
+        "SKILL.md": "06d236aa84f38afd51a8639a5d06c45050f422296e0f23dfcce8f97217fc150d"
       }
     },
     {
-      "name": "esquie-fastapi-backend",
+      "name": "fastapi-backend",
+      "path": "backend/fastapi",
       "sha256": {
-        "SKILL.md": "b1e013014e45afba1e11c3408da163569e11f2baf61703a78525b9ec5db05e72"
+        "SKILL.md": "b8847fedef44bbd75d9e42f29c2ebb8d302d621d9f9f995e8604a6d664aca8c1"
       }
     },
     {
-      "name": "esquie-typescript-core",
+      "name": "typescript-core",
+      "path": "languages/typescript-core",
       "sha256": {
-        "SKILL.md": "b3767935e03c567e69dca6bf54be252e82cd0c13bcc8f103ebebd86a5bb9add7"
+        "SKILL.md": "b3dbaae9aa08ef6e0173ba6b53b18d1fe01a577f8001642b11b8b907347e0fe5"
       }
     },
     {
-      "name": "esquie-react-vite-frontend",
+      "name": "react-vite-frontend",
+      "path": "web/react-vite",
       "sha256": {
-        "SKILL.md": "5ec327e84732945153e4cc473a339ff10c987bf6e8a539fd5f2a323d04186b88"
+        "SKILL.md": "2e3f67706c31b01958e84c1de7d319ce9a34d5d15f8156a854743441b10872c9"
       }
     }
   ]

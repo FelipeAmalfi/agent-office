@@ -1,5 +1,5 @@
 ---
-name: esquie-react-vite-frontend
+name: react-vite-frontend
 description: Use on React/TypeScript/Vite UI, read-model and HTTP client tasks to preserve accessible states, scope and production/demo boundaries.
 ---
 # React and Vite frontend

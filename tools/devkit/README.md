@@ -10,11 +10,21 @@ No third-party scripts are executed; no global configuration is overwritten. The
 
 ## First-party profile catalog (AO-018)
 
-The project-owned, portable guidance lives in [`skills/`](skills).
+The project-owned, portable guidance lives in [`skills/`](skills), grouped by purpose rather than an assistant name. The canonical sources and neutral globally unique client IDs are separate:
 [`project-skills.json`](project-skills.json) is a finite, versioned source catalog
 for the **development crew**, not an Agent Office product-skill registry.
 Choose an explicit approved profile for the assigned ticket; do not infer
 trust, permissions or a stack from file names or model output.
+
+| Grouped source (under `tools/devkit/skills/`) | Neutral client ID |
+|---|---|
+| [`core/architecture-guardian/SKILL.md`](skills/core/architecture-guardian/SKILL.md) | `architecture-guardian` |
+| [`core/bdd-tdd-qa/SKILL.md`](skills/core/bdd-tdd-qa/SKILL.md) | `bdd-tdd-qa` |
+| [`core/engineering-loop/SKILL.md`](skills/core/engineering-loop/SKILL.md) | `engineering-loop` |
+| [`languages/python-core/SKILL.md`](skills/languages/python-core/SKILL.md) | `python-core` |
+| [`backend/fastapi/SKILL.md`](skills/backend/fastapi/SKILL.md) | `fastapi-backend` |
+| [`languages/typescript-core/SKILL.md`](skills/languages/typescript-core/SKILL.md) | `typescript-core` |
+| [`web/react-vite/SKILL.md`](skills/web/react-vite/SKILL.md) | `react-vite-frontend` |
 
 | Profile | Core (ordered) | Language | Framework/platform | Evidence |
 |---|---|---|---|---|
@@ -49,13 +59,23 @@ skill files, lock entries, proved coverage or profile selection here.
 
 Mandatory engineering standard: [ADR-0018](../../docs/adr/0018-hexagonal-ddd-clean-code.md), Hexagonal + DDD + Clean Code proportional to the domain/flow. Python skill cites PEPs and actual project lint configuration, not blanket PEP enforcement. Guardian and QA review concrete evidence; no artificial layers for trivial UI/CRUD.
 
-The current bootstrap remains unchanged. Its `--verify` and `--apply`
-can download locked upstream sources, and `--apply` copies to project skill
-directories; neither command is part of AO-018. Existing installations may
-differ after a source revision; bootstrap refuses different content rather
-than overwriting it. Install/update, discovery/activation in a supported
-client, and evaluation of actual agent results are separate, explicit tasks.
-Use source review and offline command before considering them.
+The first-party project lock has an explicit relative source `path` under
+`tools/devkit/skills/`; catalog paths are repository-relative and the canonical
+mapping is shared by offline verifier and bootstrap. The local resolver rejects
+unreviewed paths/extra groups/links and verifies the hash/frontmatter before
+any download; upstream pinned entries and archive acquisition are unchanged.
+The bootstrap's `--verify`/`--apply` can download upstream sources; neither was
+run for AO-018. The existing client integration projects grouped sources to
+flat `.agents/skills/<neutral-id>/SKILL.md` and
+`.claude/skills/<neutral-id>/SKILL.md` directories (one globally unique ID),
+preserving the established client layout. This does not assert that a client
+cannot discover nested layouts. Actual install, discovery/activation and model
+evaluation remain separate, untested here. The source hierarchy is not copied
+into client directories. Existing differing content or symlink is refused,
+not overwritten; identical content is preserved. Legacy installed prefixed
+directories are not renamed or removed: any migration is a separately
+reviewed manual/authorized action, avoiding duplicate activation. No user
+filesystem, account, repo or product package rename.
 
 Evidence and BDD scenarios: [AO-018](evidence/AO-018.md).
 

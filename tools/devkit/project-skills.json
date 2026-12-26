@@ -2,63 +2,63 @@
   "version": 1,
   "skills": [
     {
-      "id": "esquie-architecture-guardian",
+      "id": "architecture-guardian",
       "family": "core",
       "source": "project",
-      "path": "tools/devkit/skills/esquie-architecture-guardian/SKILL.md",
+      "path": "tools/devkit/skills/core/architecture-guardian/SKILL.md",
       "requires": []
     },
     {
-      "id": "esquie-bdd-tdd-qa",
+      "id": "bdd-tdd-qa",
       "family": "core",
       "source": "project",
-      "path": "tools/devkit/skills/esquie-bdd-tdd-qa/SKILL.md",
+      "path": "tools/devkit/skills/core/bdd-tdd-qa/SKILL.md",
       "requires": []
     },
     {
-      "id": "esquie-engineering-loop",
+      "id": "engineering-loop",
       "family": "core",
       "source": "project",
-      "path": "tools/devkit/skills/esquie-engineering-loop/SKILL.md",
+      "path": "tools/devkit/skills/core/engineering-loop/SKILL.md",
       "requires": [
-        "esquie-architecture-guardian",
-        "esquie-bdd-tdd-qa"
+        "architecture-guardian",
+        "bdd-tdd-qa"
       ]
     },
     {
-      "id": "esquie-python-core",
+      "id": "python-core",
       "family": "language",
       "source": "project",
-      "path": "tools/devkit/skills/esquie-python-core/SKILL.md",
+      "path": "tools/devkit/skills/languages/python-core/SKILL.md",
       "requires": [
-        "esquie-engineering-loop"
+        "engineering-loop"
       ]
     },
     {
-      "id": "esquie-fastapi-backend",
+      "id": "fastapi-backend",
       "family": "framework",
       "source": "project",
-      "path": "tools/devkit/skills/esquie-fastapi-backend/SKILL.md",
+      "path": "tools/devkit/skills/backend/fastapi/SKILL.md",
       "requires": [
-        "esquie-python-core"
+        "python-core"
       ]
     },
     {
-      "id": "esquie-typescript-core",
+      "id": "typescript-core",
       "family": "language",
       "source": "project",
-      "path": "tools/devkit/skills/esquie-typescript-core/SKILL.md",
+      "path": "tools/devkit/skills/languages/typescript-core/SKILL.md",
       "requires": [
-        "esquie-engineering-loop"
+        "engineering-loop"
       ]
     },
     {
-      "id": "esquie-react-vite-frontend",
+      "id": "react-vite-frontend",
       "family": "framework",
       "source": "project",
-      "path": "tools/devkit/skills/esquie-react-vite-frontend/SKILL.md",
+      "path": "tools/devkit/skills/web/react-vite/SKILL.md",
       "requires": [
-        "esquie-typescript-core"
+        "typescript-core"
       ]
     }
   ],
@@ -69,7 +69,7 @@
         "python",
         "fastapi"
       ],
-      "root": "esquie-fastapi-backend",
+      "root": "fastapi-backend",
       "evidence": "backend/pyproject.toml"
     },
     {
@@ -79,7 +79,7 @@
         "react",
         "vite"
       ],
-      "root": "esquie-react-vite-frontend",
+      "root": "react-vite-frontend",
       "evidence": "frontend/package.json"
     }
   ],

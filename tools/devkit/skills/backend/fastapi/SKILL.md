@@ -1,5 +1,5 @@
 ---
-name: esquie-fastapi-backend
+name: fastapi-backend
 description: Use for Python/FastAPI HTTP and persistence tasks where approved contracts, authorization, service adapters and failure behavior need verification.
 ---
 # FastAPI backend

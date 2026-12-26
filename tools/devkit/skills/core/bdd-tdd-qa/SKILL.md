@@ -1,5 +1,5 @@
 ---
-name: esquie-bdd-tdd-qa
+name: bdd-tdd-qa
 description: Use to co-design observable acceptance before code, prepare meaningful synthetic tests, reproduce regressions and independently verify test evidence.
 ---
 # BDD acceptance and TDD evidence

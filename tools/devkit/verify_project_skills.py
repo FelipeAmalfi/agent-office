@@ -5,7 +5,6 @@ model competency. The explicit profile is an input, never inferred from code.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import pathlib
 import re
@@ -13,18 +12,25 @@ import stat
 import sys
 import tomllib
 
+if __package__:
+    from .project_skill_layout import (PROJECT_PATHS, read_project_source,
+                                       validate_project_entries, validate_source_tree)
+else:
+    from project_skill_layout import (PROJECT_PATHS, read_project_source,
+                                      validate_project_entries, validate_source_tree)
+
 CATALOG = "tools/devkit/project-skills.json"
 LOCK = "tools/devkit/skills-lock.json"
 SKILLS_DIR = "tools/devkit/skills"
 MAX_BYTES = 1024 * 1024
 ERROR = "Invalid project skill catalog"
-GUARD = "esquie-architecture-guardian"
-QA = "esquie-bdd-tdd-qa"
-LOOP = "esquie-engineering-loop"
-PYTHON = "esquie-python-core"
-FASTAPI = "esquie-fastapi-backend"
-TS = "esquie-typescript-core"
-REACT = "esquie-react-vite-frontend"
+GUARD = "architecture-guardian"
+QA = "bdd-tdd-qa"
+LOOP = "engineering-loop"
+PYTHON = "python-core"
+FASTAPI = "fastapi-backend"
+TS = "typescript-core"
+REACT = "react-vite-frontend"
 FAMILIES = {
     GUARD: "core", QA: "core", LOOP: "core",
     PYTHON: "language", FASTAPI: "framework", TS: "language", REACT: "framework",
@@ -125,12 +131,11 @@ def ids(records: list, key: str) -> dict:
     return output
 
 
-def check_lock(root: pathlib.Path) -> dict[str, str]:
+def check_lock(root: pathlib.Path) -> dict:
     lock = exact(read_json(root, LOCK), {"version", "upstream", "project"})
     require(type(lock["version"]) is int and lock["version"] == 1)
     upstream = ids(items(lock["upstream"]), "name")
-    project = ids(items(lock["project"]), "name")
-    require(set(project) == set(FAMILIES) and not (project.keys() & upstream.keys()))
+    project = validate_project_entries(items(lock["project"]), upstream.keys())
     # Validate locked upstream metadata only. Never read, download or execute upstream files.
     for entry in upstream.values():
         exact(entry, {"name", "repository", "commit", "path", "sha256"})
@@ -141,30 +146,14 @@ def check_lock(root: pathlib.Path) -> dict[str, str]:
         require(type(hashes) is dict and "SKILL.md" in hashes
                 and all(safe_relative(path) and matches(digest, _SHA)
                         for path, digest in hashes.items()))
-    project_hashes = {}
-    for name, entry in project.items():
-        exact(entry, {"name", "sha256"})
-        hashes = exact(entry["sha256"], {"SKILL.md"})
-        require(matches(hashes["SKILL.md"], _SHA))
-        project_hashes[name] = hashes["SKILL.md"]
-    return project_hashes
+    return project
 
 
-def check_source(root: pathlib.Path, skill: dict, digest: str) -> None:
+def check_source(root: pathlib.Path, skill: dict, entry: dict) -> None:
     name = skill["id"]
-    directory = f"{SKILLS_DIR}/{name}"
-    path = f"{directory}/SKILL.md"
+    path = f"{SKILLS_DIR}/{PROJECT_PATHS[name]}/SKILL.md"
     require(skill["path"] == path and skill["source"] == "project")
-    # Validate canonical path and contents without opening any unlisted file.
-    require({p.name for p in checked_path(root, directory, directory=True).iterdir()}
-            == {"SKILL.md"})
-    data = read_local(root, path)
-    require(hashlib.sha256(data).hexdigest() == digest)
-    lines = data.decode("utf-8").splitlines()
-    require(len(lines) >= 5 and lines[0] == "---" and lines[1] == f"name: {name}"
-            and lines[2].startswith("description: ") and lines[3] == "---"
-            and 0 < len(lines[2][len("description: "):].strip()) <= 300
-            and bool("\n".join(lines[4:]).strip()))
+    read_project_source(root / "tools/devkit", entry, "SKILL.md")
 
 
 def check_graph(skills: dict) -> dict[str, tuple[str, ...]]:
@@ -234,7 +223,7 @@ def validate_catalog(root: pathlib.Path, profile: str) -> tuple[str, ...]:
         for name, entry in skills.items():
             exact(entry, {"id", "family", "source", "path", "requires"})
             require(entry["family"] == FAMILIES[name] and entry["source"] == "project"
-                    and entry["path"] == f"{SKILLS_DIR}/{name}/SKILL.md")
+                    and entry["path"] == f"{SKILLS_DIR}/{PROJECT_PATHS[name]}/SKILL.md")
         for entry in candidates.values():
             exact(entry, {"id", "family", "status"})
             require(entry["family"] in ("mobile", "backend", "web")
@@ -245,11 +234,12 @@ def validate_catalog(root: pathlib.Path, profile: str) -> tuple[str, ...]:
             stack, skill, evidence, expected_order = PROFILE_SPECS[name]
             require(entry["stack"] == stack and entry["root"] == skill
                     and entry["evidence"] == evidence and resolved[skill] == expected_order)
-        hashes = check_lock(root)
-        require({p.name for p in checked_path(root, SKILLS_DIR, directory=True).iterdir()}
-                == set(FAMILIES))
+        entries = check_lock(root)
+        # Validate repo-relative parent directories before allowing shared local layout checks.
+        devkit = checked_path(root, "tools/devkit", directory=True)
+        validate_source_tree(devkit)
         for name, skill in skills.items():
-            check_source(root, skill, hashes[name])
+            check_source(root, skill, entries[name])
         check_evidence(root)
         return resolved[PROFILE_SPECS[profile][1]]
     except (ValueError, TypeError, KeyError, OSError, RecursionError):
