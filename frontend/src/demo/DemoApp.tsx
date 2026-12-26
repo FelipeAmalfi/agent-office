@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Label, LIGHT_THEME, Select, ThemeScope } from '@agent-office/design-system';
 import type { ThemeConfig } from '@agent-office/design-system';
 import { App } from '../app/App';
+import { PlanningPreview } from './planning/PlanningPreview';
 import './demo.css';
 import { demoSessions, parseDemoKey } from './fixtures';
 import { demoRunsFor, demoRunsLabels, parseDemoRunsKey } from './run-fixtures';
@@ -18,6 +19,12 @@ function writeParam(name: string, value: string) {
 
 /** Development-only viewer. Its entry (demo.html) is not an input of the production build. */
 export function DemoApp({ theme = LIGHT_THEME }: { readonly theme?: ThemeConfig }) {
+  const view = new URLSearchParams(window.location.search).getAll('vista');
+  if (view.length === 1 && view[0] === 'whiteboard') return <PlanningPreview theme={theme} />;
+  return <ExistingDemo theme={theme} />;
+}
+
+function ExistingDemo({ theme }: { readonly theme: ThemeConfig }) {
   const [key, setKey] = useState(() => parseDemoKey(readParam('estado')));
   const [runsKey, setRunsKey] = useState(() => parseDemoRunsKey(readParam('execucoes')));
 
