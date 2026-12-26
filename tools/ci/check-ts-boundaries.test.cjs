@@ -186,3 +186,12 @@ for (const [file, source] of [
  ["frontend/src/features/session/application.ts", 'export { rejectionOf } from "./rejected-sessions";'],
  ["frontend/src/app/ConnectedApp.tsx", 'import { createSpaceSession } from "../features/session/space-session";'],
 ]) assert.ok(inspectSource(ts,file,source).length,"expected Stage B public boundary rejection "+source);
+for (const source of [
+  'import { createSpaceSession } from "/src/features/session/space-session";',
+  'import { createSpaceSession } from "/src/features/session/space-session.ts?raw";',
+  'const target = "../features/session/space-session"; const x = import(target);',
+  'const x = import.meta.glob("../features/session/*");',
+  'const name = "space-session"; const x = import(\`../session/\${name}.ts\`);',
+  'const x = require("../features/session/" + suffix);',
+]) assert.ok(inspectSource(ts,"frontend/src/app/ConnectedApp.tsx",source).length,"expected Stage B rooted/computed rejection "+source);
+assert.deepEqual(inspectSource(ts,"frontend/src/app/ConnectedApp.tsx",'import { createSpaceSession } from "/src/features/session/application";'),[]);

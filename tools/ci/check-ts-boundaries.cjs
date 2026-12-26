@@ -92,7 +92,7 @@ function outsideUi(ts, file, node) {
   const typed = /\.(?:ts|tsx|css)$/.test(target) ? target : target + ".ts";
   return !isUiProduction(typed) || /\.(?:test|spec|typecheck)(?:\.|$)/.test(target);
 }
-// AO-026 Stage A only; the remaining feature screens retain explicitly temporary legacy presentation.
+// AO026/AO027 stages A and B; remaining C screens retain explicitly temporary legacy presentation.
 const MIGRATED_VISUAL = new Set([
   "frontend/src/app/App.tsx",
   "frontend/src/features/home/Home.tsx",
@@ -158,6 +158,8 @@ function inspectSource(ts, file, source) {
   const isConnectivity = CONNECTIVITY_MODULES.includes(file);
   const isUi = isUiProduction(file);
   const migrated = MIGRATED_VISUAL.has(file);
+  const externalSessionConsumer = file.startsWith("frontend/src/") && !file.startsWith(SESSION_ROOT) &&
+    !file.startsWith("frontend/src/test/") && !/\.(?:test|spec)\.[^.]+$/.test(file);
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   if (ast.parseDiagnostics.length) errors.push("TypeScript/JavaScript source syntax invalid");
   if (!closedFacade(ts, ast, file)) errors.push("feature facade must expose only its named public entry");
@@ -169,11 +171,12 @@ function inspectSource(ts, file, source) {
   }
   function inspectModule(node) {
     inspectLiteral(node);
-    if (file.startsWith("frontend/src/") && !file.startsWith(SESSION_ROOT) &&
-        !file.startsWith("frontend/src/test/") && !/\.(?:test|spec)\.[^.]+$/.test(file)
-        && node && ts.isStringLiteralLike(node)) {
-      const spec = node.text.replaceAll("\\", "/");
-      const target = spec.startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(file), spec)) : spec;
+    if (externalSessionConsumer && node && ts.isStringLiteralLike(node)) {
+      // The Vite app root is frontend/. Resolve its /src paths and relative imports;
+      // strip Vite query/hash suffixes before checking the explicit facade.
+      const spec = node.text.replaceAll("\\", "/").split(/[?#]/, 1)[0];
+      const target = spec.startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(file), spec))
+        : spec.startsWith("/src/") ? path.posix.normalize("frontend" + spec) : spec;
       if (target.startsWith(SESSION_ROOT) &&
           !SESSION_PUBLIC.has(target.endsWith(".ts") ? target : target+".ts")) errors.push("consumer bypasses public session facade");
     }
@@ -217,7 +220,13 @@ function inspectSource(ts, file, source) {
           (ts.isPropertyAccessExpression(e) && ts.isIdentifier(e.expression) &&
            e.expression.text === "require" && e.name.text === "resolve")) {
         inspectModule(node.arguments[0]);
+        if (externalSessionConsumer && !isInward && !isConnectivity &&
+            (!node.arguments[0] || !ts.isStringLiteralLike(node.arguments[0]))) errors.push("consumer uses unresolved module loading");
         if (isUi) errors.push("UI module uses dynamic module loading");
+      } else if (externalSessionConsumer && ts.isPropertyAccessExpression(e) &&
+        ts.isMetaProperty(e.expression) && e.expression.keywordToken === ts.SyntaxKind.ImportKeyword &&
+        ["glob", "globEager"].includes(e.name.text)) {
+        errors.push("consumer uses Vite glob module loading");
       }
     } else if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "URL") {
       inspectLiteral(node.arguments?.[0]);
