@@ -2,10 +2,10 @@
 
 from dataclasses import dataclass, field
 
-from app.application.ports.spaces import SpaceAccessSnapshot
-from app.domain.budget import BudgetPreference, Currency
-from app.domain.membership import MembershipRole, MembershipStatus, SpaceMembership
-from app.domain.space import Space
+from app.contexts.spaces.application.ports.spaces import SpaceAccessSnapshot
+from app.contexts.spaces.domain.budget import BudgetPreference, Currency
+from app.contexts.spaces.domain.membership import MembershipRole, MembershipStatus, SpaceMembership
+from app.contexts.spaces.domain.space import Space
 from app.shared.infrastructure.postgres.read_transaction import fetch_read_only
 from app.shared.kernel.identifiers import PrincipalId, SpaceId
 

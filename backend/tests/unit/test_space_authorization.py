@@ -3,13 +3,13 @@ from typing import cast
 
 import pytest
 
-from app.application.get_space import GetSpace, SpaceLookupFailed, SpaceUnavailable
-from app.application.ports.spaces import SpaceAccessSnapshot
 from app.contexts.identity.domain.principal import Principal
-from app.domain.authorization import can_read_space
-from app.domain.budget import BudgetPreference, Currency
-from app.domain.membership import MembershipRole, MembershipStatus, SpaceMembership
-from app.domain.space import Space
+from app.contexts.spaces.application.get_space import GetSpace, SpaceLookupFailed, SpaceUnavailable
+from app.contexts.spaces.application.ports.spaces import SpaceAccessSnapshot
+from app.contexts.spaces.domain.authorization import can_read_space
+from app.contexts.spaces.domain.budget import BudgetPreference, Currency
+from app.contexts.spaces.domain.membership import MembershipRole, MembershipStatus, SpaceMembership
+from app.contexts.spaces.domain.space import Space
 from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
 ALICE = PrincipalId.parse("11111111-1111-4111-8111-111111111111")

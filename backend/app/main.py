@@ -8,9 +8,9 @@ from fastapi.openapi.utils import get_openapi
 
 from app.api.health import router as health_router
 from app.api.runs import router as runs_router
-from app.api.spaces import NoSpaceCache
-from app.api.spaces import router as spaces_router
 from app.config import Settings
+from app.contexts.spaces.api.spaces import router as spaces_router
+from app.shared.http.protected_space_cache import NoSpaceCache
 from app.space_composition import load_run_snapshot_service, load_space_services
 
 
