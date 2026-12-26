@@ -1,4 +1,6 @@
-import type { Connection } from '../features/connectivity/useConnection';
+import { Badge, Button, StatusDot } from '@agent-office/design-system';
+import type { Connection } from './useConnection';
+import './connection.css';
 
 const descriptions: Record<Connection, { label: string; detail: string }> = {
   local: { label: 'Modo local', detail: 'A URL da API não foi configurada.' },
@@ -17,18 +19,19 @@ interface ConnectionStatusProps {
 
 export function ConnectionStatus({ status, onRetry }: ConnectionStatusProps) {
   const description = descriptions[status];
+  const tone = status === 'online' ? 'good' : status === 'checking' ? 'accent' : status === 'local' ? 'neutral' : 'bad';
   return (
     <div className="connection">
       <div className="connection__status" role="status" aria-live="polite" aria-atomic="true">
-        <div className={`connection__label connection__label--${status}`}>
-          <span className="connection__dot" aria-hidden="true" />{description.label}
-        </div>
+        <Badge tone={tone} className={`connection__label connection__label--${status}`}>
+          <StatusDot tone={tone} />{description.label}
+        </Badge>
         <p className="connection__detail">{description.detail}</p>
       </div>
       {!['checking', 'local', 'online'].includes(status) && (
-        <button className="text-button" type="button" aria-label="Tentar verificar API novamente" onClick={onRetry}>
+        <Button variant="text" type="button" aria-label="Tentar verificar API novamente" onClick={onRetry}>
           Tentar novamente
-        </button>
+        </Button>
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 export { Button } from './Button';
 export type { ButtonVariant } from './Button';
-export { Panel, PanelHeader, Eyebrow, Badge } from './primitives';
+export { Panel, PanelHeader, Eyebrow, Badge, StatusDot } from './primitives';
 export type { BadgeTone } from './primitives';
 export { Icon } from './Icon';
 export type { IconName, IconSize } from './Icon';

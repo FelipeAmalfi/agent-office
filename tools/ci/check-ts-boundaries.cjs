@@ -45,10 +45,11 @@ function missingInwardModules(names) {
 const HEALTH_PORT = "frontend/src/features/connectivity/health-reader.ts";
 const CONNECTIVITY_CORE = new Map([
   [HEALTH_PORT, []],
+  ["frontend/src/features/connectivity/port.ts", [HEALTH_PORT]],
   ["frontend/src/features/connectivity/useConnection.ts", ["react", HEALTH_PORT]],
 ]);
 const CONNECTIVITY_SCREENS = [
-  "frontend/src/components/ConnectionStatus.tsx",
+  "frontend/src/features/connectivity/ConnectionStatus.tsx",
   "frontend/src/features/connectivity/ConnectionMonitor.tsx",
 ];
 const CONNECTIVITY_MODULES = [...CONNECTIVITY_CORE.keys(), ...CONNECTIVITY_SCREENS];
@@ -87,13 +88,59 @@ function outsideUi(ts, file, node) {
   const typed = /\.(?:ts|tsx|css)$/.test(target) ? target : target + ".ts";
   return !isUiProduction(typed) || /\.(?:test|spec|typecheck)(?:\.|$)/.test(target);
 }
+// AO-026 Stage A only; the remaining feature screens retain explicitly temporary legacy presentation.
+const MIGRATED_VISUAL = new Set([
+  "frontend/src/app/App.tsx",
+  "frontend/src/features/home/Home.tsx",
+  "frontend/src/features/connectivity/ConnectionStatus.tsx",
+  "frontend/src/features/connectivity/ConnectionMonitor.tsx",
+]);
+const FEATURE_FACADES = new Map([
+  ["home","Home"],["connectivity","ConnectionMonitor"],["budget","BudgetPage"],
+  ["chat","ChatPage"],["feed","FeedPage"],["mission-control","MissionControlPage"],["session","SessionPage"],
+].map(([feature,entry]) => ["frontend/src/features/"+feature+"/index.ts",entry]));
+const HEALTH_FACADE = "frontend/src/features/connectivity/port.ts";
+function closedFacade(ts, ast, file) {
+  const name = FEATURE_FACADES.get(file);
+  if (!name && file !== HEALTH_FACADE) return true;
+  if (ast.statements.length !== 1) return false;
+  const declaration = ast.statements[0];
+  if (!ts.isExportDeclaration(declaration) || !declaration.moduleSpecifier ||
+      !ts.isStringLiteral(declaration.moduleSpecifier) || !declaration.exportClause ||
+      !ts.isNamedExports(declaration.exportClause)) return false;
+  const elements = declaration.exportClause.elements;
+  const expected = name ? [name] : ["HealthReader","HealthOutcome"];
+  return declaration.moduleSpecifier.text === (name ? "./"+name : "./health-reader") &&
+    declaration.isTypeOnly === !name && elements.length === expected.length &&
+    elements.every(element => !element.propertyName && !element.isTypeOnly && expected.includes(element.name.text)) &&
+    new Set(elements.map(element=>element.name.text)).size === expected.length;
+}
+const MIGRATED_CSS = new Set([
+  "frontend/src/app/shell.css", "frontend/src/features/home/home.css",
+  "frontend/src/features/connectivity/connection.css",
+]);
+function inspectMigratedCss(source) {
+  const errors = [];
+  const text = source.replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const match of text.matchAll(/(?:^|[;{])\s*([a-z-]+)\s*:\s*([^;}]+)/gi)) {
+    const [, property, value] = match;
+    if (!/^(?:color|background(?:-color)?|border(?:-[a-z-]+)?|font(?:-[a-z-]+)?|line-height|letter-spacing|outline(?:-[a-z-]+)?|box-shadow|(?:margin|padding)(?:-[a-z-]+)?|gap)$/.test(property)) continue;
+    // Structural zero/auto, border styles and viewport scale in a clamp are not visual tokens.
+    const remaining = value.replace(/var\(--ao-ui-[a-z0-9-]+\)/g, " ")
+      .replace(/\b(?:auto|none|solid|transparent|inherit|currentColor|clamp)\b|\b0\b|\b\d+(?:\.\d+)?vw\b|[\s(),]/gi, "");
+    if (remaining) errors.push("migrated visual CSS must consume design-system tokens: " + property);
+  }
+  return errors;
+}
 function inspectSource(ts, file, source) {
   const errors = [];
   const isInward = INWARD_MODULES.includes(file);
   const isConnectivity = CONNECTIVITY_MODULES.includes(file);
   const isUi = isUiProduction(file);
+  const migrated = MIGRATED_VISUAL.has(file);
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   if (ast.parseDiagnostics.length) errors.push("TypeScript/JavaScript source syntax invalid");
+  if (!closedFacade(ts, ast, file)) errors.push("feature facade must expose only its named public entry");
   if (isUi && (ast.referencedFiles.length || ast.typeReferenceDirectives.length || ast.libReferenceDirectives.length)) errors.push("UI module uses reference directive");
   function inspectLiteral(node) {
     if (node && ts.isStringLiteralLike(node) && crosses(file, node.text)) {
@@ -102,6 +149,13 @@ function inspectSource(ts, file, source) {
   }
   function inspectModule(node) {
     inspectLiteral(node);
+    if (migrated && node && ts.isStringLiteralLike(node)) {
+      const value = node.text.replaceAll("\\", "/");
+      const target = value.startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(file), value)) : value;
+      if (/frontend\/src\/components\/(?:Icon|EmptyState)(?:\.[a-z]+)?$/.test(target)) errors.push("migrated view imports legacy visual primitive");
+      if (file === "frontend/src/app/App.tsx" && /^frontend\/src\/features\/[^/]+\/.+/.test(target)
+          && !/frontend\/src\/features\/(?:mission-control\/runs|session\/session)(?:\.ts)?$/.test(target)) errors.push("App must import feature screen facade");
+    }
     if (file.startsWith("frontend/") && node && ts.isStringLiteralLike(node)) {
       const specifier = node.text.replaceAll("\\", "/");
       const relative = specifier.startsWith(".") && path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier)).startsWith("design-system/");
@@ -116,6 +170,10 @@ function inspectSource(ts, file, source) {
     }
   }
   function visit(node) {
+    if (migrated && (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))) {
+      if (ts.isIdentifier(node.tagName) && ["button", "input", "select", "textarea", "svg"].includes(node.tagName.text)) errors.push("migrated view uses legacy native visual control");
+      if (node.attributes.properties.some(prop => ts.isJsxAttribute(prop) && ts.isIdentifier(prop.name) && prop.name.text === "style")) errors.push("migrated view uses inline visual style");
+    }
     if (isUi && ts.isIdentifier(node) && UI_NO_EFFECT_IDENTIFIERS.has(node.text)) errors.push("UI module references forbidden effect/configuration identifier");
     if (ts.isImportDeclaration(node) || (ts.isExportDeclaration(node) && node.moduleSpecifier)) {
       inspectModule(node.moduleSpecifier);
@@ -181,7 +239,7 @@ function safePath(file) {
 
 function run(ts, root) {
   const names = execFileSync("git", ["ls-files", "-z"], { cwd: root }).toString("utf8").split("\0");
-  const relevant = names.filter(file => (file.startsWith("frontend/") || file.startsWith("design-system/")) &&
+  const relevant = names.filter(file => MIGRATED_CSS.has(file) || (file.startsWith("frontend/") || file.startsWith("design-system/")) &&
     (/\.(?:[cm]?js|jsx|ts|tsx|[cm]ts)$/.test(file) || /(?:^|\/)tsconfig(?:\.[^.]+)?\.json$/.test(file)));
   let count = 0;
   for (const file of relevant) {
@@ -193,7 +251,7 @@ function run(ts, root) {
       continue;
     }
     const text = fs.readFileSync(full, "utf8");
-    const errors = file.endsWith(".json") ? inspectConfig(ts, file, text) : inspectSource(ts, file, text);
+    const errors = MIGRATED_CSS.has(file) ? inspectMigratedCss(text) : file.endsWith(".json") ? inspectConfig(ts, file, text) : inspectSource(ts, file, text);
     for (const error of errors) {
       console.error("FAIL", safePath(file), error);
       count++;
@@ -201,6 +259,10 @@ function run(ts, root) {
   }
   if (relevant.length) for (const file of missingInwardModules(relevant)) {
     console.error("FAIL", `inward module missing: ${path.posix.basename(file)}`);
+    count++;
+  }
+  if (relevant.length) for (const file of [...MIGRATED_VISUAL, ...MIGRATED_CSS, ...FEATURE_FACADES.keys()]) if (!relevant.includes(file)) {
+    console.error("FAIL", safePath(file), "registered migrated view or facade missing");
     count++;
   }
   if (relevant.length) for (const file of missingConnectivityModules(relevant)) {
@@ -212,7 +274,7 @@ function run(ts, root) {
   return count ? 1 : 0;
 }
 
-module.exports = { crosses, inspectSource, inspectConfig, missingInwardModules, missingConnectivityModules, run };
+module.exports = { crosses, inspectSource, inspectConfig, inspectMigratedCss, missingInwardModules, missingConnectivityModules, run };
 if (require.main === module) {
   try {
     if (!process.argv[2]) throw new Error("pinned TypeScript compiler path required");

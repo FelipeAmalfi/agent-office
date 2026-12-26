@@ -298,6 +298,16 @@ class WorkspaceDependencyTest(unittest.TestCase):
         self.assertIn("node ../node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4174 --strictPort", config)
         self.assertIn('"../node_modules/@playwright/test/cli.js"', launcher)
 
+    def test_exact_internal_runtime_dependency_and_duplicate_rejected(self):
+        root, frontend, design, lock = self.fixture()
+        name = "@agent-office/design-system"
+        frontend["dependencies"][name] = frontend["devDependencies"].pop(name)
+        files = self.files(root, frontend, design, lock)
+        self.assertEqual(dependency_errors(files, list(files))[0], [])
+        frontend["devDependencies"][name] = design["version"]
+        files = self.files(root, frontend, design, lock)
+        self.assertTrue(dependency_errors(files, list(files))[0])
+
     def test_external_registry_integrity_remain_required(self):
         root, frontend, design, lock = self.fixture()
         lock["packages"]["node_modules/react"].pop("integrity")

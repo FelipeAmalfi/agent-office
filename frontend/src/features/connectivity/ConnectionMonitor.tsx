@@ -1,4 +1,4 @@
-import { ConnectionStatus } from '../../components/ConnectionStatus';
+import { ConnectionStatus } from './ConnectionStatus';
 import type { HealthReader } from './health-reader';
 import { useConnection } from './useConnection';
 

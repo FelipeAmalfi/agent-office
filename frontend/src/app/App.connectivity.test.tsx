@@ -7,13 +7,14 @@ import { App } from './App';
 // Characterizes the liveness indicator through the real App and HTTP client; only `fetch` is replaced.
 const API_A = 'https://a.example.test';
 const API_B = 'https://b.example.test';
-const RETRY = '<button class="text-button" type="button" aria-label="Tentar verificar API novamente">Tentar novamente</button>';
+const RETRY = '<button aria-label="Tentar verificar API novamente" type="button" class="ao-ui-button ao-ui-button--text">Tentar novamente</button>';
 
 const healthy = () => new Response(JSON.stringify({ status: 'ok' }));
 
 function markup(state: string, label: string, detail: string, retry: string) {
+  const tone = state === "online" ? "good" : state === "checking" ? "accent" : state === "local" ? "neutral" : "bad";
   return '<div class="connection"><div class="connection__status" role="status" aria-live="polite" aria-atomic="true">'
-    + `<div class="connection__label connection__label--${state}"><span class="connection__dot" aria-hidden="true"></span>${label}</div>`
+    + `<span class="ao-ui-badge ao-ui-badge--${tone} connection__label connection__label--${state}"><span class="ao-ui-status-dot ao-ui-status-dot--${tone}" aria-hidden="true"></span>${label}</span>`
     + `<p class="connection__detail">${detail}</p></div>${retry}</div>`;
 }
 
