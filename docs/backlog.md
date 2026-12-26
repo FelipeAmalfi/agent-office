@@ -51,10 +51,22 @@ Primeiro [ledger versionado de lições](engineering-lessons.md): captura curada
 
 ## Conformidade arquitetural (AO-018 / EO-12)
 
-[ADR-0018](adr/0018-hexagonal-ddd-clean-code.md) obrigatório. [Auditoria inicial](architecture-conformance.md) identifica fronteira de sessão frontend diretamente ligada ao cliente HTTP e lacunas no enforcement de imports. Refinar recortes separados, QA-first, antes de features que dependam desses limites:
+[ADR-0018](adr/0018-hexagonal-ddd-clean-code.md) obrigatório. A
+[auditoria inicial e disposição integrada AO-019](architecture-conformance.md)
+mantém evidência histórica e verifica o corte develop `00ec57c3` após
+AO-206 (#27, porta SpaceReader e valores internos), AO-111 (#28, guard
+positivo backend), AO-112 (#29, política pura PostgreSQL) e AO-207 (#30,
+porta HealthReader/controller/view, descritores e guard TS).
+Os quatro recortes estão integrados. AO-208 (correção do mesmo padrão de
+fronteira de resultado SpaceReader achado na auditoria final) está
+proposto, não integrado; requer revisão e regressões reais no SHA
+aprovado e verificação pós-merge.
 
-- Backend: guard positivo de importação para camadas internas, incluir composition root e módulos externos futuros; negativos sintéticos antes de mudar guard, sem framework novo ou mudar auth/Run.
-- Frontend: porta de leitura Session e injeção na composição; preservar isolamento, aborto, latch 401, headers/erro e testes live/sintéticos. Depois fortalecer fronteira interna por AST com casos proporcionais; sem reorganização massiva.
-- Estratégico DDD: confirmar ownership, linguagem e contratos ao refinar novas stories; separar models/projeções e efeitos. Não gerar microserviços, tabelas, eventos ou interfaces sem regra/invariante.
+DDD estratégico continua no refinement: confirmar ownership, linguagem,
+contratos e invariantes de cada contexto; separar modelos/projeções e
+efeitos sem introduzir serviços, tabelas ou interfaces artificiais.
 
-Planejamento, não implementação ou autorização automática. Guardian/QA definem aceites, coordenador ordena dependências, Felipe decide merge.
+Pausa global de **todas** as novas features até integração dos refactors
+aprovados, regressões e resolução verificadas e retomada explicitamente
+confirmada pelo mantenedor. CI ou parecer técnico não autorizam merge
+nem retomada; Felipe decide.

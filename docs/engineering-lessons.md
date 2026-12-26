@@ -135,3 +135,22 @@ Em cada ticket, Product/Guardian/Dev/QA selecionam os modos aplicáveis **antes*
 ### Indicadores propostos para futura retrospectiva
 
 Por sprint: proporção de PRs com rework por **classe**, repetição de mesma classe em contexto comparável, regressões novas e resultados documentados, checks/provas ausentes por ambiente, número de correções antes de merge e lições referenciadas no refinement. Reportar contagens com período/denominador e contexto, não ranking de agentes; medir primeira baseline antes de metas. Melhorar qualidade/completude, não reduzir rework artificialmente por diminuir rigor. Nada é coletado automaticamente agora; sem telemetria, RAG, modelo externo ou orçamento novo.
+
+### Candidato de prevenção — recorrência de resultados de portas (AO-207 / AO-208)
+
+No corte `00ec57c3`, a resolução de AO-019 identificou que a mesma classe
+de falha tratada em AO-207 (#30) também permanecia em SpaceReader: em
+[AO-208](../frontend/docs/evidence/AO-208.md), 28/59 testes sobre código
+inicial falharam (falsa projeção autorizada, falsa rejeição/latch, getters
+executados). Correção proposta e GREEN local documentados; review, CI no
+SHA candidato, merge e verificação integrada permanecem distintos.
+
+Prevenção candidata para portas JS/TS de entrada desconhecida: exigir
+registros simples ou sem protótipo e descritores de dados próprios, inclusive
+nos objetos aninhados; testar listas decoradas, propriedades herdadas,
+protótipos customizados, getters, traps de inspeção, valores malformados,
+projeções válidas e extras ignorados. Falha genérica sem falsa liveness,
+autorização ou rejeição, sem executar getters ou ecoar causas. Caracterizar
+abort/timeout/escopo e recuperação. Não é sandbox de JS hostil; preservar
+contratos de transporte. Esta anotação não promove política nem adiciona
+novo gate automático.

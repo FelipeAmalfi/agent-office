@@ -268,3 +268,29 @@ describe('Space body limits', () => {
     expect(seen).toEqual({ pulls: 0, cancelled: true });
   });
 });
+
+describe('Space payload own data (AO-208)', () => {
+  it.each(['id', 'displayName', 'budget', 'currency', 'limitMinor'] as const)('rejects a %s accessor without running it', (key) => {
+    const body = spaceBody();
+    const target = key === 'currency' || key === 'limitMinor' ? body.budget : body;
+    const original = Object.getOwnPropertyDescriptor(target, key)?.value as unknown;
+    const getter = vi.fn(() => original);
+    Object.defineProperty(target, key, { get: getter, enumerable: true });
+    expect(parseSpace(body)).toBeNull();
+    expect(getter).not.toHaveBeenCalled();
+  });
+
+  it('rejects an instance or inherited payload and accepts exact null-prototype data', () => {
+    class Payload {
+      readonly id = SPACE_A;
+      readonly displayName = 'Space sintético';
+      readonly budget = { currency: 'BRL', limitMinor: 15_000 };
+    }
+    expect(parseSpace(new Payload())).toBeNull();
+    expect(parseSpace(Object.create(spaceBody()) as unknown)).toBeNull();
+    const body = spaceBody();
+    Object.setPrototypeOf(body, null);
+    Object.setPrototypeOf(body.budget, null);
+    expect(parseSpace(body)).toStrictEqual(spaceBody());
+  });
+});

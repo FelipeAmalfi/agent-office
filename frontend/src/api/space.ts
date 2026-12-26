@@ -1,5 +1,6 @@
 import type { Currency } from '../domain/budget';
 import { parseSpaceDetails } from '../domain/space';
+import { isDataRecord, ownData } from '../domain/data-record';
 
 export { MAX_BUDGET_MINOR as MAX_LIMIT_MINOR } from '../domain/budget';
 
@@ -56,15 +57,16 @@ export function spaceUrl({ baseUrl, allowLoopbackHttp = false }: SpaceApiConfig,
   return secure ? new URL(`/api/v1/spaces/${spaceId}`, base.origin) : null;
 }
 
-function isClosedRecord(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+function isClosedRecord(value: unknown, keys: readonly string[]): value is object {
+  return isDataRecord(value)
     && Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
 }
 
 /** Copies only validated fields; anything outside the closed contract yields null. */
 export function parseSpace(value: unknown): SpaceResponse | null {
   if (!isClosedRecord(value, ['id', 'displayName', 'budget'])) return null;
-  const { id, budget } = value;
+  const id = ownData(value, 'id');
+  const budget = ownData(value, 'budget');
   if (typeof id !== 'string' || !uuid4.test(id) || !isClosedRecord(budget, ['currency', 'limitMinor'])) return null;
   const details = parseSpaceDetails(value);
   return details && { id, ...details };

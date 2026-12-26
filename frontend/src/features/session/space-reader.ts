@@ -1,5 +1,6 @@
 import { parseSpaceDetails } from '../../domain/space';
 import type { SpaceDetails } from '../../domain/space';
+import { isDataRecord, ownData } from '../../domain/data-record';
 
 export interface SpaceReadRequest {
   readonly spaceId: string;
@@ -31,13 +32,15 @@ export interface SpaceReader {
  * Corrupt data is a plain failure: it proves nothing about the session, so it never rejects one.
  */
 export function parseOutcome(value: unknown): SpaceReadOutcome {
-  if (typeof value !== 'object' || value === null || !('kind' in value)) return { kind: 'failed' };
-  if (value.kind === 'available' && 'space' in value) {
-    const space = parseSpaceDetails(value.space);
+  if (!isDataRecord(value)) return { kind: 'failed' };
+  const kind = ownData(value, 'kind');
+  if (kind === 'available') {
+    const space = parseSpaceDetails(ownData(value, 'space'));
     if (space) return { kind: 'available', space };
   }
-  if (value.kind === 'session-rejected' && 'confirmed' in value && typeof value.confirmed === 'boolean') {
-    return { kind: 'session-rejected', confirmed: value.confirmed };
+  if (kind === 'session-rejected') {
+    const confirmed = ownData(value, 'confirmed');
+    if (typeof confirmed === 'boolean') return { kind: 'session-rejected', confirmed };
   }
-  return { kind: value.kind === 'not-available' ? 'not-available' : 'failed' };
+  return { kind: kind === 'not-available' ? 'not-available' : 'failed' };
 }
