@@ -11,17 +11,8 @@ from uuid import UUID
 import psycopg
 from psycopg.conninfo import conninfo_to_dict
 
-from app.adapters.postgres_config import (
-    has_ambient_pg,
-    tls_profile,
-    valid_host,
-    valid_identifier,
-    valid_password,
-    valid_port,
-)
 from app.application.ports.runs import RunPermission, RunTransaction
 from app.application.run_service import RunOperationFailed, RunUnavailable
-from app.domain.identifiers import PrincipalId, SpaceId
 from app.domain.run import (
     MAX_REVISION,
     MAX_TIME,
@@ -40,6 +31,15 @@ from app.domain.run import (
     copy_run,
     copy_scope,
 )
+from app.shared.infrastructure.postgres.config import (
+    has_ambient_pg,
+    tls_profile,
+    valid_host,
+    valid_identifier,
+    valid_password,
+    valid_port,
+)
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
 _SELECT = """SELECT principal_id,space_id,run_id,workflow,deadline,status,
  revision,fence,evidence_count,lease_owner,lease_expires_at,last_tick

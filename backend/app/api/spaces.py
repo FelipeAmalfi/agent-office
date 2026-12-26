@@ -10,15 +10,15 @@ from starlette.datastructures import MutableHeaders
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.api.protected import NO_STORE_HEADERS as _HEADERS
-from app.api.protected import UUID4_PATTERN
-from app.api.protected import bearer_token as _token
-from app.api.protected import problem as _problem
-from app.api.protected import responses as _responses
-from app.api.protected import unexpected_input as _unexpected_input
 from app.application.authenticate import AuthenticationDenied, AuthenticationUnavailable
 from app.application.get_space import SpaceLookupFailed, SpaceUnavailable
-from app.domain.identifiers import SpaceId
+from app.shared.http.protected import NO_STORE_HEADERS as _HEADERS
+from app.shared.http.protected import UUID4_PATTERN
+from app.shared.http.protected import bearer_token as _token
+from app.shared.http.protected import problem as _problem
+from app.shared.http.protected import responses as _responses
+from app.shared.http.protected import unexpected_input as _unexpected_input
+from app.shared.kernel.identifiers import SpaceId
 
 router = APIRouter(tags=["spaces"])
 _LOG = logging.getLogger(__name__)

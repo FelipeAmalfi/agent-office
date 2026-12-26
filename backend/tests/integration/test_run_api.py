@@ -8,9 +8,9 @@ import pytest
 
 from app.application.authenticate import AuthenticationDenied, AuthenticationUnavailable
 from app.config import Settings
-from app.domain.identifiers import PrincipalId
 from app.domain.identity import Principal
 from app.main import create_app
+from app.shared.kernel.identifiers import PrincipalId
 
 SPACE = "11111111-1111-4111-8111-111111111111"
 RUN = "22222222-2222-4222-8222-222222222222"
@@ -130,8 +130,8 @@ async def test_run_preflight_no_store_and_old_global_route_absent() -> None:
 async def test_run_response_is_closed_and_error_distinctions_generic() -> None:
     from app.application.get_run_snapshot import RunSnapshotFailed, RunSnapshotUnavailable
     from app.application.ports.run_snapshots import RunReadSnapshot
-    from app.domain.identifiers import SpaceId
     from app.domain.run import RunId, RunScope, RunStatus, Workflow
+    from app.shared.kernel.identifiers import SpaceId
 
     scope = RunScope(PRINCIPAL.id, SpaceId.parse(SPACE), RunId.parse(RUN))
     app = create_app(Settings(allowed_origins=("https://allowed.example.test",)), source={})

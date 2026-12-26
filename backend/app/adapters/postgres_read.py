@@ -1,28 +1,16 @@
 """PostgreSQL implementation of two application-owned read ports."""
 
 from dataclasses import dataclass, field
-from os import environ
 from typing import Any, LiteralString
 
-import psycopg
-from psycopg.rows import tuple_row
-
-from app.adapters.postgres_config import has_ambient_pg
 from app.application.ports.authentication import SubjectBinding
 from app.application.ports.spaces import SpaceAccessSnapshot
 from app.domain.budget import BudgetPreference, Currency
 from app.domain.federated_identity import FederatedSubject
-from app.domain.identifiers import PrincipalId, SpaceId
 from app.domain.identity import MembershipRole, MembershipStatus, SpaceMembership
 from app.domain.space import Space
-
-
-class PersistenceUnavailable(Exception):
-    """Sanitized database failure, without connection or row details."""
-
-    def __init__(self) -> None:
-        super().__init__("Persistence unavailable")
-
+from app.shared.infrastructure.postgres.read_transaction import fetch_read_only
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
 _SPACE = """
 SELECT s.id, s.display_name, s.currency, s.limit_minor,
@@ -36,31 +24,6 @@ SELECT issuer, subject, principal_id, active
 FROM agent_office.subject_binding
 WHERE issuer = %s AND subject = %s AND active IS TRUE
 """
-
-
-def fetch_read_only(
-    conninfo: str, query: LiteralString, args: tuple[object, ...]
-) -> tuple[Any, ...] | None:
-    if has_ambient_pg(environ):
-        raise PersistenceUnavailable()
-    try:
-        with (
-            psycopg.connect(
-                conninfo,
-                autocommit=True,
-                row_factory=tuple_row,
-                connect_timeout=3,
-                options=(
-                    "-c statement_timeout=3000 -c lock_timeout=1500 -c search_path=pg_catalog"
-                ),
-            ) as connection,
-            connection.transaction(),
-        ):
-            connection.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED, READ ONLY")
-            return connection.execute(query, args).fetchone()
-    except psycopg.Error:
-        pass
-    raise PersistenceUnavailable() from None
 
 
 @dataclass(frozen=True, slots=True)

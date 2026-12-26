@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from app.domain.identifiers import PrincipalId, SpaceId
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
 
 @dataclass(frozen=True, slots=True)

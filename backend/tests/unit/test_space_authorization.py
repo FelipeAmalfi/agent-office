@@ -7,9 +7,9 @@ from app.application.get_space import GetSpace, SpaceLookupFailed, SpaceUnavaila
 from app.application.ports.spaces import SpaceAccessSnapshot
 from app.domain.authorization import can_read_space
 from app.domain.budget import BudgetPreference, Currency
-from app.domain.identifiers import PrincipalId, SpaceId
 from app.domain.identity import MembershipRole, MembershipStatus, Principal, SpaceMembership
 from app.domain.space import Space
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
 ALICE = PrincipalId.parse("11111111-1111-4111-8111-111111111111")
 BOB = PrincipalId.parse("22222222-2222-4222-8222-222222222222")

@@ -7,7 +7,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
-from app.api.protected import (
+from app.application.authenticate import AuthenticationDenied, AuthenticationUnavailable
+from app.application.get_run_snapshot import RunSnapshotFailed, RunSnapshotUnavailable
+from app.domain.run import MAX_REVISION, RunId
+from app.shared.http.protected import (
     NO_STORE_HEADERS,
     PROBLEM_SCHEMA,
     UUID4_PATTERN,
@@ -16,10 +19,7 @@ from app.api.protected import (
     responses,
     unexpected_input,
 )
-from app.application.authenticate import AuthenticationDenied, AuthenticationUnavailable
-from app.application.get_run_snapshot import RunSnapshotFailed, RunSnapshotUnavailable
-from app.domain.identifiers import SpaceId
-from app.domain.run import MAX_REVISION, RunId
+from app.shared.kernel.identifiers import SpaceId
 
 router = APIRouter(tags=["runs"])
 

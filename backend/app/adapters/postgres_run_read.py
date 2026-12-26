@@ -2,10 +2,13 @@
 
 from dataclasses import dataclass, field
 
-from app.adapters.postgres_read import PersistenceUnavailable, fetch_read_only
 from app.application.ports.run_snapshots import RunReadSnapshot
-from app.domain.identifiers import PrincipalId, SpaceId
 from app.domain.run import RunId, RunScope, RunStatus, Workflow, copy_scope
+from app.shared.infrastructure.postgres.read_transaction import (
+    PersistenceUnavailable,
+    fetch_read_only,
+)
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
 _RUN = """
 SELECT r.principal_id, r.space_id, r.run_id, r.status, r.workflow, r.revision
