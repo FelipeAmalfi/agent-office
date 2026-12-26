@@ -74,7 +74,7 @@ describe('AO036 isolated Knowledge preview', () => {
   it.each(['', '?vista=invalid', '?vista=conhecimento&vista=conhecimento', '?vista=whiteboard&vista=conhecimento', '?vista=conhecimento&vista=whiteboard'])('preserves existing demo for query %s', search => {
     open(search);
     expect(screen.getByRole('heading', { name: 'Biblioteca em preparação' })).toBeVisible();
-    expect(screen.getByRole('combobox', { name: 'Estado', exact: true })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: /^Estado$/ })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Conhecimento · demonstração' })).not.toBeInTheDocument();
   });
 
