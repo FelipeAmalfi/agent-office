@@ -92,7 +92,10 @@ def saver(conn):
 
 
 def setup(config):
+    print("STAGE setup connect start",flush=True)
     with connect(config["admin"]) as conn:
+        assert conn.execute("SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()").fetchone()["ssl"]
+        print("STAGE setup TLS connected",flush=True)
         conn.execute("CREATE ROLE lab_migration NOLOGIN NOSUPERUSER")
         for role in ("worker", "controller"):
             secret = config[role]
@@ -101,12 +104,15 @@ def setup(config):
                 raise Denied()
             conn.execute(sql.SQL("CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD {}").format(
                 sql.Identifier(expected), sql.Literal(secret["password"])))
+        print("STAGE setup roles created",flush=True)
         conn.execute("REVOKE CREATE ON SCHEMA public FROM PUBLIC")
         conn.execute("REVOKE TEMPORARY ON DATABASE ao_lab FROM PUBLIC")
         conn.execute("CREATE SCHEMA lab_checkpoint AUTHORIZATION lab_migration")
         conn.execute("CREATE SCHEMA lab_control AUTHORIZATION lab_migration")
+        print("STAGE setup schemas created",flush=True)
         conn.execute("SET ROLE lab_migration")
         saver(conn).setup()
+        print("STAGE setup checkpoint migration complete",flush=True)
         conn.execute("""
             CREATE TABLE lab_control.authority (
                 scope_key text PRIMARY KEY CHECK (length(scope_key)=64),
@@ -124,6 +130,7 @@ def setup(config):
             )
         """)
         conn.execute("CREATE TABLE lab_control.baseline (scope_key text PRIMARY KEY REFERENCES lab_control.authority(scope_key), status text NOT NULL CHECK(status IN ('paused','done')))")
+        print("STAGE setup fixture tables created",flush=True)
         conn.execute("GRANT USAGE ON SCHEMA lab_checkpoint,lab_control TO lab_worker")
         conn.execute("GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA lab_checkpoint TO lab_worker")
         conn.execute("REVOKE INSERT,UPDATE,DELETE ON lab_checkpoint.checkpoint_migrations FROM lab_worker")
@@ -132,6 +139,7 @@ def setup(config):
         conn.execute("GRANT USAGE ON SCHEMA lab_control TO lab_controller")
         conn.execute("GRANT SELECT,INSERT,UPDATE ON lab_control.authority TO lab_controller")
         conn.execute("RESET ROLE")
+        print("STAGE setup grants complete",flush=True)
     print("PASS isolated setup/migration owner and fixture roles", flush=True)
 
 

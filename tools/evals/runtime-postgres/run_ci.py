@@ -26,9 +26,19 @@ INSTALL = """
 set -eu
 umask 077
 mkdir -m 700 /tmp/ao-home
-python -m venv /tmp/ao-venv
-/tmp/ao-venv/bin/python -m pip --isolated --no-cache-dir --disable-pip-version-check install --no-index --find-links=/wheels --only-binary=:all: --require-hashes -r /lab/requirements.lock.txt >/tmp/ao-install.log 2>&1
-/tmp/ao-venv/bin/python -m pip --isolated check >/tmp/ao-check.log 2>&1
+printf '%s\n' 'STAGE private home created'
+if ! python -m venv /tmp/ao-venv >/tmp/ao-venv.log 2>&1; then
+    printf '%s\n' 'STOP offline venv creation'; exit 1
+fi
+printf '%s\n' 'STAGE offline venv created'
+if ! /tmp/ao-venv/bin/python -m pip --isolated --no-cache-dir --disable-pip-version-check install --no-index --find-links=/wheels --only-binary=:all: --require-hashes -r /lab/requirements.lock.txt >/tmp/ao-install.log 2>&1; then
+    printf '%s\n' 'STOP offline wheel installation'; exit 1
+fi
+printf '%s\n' 'STAGE offline install complete'
+if ! /tmp/ao-venv/bin/python -m pip --isolated check >/tmp/ao-check.log 2>&1; then
+    printf '%s\n' 'STOP offline dependency check'; exit 1
+fi
+printf '%s\n' 'STAGE offline dependency check complete'
 exec env -i PATH=/tmp/ao-venv/bin:/usr/local/bin:/usr/bin:/bin HOME=/tmp/ao-home LANG=C.UTF-8 LANGGRAPH_STRICT_MSGPACK=true LANGCHAIN_TRACING_V2=false LANGSMITH_TRACING=false LANGCHAIN_TRACING=false OTEL_SDK_DISABLED=true PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 DO_NOT_TRACK=1 /tmp/ao-venv/bin/python -I -B /lab/entry.py "$@"
 """
 
@@ -66,12 +76,27 @@ def tls_files(folder, env):
     return certs
 
 
+DIAGNOSTICS={
+    "STAGE private home created","STAGE offline venv created","STAGE offline install complete",
+    "STAGE offline dependency check complete","STOP offline venv creation","STOP offline wheel installation",
+    "STOP offline dependency check","STOP entry: invocation","STOP entry: environment","STOP entry: home",
+    "STOP entry: namespace","STOP entry: unexpected","STAGE entry isolation accepted",
+    "STAGE entry imports complete","STAGE setup connect start","STAGE setup TLS connected",
+    "STAGE setup roles created","STAGE setup schemas created","STAGE setup checkpoint migration complete",
+    "STAGE setup fixture tables created","STAGE setup grants complete",
+    "STOP entry: operational","STOP entry: privilege","STOP entry: syntax","STOP entry: schema",
+    "STOP entry: type","STOP entry: denied","STOP entry: assertion","STOP entry: import",
+}
+
+
 def clean_output(output, mode):
     observed=set()
     metrics=False
     # Only fixed expected phases and numeric result document; never print raw failure output.
     for line in output.splitlines():
-        if line.startswith("PASS "):
+        if line in DIAGNOSTICS:
+            print(line,flush=True)
+        elif line.startswith("PASS "):
             if line in (
                 "PASS isolated setup/migration owner and fixture roles",
                 "PASS L1/L2/L4: scoped checkpoint, owned crash, new process, 2 attempts/1 logical effect",
@@ -173,12 +198,17 @@ def main():
                     raise RuntimeError("Lab stage failed")
             print("PASS disposable PG TLS runtime proof completed",flush=True)
         finally:
+            cleanup_failed=False
             for name in [*reversed(runtime_names),pg_name]:
-                current=docker(env,"inspect","--format","{{index .Config.Labels \"ao113-owner\"}}",name,checked=False,timeout=10)
-                if current.returncode==0 and current.stdout.strip()==owner:
-                    docker(env,"rm","-f",name,timeout=15)
-                    if docker(env,"inspect","--format","{{.Id}}",name,checked=False,timeout=10).returncode==0:
-                        raise RuntimeError("Owned container cleanup not verified")
+                try:
+                    current=docker(env,"inspect","--format",'{{index .Config.Labels "ao113-owner"}}',name,checked=False,timeout=10)
+                    if current.returncode==0 and current.stdout.strip()==owner:
+                        docker(env,"rm","-f",name,timeout=15)
+                except Exception:
+                    cleanup_failed=True
+            remaining=docker(env,"ps","-aq","--filter","label=ao113-owner="+owner,checked=False,timeout=10)
+            if cleanup_failed or remaining.returncode or remaining.stdout.strip():
+                raise RuntimeError("Owned container cleanup not verified")
     print("PASS owned fixture cleanup",flush=True)
 
 

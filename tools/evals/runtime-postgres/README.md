@@ -113,3 +113,15 @@ provider/model call count is zero by construction (no instrumentation of
 an actual provider). A repeated start is denied and completed recovery is
 read-only reconciliation; malformed typed snapshot, different workflow
 version and unbound scope are tested in addition to same-run isolation.
+
+### First actual runner attempt
+
+Exact candidate `f0220d4c60fe7900586b28a69ada1bd3743b9205` lab CI
+[51882877418](https://github.com/FelipeAmalfi/agent-office/actions/runs/51882877418/job/160406141545)
+completed fresh audit and hash-verified wheel download, then failed at
+disposable setup before acceptance. No graph, TLS client, crash, isolation
+or timing result claimed. This is setup failure, not negative evidence
+against LangGraph recovery. The diagnostic rework first reproduced 1 failed /
+1 passed pure output regression (fixed diagnostic absent; arbitrary text
+remains suppressed). Added exact allowlisted offline-install, entry and
+migration markers and fixed exception categories, no raw exceptions.
