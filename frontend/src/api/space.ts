@@ -58,8 +58,9 @@ export function spaceUrl({ baseUrl, allowLoopbackHttp = false }: SpaceApiConfig,
 }
 
 function isClosedRecord(value: unknown, keys: readonly string[]): value is object {
-  return isDataRecord(value)
-    && Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+  if (!isDataRecord(value)) return false;
+  const actual = Object.keys(value);
+  return actual.length === keys.length && keys.every((key) => actual.includes(key));
 }
 
 /** Copies only validated fields; anything outside the closed contract yields null. */

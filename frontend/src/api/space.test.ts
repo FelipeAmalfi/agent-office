@@ -294,3 +294,13 @@ describe('Space payload own data (AO-208)', () => {
     expect(parseSpace(body)).toStrictEqual(spaceBody());
   });
 });
+
+describe('Space payload exact enumerable fields (AO-208 rework)', () => {
+  it.each(['id', 'limitMinor'] as const)('rejects nonenumerable %s replaced by an extra enumerable field', (key) => {
+    const body = spaceBody();
+    const target = key === 'id' ? body : body.budget;
+    Object.defineProperty(target, key, { enumerable: false });
+    Object.defineProperty(target, 'extra', { value: 'synthetic-extra', enumerable: true });
+    expect(parseSpace(body)).toBeNull();
+  });
+});
