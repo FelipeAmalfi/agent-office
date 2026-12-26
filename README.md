@@ -1,6 +1,6 @@
 # Agent Office
 
-Escritório de agentes de IA com colaboração visual, automações e desenvolvimento orientado a especificações. Nesta fase, o repositório contém somente planejamento público, contratos de proposta e regras de contribuição. **Nenhum serviço está implantado.**
+Escritório de agentes de IA com colaboração visual, automações e desenvolvimento orientado a especificações. O repositório contém planejamento, contratos e fatias executáveis independentes com dados sintéticos e testes descartáveis; não é produto conectado a provedores ou em produção. **Nenhum serviço está implantado.**
 
 ## Mapa
 
@@ -15,14 +15,16 @@ Escritório de agentes de IA com colaboração visual, automações e desenvolvi
 - [Qualidade e feedback dogfood](docs/quality.md)
 - [Catálogo de comportamento BDD e testes](docs/behavior-catalog.md)
 - [ADR-0001: separação de aplicações](docs/adr/0001-separate-applications.md)
+- [ADR-0018: Hexagonal, DDD e Clean Code obrigatórios](docs/adr/0018-hexagonal-ddd-clean-code.md)
+- [Auditoria inicial de conformidade](docs/architecture-conformance.md)
 - [Contrato OpenAPI experimental](contracts/openapi.yaml)
 - [Backend](backend/README.md) e [Frontend](frontend/README.md)
 - [Protótipo visual (53 telas)](docs/prototype/atlas-azul.html): baixe o HTML e abra localmente.
-- [Kit de desenvolvimento compartilhado](tools/devkit/README.md): 18 skills, versões fixadas e configuração MCP.
+- [Kit de desenvolvimento compartilhado](tools/devkit/README.md): 23 fontes de skills no lock (16 upstream e 7 próprias), perfis explícitos, verificação offline e configuração MCP.
 
 ## Limites
 
-As aplicações são independentes. A integração é HTTP/OpenAPI e eventos SSE; não há imports de código entre elas. Manifests, ambientes, builds, testes e pipelines de frontend e backend serão separados em mudança futura. Nenhuma dependência deve ser instalada ou infraestrutura provisionada a partir deste plano sem revisão.
+As aplicações são independentes. A integração é HTTP/OpenAPI e eventos SSE; não há imports de código entre elas. Manifests, builds, testes e pipelines de frontend e backend já são separados; evolução segue ADR-0018 e lacunas do backlog. Nenhuma dependência deve ser instalada ou infraestrutura provisionada a partir deste plano sem revisão.
 
 ## Contribuir
 

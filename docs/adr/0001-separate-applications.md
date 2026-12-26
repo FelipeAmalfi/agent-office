@@ -21,3 +21,6 @@ Interfaces e versão exigem revisão coordenada; cliente e mocks gerados do cont
 - Monorepo com imports compartilhados: rejeitado por fronteiras acopladas.
 
 Reavaliar se escala ou equipe exigir. Não implica autorização de instalação, hospedagem, compra, push direto em main/develop, merge ou deploy.
+
+
+A separação permanece; [ADR-0018](0018-hexagonal-ddd-clean-code.md) complementa arquitetura interna, DDD, Clean Code e critérios de revisão. Não altera contrato/deploy decididos nem afirma implementação plena das fronteiras.

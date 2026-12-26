@@ -11,6 +11,42 @@
 
 Separar GitHub Actions por app, sem dependências de build cruzadas. No corte de evidência de 25/12/2026, os workflows versionados e já executados no GitHub incluem `backend-gate` (backend-ci), `frontend-gate` (frontend-ci), `integration-gate` (integration-ci) e, em `guardrails.yml`, `contracts-gate`, `architecture-gate`, `security-gate`, `dependency-gate` e `git-flow-gate`. Evidências passadas, inclusive [CI inicial AO-101](https://github.com/FelipeAmalfi/agent-office/actions/runs/51838275309) e [guardrails AO-013](https://github.com/FelipeAmalfi/agent-office/actions/runs/51843117432), não valem automaticamente no novo SHA; conferir os checks reais do respectivo PR. Existência/execução dos jobs não comprova que seus status contexts sejam exigidos pelo host, configuração verificada separadamente. Resultado de testes não executados deve aparecer como não executado, nunca como aprovado. Antes da implementação, `main` e `develop` devem exigir PR, revisão técnica independente e decisão/merge humano, sem push/force push direto; aprovação humana independente quando houver outro revisor humano elegível, conforme a política transitória de mantenedor único em [Git Flow](git-flow.md); nenhuma proteção é considerada efetiva sem verificação no host.
 
+## Aceite obrigatório de arquitetura, Clean Code e SOLID
+
+[ADR-0018](adr/0018-hexagonal-ddd-clean-code.md) é padrão para novo trabalho
+e mudança relevante. Guardian antes de Dev e no head atual, QA e Judge
+verificam por fonte e prova, não só nomes de pastas/lint.
+
+- Hexagonal: inspecionar imports/call graph, domínio framework-free, aplicação
+  depende de contratos internos, adapters/composition root implementam portas
+  e mapeiam DTOs; sem tipos HTTP/ORM/provider nem concreto no caso de uso.
+- DDD: contexto/ownership, linguagem, entidades/VO/aggregate onde necessário;
+  invariantes na criação/hidratação/transição, autorização e efeitos/transação
+  na aplicação/ports. UI/CRUD simples não requer modelo rico ou camadas fictícias.
+- Clean Code: nomes, coesão, fluxo/tipos legíveis, erros explícitos/sanitizados,
+  efeitos rastreáveis, testes de comportamento/negativas/invariantes; sem métricas
+  arbitrárias de tamanho/cobertura, refactor cosmético ou abstração gratuita.
+- SOLID: SRP (coesão/razão de mudança), OCP (extensão por portas/composição
+  aprovadas, sem generalização especulativa), LSP (contratos de substituição,
+  resultados/nullability, erros/cancelamento/invariantes e testes), ISP
+  (contratos focados no consumidor), DIP (abstrações internas, dependência
+  para dentro); sem interfaces artificiais para código simples. Verificar
+  evidência concreta e exigir REWORK de violação relevante.
+- Exceção: ADR localizado antes do código com decisão humana, risco, alternativa,
+  escopo/owner, teste e mitigação. Violação objetiva ou aceite ausente impede PASS.
+
+**Pausa global:** nenhuma feature nova, dependente ou não, inicia enquanto
+as correções de arquitetura auditadas não estiverem aprovadas e integradas
+em develop; Guardian verifica a resolução no código integrado, QA valida
+regressões e o mantenedor confirma a retomada. Auditoria/refactors e
+correções indispensáveis aos seus gates permanecem no escopo.
+
+O AST de camadas backend e gate cross-app cobrem parte das fronteiras hoje
+([auditoria](architecture-conformance.md)); lint não automatiza DDD/Clean Code.
+Evoluir guards com regressão RED-first sem duplicar lint/reduzir segurança.
+Docs-only pode justificar N/A executável; não inventar RED/execução. Evidência
+de review: path/linha, cenário, resultado/ambiente/SHA e lacuna residual.
+
 ## Integração e status checks
 
 Padrão Git Flow: features/fixes/docs → develop; release/develop→main e hotfix/main→main; backmerge obrigatório main→develop com Create a merge commit. Método pela rota: main sempre Create a merge commit; develop usa Squash and merge exceto backmerge. Ver [Git Flow](git-flow.md). Backend e frontend mantêm workflows separados, mas checks obrigatórios precisam emitir resultados determinísticos em todos os PRs relevantes. Configurar como required status checks os oito contextos estáveis acima somente após verificar sua execução e a configuração efetiva do host; não presumir proteção ativa. Jobs específicos de path podem ser pulados, gate nunca deve desaparecer; ele valida sucesso ou ausência intencional de alteração conforme classificação verificável. Alteração de `contracts/**` aciona ambos os builds. Sem declarar gates futuros como ativos. Ao liberar release/hotfix, testes completos, segurança, contrato e regressões integradas são exigidos, mais aprovação humana e backmerge rastreável.

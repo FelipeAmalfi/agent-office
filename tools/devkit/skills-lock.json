@@ -301,15 +301,52 @@
   ],
   "project": [
     {
-      "name": "esquie-architecture-guardian",
+      "name": "architecture-guardian",
+      "path": "core/architecture-guardian",
       "sha256": {
-        "SKILL.md": "8052befc1030cf019bb8695fce385a1122677ce3132b79f67860f79160e84a50"
+        "SKILL.md": "f456cdde21f4a822ee148d88dbc343e3e9975b818963f769907431a85fbdccd9"
       }
     },
     {
-      "name": "esquie-engineering-loop",
+      "name": "bdd-tdd-qa",
+      "path": "core/bdd-tdd-qa",
       "sha256": {
-        "SKILL.md": "a53dee767a2d8fb717034ffedbb078c374fb2bb160ff0d4f62973b256e67633e"
+        "SKILL.md": "c740ee076915ef8b38fa038c786453aad45ad6d9182d9bd86c89979ff9ef0d23"
+      }
+    },
+    {
+      "name": "engineering-loop",
+      "path": "core/engineering-loop",
+      "sha256": {
+        "SKILL.md": "af60fcf9ff95931752763be0dd23546c86aadfdc2e19614313dbac691c2eb9b7"
+      }
+    },
+    {
+      "name": "python-core",
+      "path": "languages/python-core",
+      "sha256": {
+        "SKILL.md": "06d236aa84f38afd51a8639a5d06c45050f422296e0f23dfcce8f97217fc150d"
+      }
+    },
+    {
+      "name": "fastapi-backend",
+      "path": "backend/fastapi",
+      "sha256": {
+        "SKILL.md": "b8847fedef44bbd75d9e42f29c2ebb8d302d621d9f9f995e8604a6d664aca8c1"
+      }
+    },
+    {
+      "name": "typescript-core",
+      "path": "languages/typescript-core",
+      "sha256": {
+        "SKILL.md": "b3dbaae9aa08ef6e0173ba6b53b18d1fe01a577f8001642b11b8b907347e0fe5"
+      }
+    },
+    {
+      "name": "react-vite-frontend",
+      "path": "web/react-vite",
+      "sha256": {
+        "SKILL.md": "2e3f67706c31b01958e84c1de7d319ce9a34d5d15f8156a854743441b10872c9"
       }
     }
   ]
