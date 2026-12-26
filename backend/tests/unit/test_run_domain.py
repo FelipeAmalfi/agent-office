@@ -6,7 +6,7 @@ from uuid import UUID
 
 import pytest
 
-from app.domain.run import (
+from app.contexts.runs.domain.run import (
     MAX_LEASE,
     MAX_REVISION,
     MAX_TIME,

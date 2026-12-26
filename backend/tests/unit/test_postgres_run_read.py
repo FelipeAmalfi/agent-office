@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 import pytest
 
-from app.adapters.postgres_run_read import PostgresRunReadRepository
-from app.domain.run import RunId, RunScope, RunStatus, Workflow
+from app.contexts.runs.adapters.postgres_run_read import PostgresRunReadRepository
+from app.contexts.runs.domain.run import RunId, RunScope, RunStatus, Workflow
 from app.shared.infrastructure.postgres.read_transaction import PersistenceUnavailable
 from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
@@ -27,7 +27,9 @@ ROW = (
 def test_exact_tuple_single_select_and_foreign_scope_unavailable() -> None:
     # Given projection query result, then only exact scope and known fields are mapped.
     repo = PostgresRunReadRepository("synthetic configuration")
-    with patch("app.adapters.postgres_run_read.fetch_read_only", return_value=ROW) as fetch:
+    with patch(
+        "app.contexts.runs.adapters.postgres_run_read.fetch_read_only", return_value=ROW
+    ) as fetch:
         result = repo.read(SCOPE)
         assert result is not None
         assert result.scope == SCOPE and result.status is RunStatus.RUNNING
@@ -51,7 +53,7 @@ def test_exact_tuple_single_select_and_foreign_scope_unavailable() -> None:
     "row", [False, ROW[:5], (*ROW[:3], "invalid", *ROW[4:]), (*ROW[:5], True), ("bad", *ROW[1:])]
 )
 def test_structural_corrupt_row_sanitized(row: object) -> None:
-    with patch("app.adapters.postgres_run_read.fetch_read_only", return_value=row):
+    with patch("app.contexts.runs.adapters.postgres_run_read.fetch_read_only", return_value=row):
         with pytest.raises(PersistenceUnavailable, match="^Persistence unavailable$") as caught:
             PostgresRunReadRepository("synthetic configuration").read(SCOPE)
         assert caught.value.__context__ is None

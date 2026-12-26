@@ -47,8 +47,34 @@ _IDENTITY_AUTHENTICATE = "app.contexts.identity.application.authenticate"
 _IDENTITY_PORTS = "app.contexts.identity.application.ports.authentication"
 _IDENTITY_JWT = "app.contexts.identity.adapters.jwt_verifier"
 _IDENTITY_BINDING = "app.contexts.identity.adapters.postgres_subject_binding"
+_RUN_DOMAIN = "app.contexts.runs.domain.run"
+_RUN_SERVICE = "app.contexts.runs.application.run_service"
+_RUN_DURABLE = "app.contexts.runs.application.durable_runs"
+_RUN_ONCE = "app.contexts.runs.application.run_once"
+_RUN_GET = "app.contexts.runs.application.get_run_snapshot"
+_RUN_PORT = "app.contexts.runs.application.ports.runs"
+_RUN_SNAPSHOT_PORT = "app.contexts.runs.application.ports.run_snapshots"
+_RUN_WRITE_ADAPTER = "app.contexts.runs.adapters.postgres_runs"
+_RUN_READ_ADAPTER = "app.contexts.runs.adapters.postgres_run_read"
+_RUN_ROUTER = "app.contexts.runs.api.runs"
 _CONTEXT_ROLES = {
     "contexts/__init__.py": "context_namespace",
+    "contexts/runs/__init__.py": "context_namespace",
+    "contexts/runs/domain/__init__.py": "context_namespace",
+    "contexts/runs/application/__init__.py": "context_namespace",
+    "contexts/runs/application/ports/__init__.py": "context_namespace",
+    "contexts/runs/adapters/__init__.py": "context_namespace",
+    "contexts/runs/api/__init__.py": "context_namespace",
+    "contexts/runs/domain/run.py": "runs_domain",
+    "contexts/runs/application/run_service.py": "runs_service",
+    "contexts/runs/application/durable_runs.py": "runs_durable",
+    "contexts/runs/application/run_once.py": "runs_once",
+    "contexts/runs/application/get_run_snapshot.py": "runs_snapshot",
+    "contexts/runs/application/ports/runs.py": "runs_ports",
+    "contexts/runs/application/ports/run_snapshots.py": "runs_snapshot_ports",
+    "contexts/runs/adapters/postgres_runs.py": "runs_write_adapter",
+    "contexts/runs/adapters/postgres_run_read.py": "runs_read_adapter",
+    "contexts/runs/api/runs.py": "runs_api",
     "contexts/identity/__init__.py": "context_namespace",
     "contexts/identity/domain/__init__.py": "context_namespace",
     "contexts/identity/domain/principal.py": "identity_domain",
@@ -76,10 +102,19 @@ _CONTEXT_ROLES = {
     "contexts/spaces/api/spaces.py": "spaces_api",
 }
 _CONTEXT_EDGES = {
+    "runs_service": frozenset({_RUN_DOMAIN, _RUN_PORT}),
+    "runs_durable": frozenset({_RUN_DOMAIN, _RUN_PORT, _RUN_SERVICE}),
+    "runs_once": frozenset({_RUN_DOMAIN, _RUN_SERVICE}),
+    "runs_snapshot": frozenset({_RUN_DOMAIN, _RUN_SNAPSHOT_PORT, _IDENTITY_PRINCIPAL}),
+    "runs_ports": frozenset({_RUN_DOMAIN}),
+    "runs_snapshot_ports": frozenset({_RUN_DOMAIN}),
+    "runs_write_adapter": frozenset({_RUN_DOMAIN, _RUN_PORT, _RUN_SERVICE}),
+    "runs_read_adapter": frozenset({_RUN_DOMAIN, _RUN_SNAPSHOT_PORT}),
+    "runs_api": frozenset({_RUN_DOMAIN, _RUN_GET, _IDENTITY_AUTHENTICATE}),
     "domain": frozenset({_IDENTITY_PRINCIPAL}),
     "application": frozenset({_IDENTITY_PRINCIPAL}),
     "api": frozenset({_IDENTITY_AUTHENTICATE}),
-    "main.py": frozenset({_SPACE_ROUTER}),
+    "main.py": frozenset({_SPACE_ROUTER, _RUN_ROUTER}),
     "space_composition.py": frozenset(
         {
             _IDENTITY_AUTHENTICATE,
@@ -87,6 +122,8 @@ _CONTEXT_EDGES = {
             _IDENTITY_BINDING,
             _SPACE_GET,
             _SPACE_ADAPTER,
+            _RUN_GET,
+            _RUN_READ_ADAPTER,
         }
     ),
     "identity_domain": frozenset({_IDENTITY_PRINCIPAL, _IDENTITY_FEDERATION}),
@@ -112,6 +149,10 @@ _CONTEXT_EDGES = {
 
 # External consumers import named public symbols, not module objects or its internal imports.
 _PUBLIC_SYMBOLS = {
+    "runs_snapshot": {_IDENTITY_PRINCIPAL: frozenset({"Principal"})},
+    "runs_api": {
+        _IDENTITY_AUTHENTICATE: frozenset({"AuthenticationDenied", "AuthenticationUnavailable"}),
+    },
     "domain": {_IDENTITY_PRINCIPAL: frozenset({"Principal"})},
     "application": {_IDENTITY_PRINCIPAL: frozenset({"Principal"})},
     "api": {
@@ -123,9 +164,12 @@ _PUBLIC_SYMBOLS = {
         _IDENTITY_BINDING: frozenset({"PostgresSubjectBindingRepository"}),
         _SPACE_GET: frozenset({"GetSpace"}),
         _SPACE_ADAPTER: frozenset({"PostgresSpaceReadRepository"}),
+        _RUN_GET: frozenset({"GetRunSnapshot"}),
+        _RUN_READ_ADAPTER: frozenset({"PostgresRunReadRepository"}),
     },
     "main.py": {
         _SPACE_ROUTER: frozenset({"router"}),
+        _RUN_ROUTER: frozenset({"router"}),
         _PROTECTED_CACHE: frozenset({"NoSpaceCache"}),
     },
     "spaces_authorization": {_IDENTITY_PRINCIPAL: frozenset({"Principal"})},
@@ -137,6 +181,11 @@ _PUBLIC_SYMBOLS = {
 }
 
 _SHARED_EDGES = {
+    "runs_domain": frozenset({_KERNEL}),
+    "runs_snapshot": frozenset({_KERNEL}),
+    "runs_write_adapter": frozenset({_KERNEL, _POSTGRES_CONFIG}),
+    "runs_read_adapter": frozenset({_KERNEL, _POSTGRES_READ}),
+    "runs_api": frozenset({_KERNEL, _PROTECTED_HTTP}),
     "domain": frozenset({_KERNEL}),
     "application": frozenset({_KERNEL}),
     "adapters": frozenset({_KERNEL, _POSTGRES_CONFIG, _POSTGRES_READ}),
@@ -176,6 +225,8 @@ _ROOT_EDGES = {
 _HTTP_LIBRARIES = frozenset({"anyio", "fastapi", "pydantic", "starlette"})
 _ADAPTER_LIBRARIES = frozenset({"cryptography", "jwt", "psycopg"})
 _EXTERNAL = {
+    "runs_api": _HTTP_LIBRARIES,
+    "runs_write_adapter": frozenset({"psycopg"}),
     "api": _HTTP_LIBRARIES,
     "shared_http": _HTTP_LIBRARIES,
     "shared_http_cache": _HTTP_LIBRARIES,
@@ -778,3 +829,95 @@ def test_invalid_spaces_context_edges(tmp_path: Path, source_path: str, statemen
     source.write_text(statement, encoding="utf-8")
     with pytest.raises(AssertionError):
         assert_layer(source, tmp_path)
+
+
+# AO024: exercise exact reviewed Runs context edges against the old guard first.
+@pytest.mark.parametrize(
+    ("source_path", "statement", "allowed"),
+    [
+        ("contexts/runs/domain/run.py", "from app.shared.kernel.identifiers import SpaceId", True),
+        ("contexts/runs/application/run_service.py", "from ..domain.run import Run", True),
+        ("contexts/runs/application/run_service.py", "from .ports.runs import RunPermission", True),
+        (
+            "contexts/runs/application/durable_runs.py",
+            "from .run_service import _checked_scope",
+            True,
+        ),
+        ("contexts/runs/application/run_once.py", "from .run_service import RunUnavailable", True),
+        (
+            "contexts/runs/application/get_run_snapshot.py",
+            "from app.contexts.identity.domain.principal import Principal",
+            True,
+        ),
+        ("contexts/runs/application/ports/runs.py", "from ...domain.run import RunScope", True),
+        ("contexts/runs/application/ports/run_snapshots.py", "from ...domain.run import Run", True),
+        ("contexts/runs/adapters/postgres_runs.py", "import psycopg", True),
+        ("contexts/runs/adapters/postgres_run_read.py", "from ..domain.run import RunScope", True),
+        (
+            "contexts/runs/api/runs.py",
+            "from app.contexts.identity.application.authenticate import AuthenticationDenied",
+            True,
+        ),
+        ("main.py", "from app.contexts.runs.api.runs import router", True),
+        (
+            "space_composition.py",
+            "from app.contexts.runs.application.get_run_snapshot import GetRunSnapshot",
+            True,
+        ),
+        (
+            "space_composition.py",
+            "from app.contexts.runs.adapters.postgres_run_read import PostgresRunReadRepository",
+            True,
+        ),
+        ("contexts/runs/domain/run.py", "import psycopg", False),
+        ("contexts/runs/domain/run.py", "from ..application.run_service import RunService", False),
+        ("contexts/runs/application/run_once.py", "from ..adapters.postgres_runs import X", False),
+        ("contexts/runs/api/runs.py", "from ..adapters.postgres_runs import X", False),
+        (
+            "contexts/runs/application/get_run_snapshot.py",
+            "from app.contexts.identity.domain.principal import PrincipalId",
+            False,
+        ),
+        ("contexts/runs/api/runs.py", "from app.contexts.spaces.domain.space import Space", False),
+        ("contexts/runs/__init__.py", "from .domain.run import Run", False),
+        ("contexts/runs/extra.py", "import os", False),
+        (
+            "contexts/spaces/application/get_space.py",
+            "from app.contexts.runs.domain.run import Run",
+            False,
+        ),
+        ("main.py", "from app.contexts.runs.api.runs import RunSnapshotView", False),
+        ("main.py", "import app.contexts.runs.api.runs as runs", False),
+        (
+            "space_composition.py",
+            "from app.contexts.runs.application.run_once import run_once",
+            False,
+        ),
+        (
+            "space_composition.py",
+            "from app.contexts.runs.adapters.postgres_runs import PostgresRunUnitOfWork",
+            False,
+        ),
+        (
+            "space_composition.py",
+            "from app.contexts.runs.application.get_run_snapshot import Principal",
+            False,
+        ),
+        (
+            "contexts/runs/application/get_run_snapshot.py",
+            "from app.contexts.identity.domain import principal",
+            False,
+        ),
+    ],
+)
+def test_runs_context_edges(
+    tmp_path: Path, source_path: str, statement: str, allowed: bool
+) -> None:
+    source = tmp_path / source_path
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text(statement, encoding="utf-8")
+    if allowed:
+        assert_layer(source, tmp_path)
+    else:
+        with pytest.raises(AssertionError):
+            assert_layer(source, tmp_path)

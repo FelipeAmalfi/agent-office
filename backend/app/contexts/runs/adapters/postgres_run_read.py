@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass, field
 
-from app.application.ports.run_snapshots import RunReadSnapshot
-from app.domain.run import RunId, RunScope, RunStatus, Workflow, copy_scope
+from app.contexts.runs.application.ports.run_snapshots import RunReadSnapshot
+from app.contexts.runs.domain.run import RunId, RunScope, RunStatus, Workflow, copy_scope
 from app.shared.infrastructure.postgres.read_transaction import (
     PersistenceUnavailable,
     fetch_read_only,

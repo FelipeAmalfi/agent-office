@@ -3,8 +3,8 @@
 from dataclasses import replace
 from typing import Protocol
 
-from app.application.run_service import RunOperationFailed, RunUnavailable
-from app.domain.run import (
+from app.contexts.runs.application.run_service import RunOperationFailed, RunUnavailable
+from app.contexts.runs.domain.run import (
     MAX_LEASE,
     Evidence,
     EvidenceKind,

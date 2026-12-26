@@ -4,7 +4,7 @@ from contextlib import AbstractContextManager
 from enum import StrEnum
 from typing import Protocol
 
-from app.domain.run import Run, RunScope
+from app.contexts.runs.domain.run import Run, RunScope
 
 
 class RunPermission(StrEnum):

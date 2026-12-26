@@ -25,18 +25,15 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
-from app.adapters.postgres_runs import PostgresRunUnitOfWork
-from app.application.durable_runs import DurableRunService
-from app.application.ports.runs import RunPermission
-from app.application.run_service import RunOperationFailed, RunService, RunUnavailable
 from app.config import Settings
 from app.contexts.identity.adapters.postgres_subject_binding import PostgresSubjectBindingRepository
 from app.contexts.identity.domain.federated_identity import FederatedSubject
 from app.contexts.identity.domain.principal import Principal
-from app.contexts.spaces.adapters.postgres_space_read import PostgresSpaceReadRepository
-from app.contexts.spaces.application.get_space import GetSpace, SpaceUnavailable
-from app.contexts.spaces.domain.budget import MAX_BUDGET_MINOR, BudgetPreference, Currency
-from app.domain.run import (
+from app.contexts.runs.adapters.postgres_runs import PostgresRunUnitOfWork
+from app.contexts.runs.application.durable_runs import DurableRunService
+from app.contexts.runs.application.ports.runs import RunPermission
+from app.contexts.runs.application.run_service import RunOperationFailed, RunService, RunUnavailable
+from app.contexts.runs.domain.run import (
     Evidence,
     EvidenceKind,
     Run,
@@ -48,6 +45,9 @@ from app.domain.run import (
     WorkerId,
     Workflow,
 )
+from app.contexts.spaces.adapters.postgres_space_read import PostgresSpaceReadRepository
+from app.contexts.spaces.application.get_space import GetSpace, SpaceUnavailable
+from app.contexts.spaces.domain.budget import MAX_BUDGET_MINOR, BudgetPreference, Currency
 from app.main import create_app
 from app.shared.infrastructure.postgres.read_transaction import PersistenceUnavailable
 from app.shared.kernel.identifiers import PrincipalId, SpaceId
@@ -1780,7 +1780,7 @@ def test_run_reader_snapshot_revocation_and_tls_failure(
     run_reader_db: tuple[psycopg.Connection, str, str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from app.adapters.postgres_run_read import PostgresRunReadRepository
+    from app.contexts.runs.adapters.postgres_run_read import PostgresRunReadRepository
 
     admin, writer, reader, _ = run_reader_db
     DurableRunService(PostgresRunUnitOfWork(writer)).create(
