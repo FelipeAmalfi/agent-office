@@ -39,3 +39,36 @@ integradas em develop, regressões e resolução verificadas e retomada humana.
 A auditoria histórica não prova conformidade SOLID integral. QA/Guardian
 preservam os contratos sem reescrever o legado indiscriminadamente. O novo padrão exige evidências e review; nenhuma
 correção de runtime, linter, guard existente ou workflow neste PR.
+
+## Disposição integrada — AO-019 (corte 00ec57c3)
+
+A auditoria acima permanece histórica. No corte integrado
+[`00ec57c3c14f6f0b72c5e394081080dc0d97c495`](https://github.com/FelipeAmalfi/agent-office/commit/00ec57c3c14f6f0b72c5e394081080dc0d97c495),
+os quatro recortes de arquitetura foram integrados ao develop por PRs humanos:
+
+| Recorte | Disposição integrada |
+|---|---|
+| [AO-206 / #27](https://github.com/FelipeAmalfi/agent-office/pull/27) | Porta SpaceReader da feature, composição injeta adapter, valores de Space/budget internos e guard TS de módulos internos. |
+| [AO-111 / #28](https://github.com/FelipeAmalfi/agent-office/pull/28) | Guard positivo de direção de imports backend, incluindo roots de composição, 52 casos do arquivo de boundary. |
+| [AO-112 / #29](https://github.com/FelipeAmalfi/agent-office/pull/29) | Política pura comum de conexão PostgreSQL, com 74 testes adicionais de caracterização. |
+| [AO-207 / #30](https://github.com/FelipeAmalfi/agent-office/pull/30) | HealthReader injetado e controller separado de view; validação de resultado por descritor próprio e guard TS específico. |
+
+No corte, CI push [backend](https://github.com/FelipeAmalfi/agent-office/actions/runs/51878130781)
+(435 não-PG + 51 PG TLS), [frontend](https://github.com/FelipeAmalfi/agent-office/actions/runs/51878130694)
+(399 Vitest + 52 Playwright), [integration](https://github.com/FelipeAmalfi/agent-office/actions/runs/51878130718)
+(liveness real + wrapper browser/HTTP/PG TLS) passaram. O CI de engenharia
+[51877660810](https://github.com/FelipeAmalfi/agent-office/actions/runs/51877660810)
+foi executado no PR, na árvore combinada equivalente, com cinco gates verdes;
+não é execução push pós-merge.
+
+A auditoria de resolução detectou em AO-206 uma lacuna equivalente à
+corrigida em AO-207: resultado de porta Space e dados internos podiam aceitar
+arranjos decorados, propriedades herdadas e executar getters. A correção
+AO-208 está **proposta**, com [evidência de testes](../frontend/docs/evidence/AO-208.md);
+somente merge e verificação de regressões no corte integrado podem fechar esse
+recorte. Não é exploração de autorização do servidor ou sandbox JS.
+
+DDD estratégico permanece refinamento de ownership/linguagem/invariantes a
+cada story; gates estáticos não certificam arquitetura ou SOLID integral.
+A pausa global de todas as features continua até merge dos refactors
+aprovados, verificação integrada e confirmação humana explícita da retomada.

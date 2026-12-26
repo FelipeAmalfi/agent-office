@@ -49,13 +49,15 @@ for (const source of [
 for (const outside of ["features/session/SessionPage.tsx", "app/ConnectedApp.tsx", "features/session/space-session.test.tsx"]) {
   assert.deepEqual(inspectSource(ts, "frontend/src/" + outside, 'import React from "react"; import { readSpace } from "../../api/space";'), []);
 }
-assert.equal(missingInwardModules([core]).length, 7);
+assert.equal(missingInwardModules([core]).length, 8);
+assert.ok(missingInwardModules([core]).includes("frontend/src/domain/data-record.ts"));
 // Chains: every module the core may import is inspected too, so the link that leaves is always caught.
 const chain = {
   "features/session/space-session.ts": 'import type { SessionState } from "./session";',
   "features/session/session.ts": 'import type { BudgetPreference } from "../budget/money";',
   "features/budget/money.ts": 'export type { BudgetPreference } from "../../domain/budget";',
-  "domain/budget.ts": 'export interface BudgetPreference { readonly limitMinor: number }',
+  "domain/budget.ts": 'import { ownData } from "./data-record"; export interface BudgetPreference { readonly limitMinor: number }',
+  "domain/data-record.ts": 'export const ownData = Object.getOwnPropertyDescriptor;',
   "features/budget/BudgetPreferences.tsx": 'import { useState } from "react"; import { currencies } from "./money";',
   "components/EmptyState.tsx": 'import { Link } from "react-router-dom";',
   "api/space.ts": 'import { currencies } from "../domain/budget";',
@@ -71,6 +73,8 @@ for (const [name, source] of [
   ["features/budget/money.ts", 'import { helper } from "./helper";'],
   ["features/session/session.ts", 'import { icon } from "../../components/Icon";'],
   ["domain/budget.ts", 'import type { SpaceResponse } from "../api/space";'],
+  ["domain/data-record.ts", 'import { readSpace } from "../api/space";'],
+  ["domain/data-record.ts", 'import { useEffect } from "react";'],
   ["domain/budget.ts", 'import type { ReactNode } from "react";'],
   ["domain/budget.ts", 'export const base = import.meta.env.VITE_API_BASE_URL;'],
 ]) assert.deepEqual(inspectChain({ [name]: source }).length, 1, "expected transitive failure: " + name + ": " + source);
@@ -116,4 +120,4 @@ for (const outside of ["app/App.tsx", "components/EmptyState.tsx", "api/http-hea
 }
 assert.deepEqual(missingConnectivityModules(Object.values(connectivity)), []);
 assert.deepEqual(missingConnectivityModules([connectivity.port, connectivity.hook, connectivity.monitor]), [connectivity.view]);
-console.log("TypeScript AST fixtures: 81 assertions passed (synthetic)");
+console.log("TypeScript AST fixtures: 84 assertions passed (synthetic)");
