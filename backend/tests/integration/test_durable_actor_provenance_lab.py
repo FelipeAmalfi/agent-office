@@ -629,3 +629,93 @@ def test_d8_child_process_commits_parent_cannot_replay(lab: Lab, tmp_path: Path)
     ) is True
     assert len(lab.rows()) == 1
     denied(lambda: run(lab.authority(), call))
+
+
+def test_d7_expiry_crossed_during_insert_preserves_observation_without_nonce(lab: Lab) -> None:
+    """An ordinary late denial is not a DB transaction failure."""
+    admin = lab.admin
+    admin.execute(
+        "CREATE FUNCTION ao_r1b_lab.pause_late_insert() RETURNS trigger "
+        "LANGUAGE plpgsql SET search_path=pg_catalog AS $$ BEGIN "
+        "PERFORM pg_advisory_xact_lock(31032); RETURN NEW; END; $$"
+    )
+    admin.execute(
+        "CREATE TRIGGER pause_late_insert BEFORE INSERT ON ao_r1b_lab.admission "
+        "FOR EACH ROW EXECUTE FUNCTION ao_r1b_lab.pause_late_insert()"
+    )
+    call = lab.issue(lifetime=3)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with admin.transaction():
+                admin.execute("SELECT pg_advisory_xact_lock(31032)")
+                future = pool.submit(run, lab.authority(), call)
+                wait_for_run_lock(admin, _APP)
+                # Confirm the post-authority INSERT barrier, not a different lock.
+                assert admin.execute(
+                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity "
+                    "WHERE application_name=%s AND wait_event_type='Lock' "
+                    "AND wait_event='advisory')",
+                    (_APP,),
+                ).fetchone() == (True,)
+                unless = time.monotonic() + 4
+                while db_tick(admin) < call.expires and time.monotonic() < unless:
+                    time.sleep(0.02)
+                assert db_tick(admin) >= call.expires
+            denied(lambda: future.result(timeout=10))
+        assert lab.rows() == []
+        assert admin.execute(
+            "SELECT last_tick >= %s FROM ao_r1b_lab.coordination", (call.expires,)
+        ).fetchone() == (True,)
+    finally:
+        admin.execute("DROP TRIGGER pause_late_insert ON ao_r1b_lab.admission")
+        admin.execute("DROP FUNCTION ao_r1b_lab.pause_late_insert()")
+
+
+def test_d2_invalid_proof_has_no_coordination_write(lab: Lab) -> None:
+    call = lab.issue()
+    tampered = call.proof[:-1] + ("A" if call.proof[-1] != "A" else "B")
+    before = lab.admin.execute("SELECT last_tick FROM ao_r1b_lab.coordination").fetchone()
+    denied(lambda: run(lab.authority(), replace(call, proof=tampered)))
+    assert lab.admin.execute("SELECT last_tick FROM ao_r1b_lab.coordination").fetchone() == before
+    assert lab.rows() == []
+    assert run(lab.authority(), call).revision == 0
+
+
+def test_d2_invalid_proof_never_waits_on_coordination_lock(lab: Lab) -> None:
+    call = lab.issue()
+    wrong = replace(call, context=replace(call.context, run=RUN_B.as_text()))
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with lab.admin.transaction():
+            lab.admin.execute("SELECT last_tick FROM ao_r1b_lab.coordination FOR UPDATE")
+            future = pool.submit(run, lab.authority(), wrong)
+            denied(lambda: future.result(timeout=3))
+    assert lab.admin.execute("SELECT last_tick FROM ao_r1b_lab.coordination").fetchone() == (0,)
+    assert lab.rows() == []
+    assert run(lab.authority(), call).revision == 0
+
+
+def test_d3_authorized_other_space_cannot_read_absent_target(lab: Lab) -> None:
+    # B has active membership and read grant in Space B; Run B exists only in A.
+    absent = lab.issue(
+        RequestContext(1, "run.read", SPACE_B.as_text(), RUN_B.as_text(), str(uuid4())),
+        actor="actor-b",
+    )
+    denied(lambda: run(lab.authority(), absent))
+    assert lab.rows() == []
+    # Same Run ID in two Spaces, distinct state. Synthetic setup only.
+    lab.admin.execute(
+        "UPDATE agent_office.run SET status='canceled', revision=1 "
+        "WHERE principal_id=%s AND space_id=%s AND run_id=%s",
+        (BOB.value, SPACE_B.value, RUN_A.value),
+    )
+    actor_a = run(lab.authority(), lab.issue())
+    actor_b = run(
+        lab.authority(),
+        lab.issue(
+            RequestContext(1, "run.read", SPACE_B.as_text(), RUN_A.as_text(), str(uuid4())),
+            actor="actor-b",
+        ),
+    )
+    assert (actor_a.status, actor_a.revision) == ("queued", 0)
+    assert (actor_b.status, actor_b.revision) == ("canceled", 1)
+    assert len(lab.rows()) == 2
