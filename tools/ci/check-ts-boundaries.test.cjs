@@ -1,6 +1,6 @@
 "use strict";
 const assert = require("node:assert/strict");
-const { inspectSource, inspectConfig, missingInwardModules } = require("./check-ts-boundaries.cjs");
+const { inspectSource, inspectConfig, missingInwardModules, missingConnectivityModules } = require("./check-ts-boundaries.cjs");
 const ts = require(require("node:path").resolve(process.argv[2]));
 const file = "frontend/src/app.tsx";
 assert.equal(inspectSource(ts, file, 'import React from "react"; import "./feature";').length, 0);
@@ -74,4 +74,46 @@ for (const [name, source] of [
   ["domain/budget.ts", 'import type { ReactNode } from "react";'],
   ["domain/budget.ts", 'export const base = import.meta.env.VITE_API_BASE_URL;'],
 ]) assert.deepEqual(inspectChain({ [name]: source }).length, 1, "expected transitive failure: " + name + ": " + source);
-console.log("TypeScript AST fixtures: 49 assertions passed (synthetic)");
+// AO-207: liveness reaches HTTP only through its reading port, which App composes with the adapter.
+const connectivity = {
+  port: "frontend/src/features/connectivity/health-reader.ts",
+  hook: "frontend/src/features/connectivity/useConnection.ts",
+  monitor: "frontend/src/features/connectivity/ConnectionMonitor.tsx",
+  view: "frontend/src/components/ConnectionStatus.tsx",
+};
+for (const [name, source] of [
+  ["port", 'export interface HealthReader { readonly read: (signal: AbortSignal) => Promise<unknown> }'],
+  ["hook", 'import { useEffect, useState } from "react"; import type { HealthReader } from "./health-reader";'],
+  ["monitor", 'import { ConnectionStatus } from "../../components/ConnectionStatus"; import { useConnection } from "./useConnection";'],
+  ["view", 'import { useId } from "react"; import { Icon } from "./Icon"; import type { Connection } from "../features/connectivity/useConnection";'],
+  ["view", '// import { fetchHealth } from "../api/health";\nconst label = "../api/health";'],
+]) assert.deepEqual(inspectSource(ts, connectivity[name], source), [], "expected allowed connectivity import: " + name + ": " + source);
+for (const [name, source] of [
+  ["view", 'import { fetchHealth, HealthError } from "../api/health";'],
+  ["view", 'import type { HealthErrorKind } from "../api/health";'],
+  ["view", 'export { fetchHealth } from "../api/health";'],
+  ["view", 'export * from "../api/health";'],
+  ["view", 'type Kind = import("../api/health").HealthErrorKind;'],
+  ["view", 'const api = import("../api/health");'],
+  ["view", 'const target = "../api/health"; const api = import(target);'],
+  ["view", 'const api = require("../api/health");'],
+  ["view", 'import api = require("../api/health");'],
+  ["view", 'import { createHttpHealthReader } from "../api/http-health-reader";'],
+  ["view", 'import { fetchHealth } from "./../features/../api/health";'],
+  ["view", 'import { fetchHealth } from "/src/api/health";'],
+  ["view", 'import { fetchHealth } from "https://example.test/health.js";'],
+  ["view", 'const base = import.meta.env.VITE_API_BASE_URL;'],
+  ["monitor", 'import { createHttpHealthReader } from "../../api/http-health-reader";'],
+  ["hook", 'import { fetchHealth } from "../../api/health";'],
+  ["hook", 'import { createHttpHealthReader } from "../../api/http-health-reader";'],
+  ["hook", 'import { helper } from "./helper";'],
+  ["hook", 'import { Link } from "react-router-dom";'],
+  ["port", 'import type { HealthErrorKind } from "../../api/health";'],
+  ["port", 'import type { ReactNode } from "react";'],
+]) assert.equal(inspectSource(ts, connectivity[name], source).length, 1, "expected connectivity failure: " + name + ": " + source);
+for (const outside of ["app/App.tsx", "components/EmptyState.tsx", "api/http-health-reader.ts", "features/connectivity/connection.test.tsx"]) {
+  assert.deepEqual(inspectSource(ts, "frontend/src/" + outside, 'import React from "react"; import { fetchHealth } from "../api/health";'), []);
+}
+assert.deepEqual(missingConnectivityModules(Object.values(connectivity)), []);
+assert.deepEqual(missingConnectivityModules([connectivity.port, connectivity.hook, connectivity.monitor]), [connectivity.view]);
+console.log("TypeScript AST fixtures: 81 assertions passed (synthetic)");

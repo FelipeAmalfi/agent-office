@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react';
-import { fetchHealth, HealthError } from '../api/health';
+import type { Connection } from '../features/connectivity/useConnection';
 
-type Connection = 'local' | 'checking' | 'online' | 'unavailable' | 'timeout' | 'response' | 'configuration';
 const descriptions: Record<Connection, { label: string; detail: string }> = {
   local: { label: 'Modo local', detail: 'A URL da API não foi configurada.' },
   checking: { label: 'Verificando API', detail: 'Aguardando a resposta de saúde.' },
@@ -12,46 +10,23 @@ const descriptions: Record<Connection, { label: string; detail: string }> = {
   configuration: { label: 'URL de API inválida', detail: 'A URL configurada deve usar HTTP ou HTTPS, sem credenciais.' },
 };
 
-export function ConnectionStatus({ apiBaseUrl }: { readonly apiBaseUrl?: string }) {
-  const configured = Boolean(apiBaseUrl?.trim());
-  const [status, setStatus] = useState<Connection>(configured ? 'checking' : 'local');
-  const [attempt, setAttempt] = useState(0);
+interface ConnectionStatusProps {
+  readonly status: Connection;
+  readonly onRetry: () => void;
+}
 
-  useEffect(() => {
-    if (!apiBaseUrl?.trim()) return;
-    const controller = new AbortController();
-    let active = true;
-    let timedOut = false;
-    const timeout = window.setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-      if (active) setStatus('timeout');
-    }, 5000);
-    void fetchHealth(apiBaseUrl, controller.signal)
-      .then(() => { if (active && !timedOut) setStatus('online'); })
-      .catch((error: unknown) => {
-        if (active) setStatus(timedOut ? 'timeout' : error instanceof HealthError ? error.kind : 'unavailable');
-      })
-      .finally(() => { window.clearTimeout(timeout); });
-    return () => {
-      active = false;
-      controller.abort();
-      window.clearTimeout(timeout);
-    };
-  }, [apiBaseUrl, attempt]);
-
-  const shown = configured ? status : 'local';
-  const description = descriptions[shown];
+export function ConnectionStatus({ status, onRetry }: ConnectionStatusProps) {
+  const description = descriptions[status];
   return (
     <div className="connection">
       <div className="connection__status" role="status" aria-live="polite" aria-atomic="true">
-        <div className={`connection__label connection__label--${shown}`}>
+        <div className={`connection__label connection__label--${status}`}>
           <span className="connection__dot" aria-hidden="true" />{description.label}
         </div>
         <p className="connection__detail">{description.detail}</p>
       </div>
-      {!['checking', 'local', 'online'].includes(shown) && (
-        <button className="text-button" type="button" aria-label="Tentar verificar API novamente" onClick={() => { setStatus('checking'); setAttempt((value) => value + 1); }}>
+      {!['checking', 'local', 'online'].includes(status) && (
+        <button className="text-button" type="button" aria-label="Tentar verificar API novamente" onClick={onRetry}>
           Tentar novamente
         </button>
       )}
