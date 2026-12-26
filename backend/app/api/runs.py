@@ -7,8 +7,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
-from app.application.authenticate import AuthenticationDenied, AuthenticationUnavailable
 from app.application.get_run_snapshot import RunSnapshotFailed, RunSnapshotUnavailable
+from app.contexts.identity.application.authenticate import (
+    AuthenticationDenied,
+    AuthenticationUnavailable,
+)
 from app.domain.run import MAX_REVISION, RunId
 from app.shared.http.protected import (
     NO_STORE_HEADERS,

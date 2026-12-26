@@ -11,10 +11,10 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from app.adapters.jwt_verifier import MAX_TOKEN_LENGTH, RS256AccessTokenVerifier
-from app.application.authenticate import Authenticate, AuthenticationDenied
-from app.application.ports.authentication import InvalidCredential, SubjectBinding
-from app.domain.federated_identity import FederatedSubject
+from app.contexts.identity.adapters.jwt_verifier import MAX_TOKEN_LENGTH, RS256AccessTokenVerifier
+from app.contexts.identity.application.authenticate import Authenticate, AuthenticationDenied
+from app.contexts.identity.application.ports.authentication import InvalidCredential, SubjectBinding
+from app.contexts.identity.domain.federated_identity import FederatedSubject
 from app.shared.kernel.identifiers import PrincipalId
 
 ISSUER = "https://identity.example.test/tenant"

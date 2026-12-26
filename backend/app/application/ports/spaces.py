@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from app.domain.identity import SpaceMembership
+from app.domain.membership import SpaceMembership
 from app.domain.space import Space
 from app.shared.kernel.identifiers import PrincipalId, SpaceId
 

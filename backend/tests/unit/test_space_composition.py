@@ -9,7 +9,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg.rows import tuple_row
 
-from app.adapters.postgres_read import PostgresReadRepository
+from app.adapters.postgres_space_read import PostgresSpaceReadRepository
+from app.contexts.identity.adapters.postgres_subject_binding import PostgresSubjectBindingRepository
 from app.shared.infrastructure.postgres.read_transaction import PersistenceUnavailable
 from app.shared.kernel.identifiers import PrincipalId, SpaceId
 from app.space_composition import load_space_services
@@ -45,7 +46,7 @@ def trusted(tmp_path: Path) -> dict[str, str]:
 def test_complete_config_is_tls_only_and_not_eager(trusted: dict[str, str]) -> None:
     services = load_space_services(trusted)
     assert services is not None
-    repository = cast(PostgresReadRepository, services.authenticate.repository)
+    repository = cast(PostgresSubjectBindingRepository, services.authenticate.repository)
     fields = conninfo_to_dict(repository.conninfo)
     assert fields["sslmode"] == "verify-full"
     assert fields["sslrootcert"] == trusted["AGENT_OFFICE_DB_CA_FILE"]
@@ -55,7 +56,9 @@ def test_complete_config_is_tls_only_and_not_eager(trusted: dict[str, str]) -> N
     assert fields["passfile"] == "/dev/null"
     assert "service" not in fields and "hostaddr" not in fields
     assert trusted["AGENT_OFFICE_DB_PASSWORD"] not in repr(services)
-    assert repository is services.get_space.repository
+    space_repository = cast(PostgresSpaceReadRepository, services.get_space.repository)
+    assert repository is not space_repository
+    assert repository.conninfo == space_repository.conninfo
 
 
 @pytest.mark.parametrize(
@@ -149,7 +152,7 @@ def test_db_config_reader_characterization(
         assert services is None
         return
     assert services is not None
-    repo = cast(PostgresReadRepository, services.authenticate.repository)
+    repo = cast(PostgresSubjectBindingRepository, services.authenticate.repository)
     assert repo.conninfo == make_conninfo(
         host=values["AGENT_OFFICE_DB_HOST"],
         port=values["AGENT_OFFICE_DB_PORT"],
@@ -176,7 +179,7 @@ def test_reader_connect_policy_and_ambient_recheck(
 ) -> None:
     services = load_space_services(trusted)
     assert services is not None
-    repo = cast(PostgresReadRepository, services.authenticate.repository)
+    repo = cast(PostgresSpaceReadRepository, services.get_space.repository)
     principal = PrincipalId.parse("00000000-0000-4000-8000-000000000001")
     space = SpaceId.parse("00000000-0000-4000-8000-000000000002")
     with patch("psycopg.connect", side_effect=psycopg.Error("synthetic driver error")) as connect:
@@ -231,9 +234,26 @@ def test_run_reader_config_is_distinct_complete_and_offline(trusted: dict[str, s
     repository = cast(PostgresRunReadRepository, run_service.reader)
     fields = conninfo_to_dict(repository.conninfo)
     expected = conninfo_to_dict(
-        cast(PostgresReadRepository, services.get_space.repository).conninfo
+        cast(PostgresSpaceReadRepository, services.get_space.repository).conninfo
     )
     expected.update(user="ao_run_reader", password="synthetic run reader")
     assert fields == expected
     assert valid["AGENT_OFFICE_RUN_DB_PASSWORD"] not in repr(repository)
     assert trusted["AGENT_OFFICE_DB_PASSWORD"] not in repr(repository)
+
+
+def test_composition_binds_only_the_consumer_capability(trusted: dict[str, str]) -> None:
+    with patch("psycopg.connect", side_effect=AssertionError("unexpected connection")) as connect:
+        services = load_space_services(trusted)
+    connect.assert_not_called()
+    assert services is not None
+    binding = services.authenticate.repository
+    space = services.get_space.repository
+    assert binding is not space
+    assert callable(getattr(binding, "find_binding", None))
+    assert not hasattr(binding, "find_access_snapshot")
+    assert callable(getattr(space, "find_access_snapshot", None))
+    assert not hasattr(space, "find_binding")
+    assert type(binding) is PostgresSubjectBindingRepository
+    assert type(space) is PostgresSpaceReadRepository
+    assert binding.conninfo == space.conninfo

@@ -13,12 +13,13 @@ from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from psycopg import Error as DatabaseError
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from app.adapters.jwt_verifier import RS256AccessTokenVerifier
-from app.adapters.postgres_read import PostgresReadRepository
 from app.adapters.postgres_run_read import PostgresRunReadRepository
-from app.application.authenticate import Authenticate
+from app.adapters.postgres_space_read import PostgresSpaceReadRepository
 from app.application.get_run_snapshot import GetRunSnapshot
 from app.application.get_space import GetSpace
+from app.contexts.identity.adapters.jwt_verifier import RS256AccessTokenVerifier
+from app.contexts.identity.adapters.postgres_subject_binding import PostgresSubjectBindingRepository
+from app.contexts.identity.application.authenticate import Authenticate
 from app.shared.infrastructure.postgres.config import (
     has_ambient_pg,
     tls_profile,
@@ -116,8 +117,9 @@ def _compose(values: Mapping[str, str]) -> SpaceServices:
         sslrootcert=str(ca_path),
         **profile,
     )
-    repo = PostgresReadRepository(conninfo)
-    return SpaceServices(Authenticate(verifier, repo), GetSpace(repo))
+    binding = PostgresSubjectBindingRepository(conninfo)
+    space = PostgresSpaceReadRepository(conninfo)
+    return SpaceServices(Authenticate(verifier, binding), GetSpace(space))
 
 
 def load_space_services(source: Mapping[str, str] | None = None) -> SpaceServices | None:
@@ -158,7 +160,7 @@ def load_run_snapshot_service(
     ):
         return None
     repo = services.get_space.repository
-    if type(repo) is not PostgresReadRepository:
+    if type(repo) is not PostgresSpaceReadRepository:
         return None
     try:
         if conninfo_to_dict(repo.conninfo).get("user") == reader:

@@ -12,7 +12,7 @@ from app.application.get_run_snapshot import (
     RunSnapshotUnavailable,
 )
 from app.application.ports.run_snapshots import RunReadSnapshot
-from app.domain.identity import Principal
+from app.contexts.identity.domain.principal import Principal
 from app.domain.run import MAX_REVISION, RunId, RunScope, RunStatus, Workflow
 from app.shared.kernel.identifiers import PrincipalId, SpaceId
 

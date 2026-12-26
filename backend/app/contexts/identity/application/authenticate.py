@@ -2,14 +2,14 @@
 
 from dataclasses import dataclass, field
 
-from app.application.ports.authentication import (
+from app.contexts.identity.application.ports.authentication import (
     InvalidCredential,
     SubjectBinding,
     SubjectBindingRepository,
     TokenVerifier,
 )
-from app.domain.federated_identity import FederatedSubject
-from app.domain.identity import Principal
+from app.contexts.identity.domain.federated_identity import FederatedSubject
+from app.contexts.identity.domain.principal import Principal
 
 
 class AuthenticationDenied(Exception):

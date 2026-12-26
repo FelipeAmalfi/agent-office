@@ -5,9 +5,10 @@ import pytest
 
 from app.application.get_space import GetSpace, SpaceLookupFailed, SpaceUnavailable
 from app.application.ports.spaces import SpaceAccessSnapshot
+from app.contexts.identity.domain.principal import Principal
 from app.domain.authorization import can_read_space
 from app.domain.budget import BudgetPreference, Currency
-from app.domain.identity import MembershipRole, MembershipStatus, Principal, SpaceMembership
+from app.domain.membership import MembershipRole, MembershipStatus, SpaceMembership
 from app.domain.space import Space
 from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
