@@ -586,11 +586,11 @@ def test_real_browser_space_flow(
             "AO_BROWSER_FIXTURE": str(fixture),
             "PLAYWRIGHT_BROWSERS_PATH": os.environ["PLAYWRIGHT_BROWSERS_PATH"],
         }
-        # Direct locked Playwright runner, with no credential-bearing argv.
+        # Direct root-workspace locked Playwright runner, with no credential-bearing argv.
         browser = subprocess.Popen(
             [
                 "node",
-                "node_modules/@playwright/test/cli.js",
+                "../node_modules/@playwright/test/cli.js",
                 "test",
                 "--config",
                 "e2e-integration/space.config.ts",

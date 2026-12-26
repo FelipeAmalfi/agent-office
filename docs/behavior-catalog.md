@@ -325,3 +325,15 @@ AO-017 é somente documental. AO-109/AO-205 são tickets independentes; owners/Q
   Camada: processos reais distintos + PG TLS descartável, **prova planejada**,
   não claim de produção/efeito externo exactly-once/crash do próprio DB.
   TDD sem RED artificial (prova test-only de comportamento existente).
+
+### BDD-AO020-001 — Design system standalone antes da migração
+
+- **Given** biblioteca visual isolada e galeria sintética dev, **When**
+  componentes, ícones, marca, controles, estados, contraste, foco e layout
+  responsivo são exercitados, **Then** semântica e props nativos preservados,
+  dependências somente UI/React, workspace JS com links internos exatos, tema claro/escuro validado, nenhuma operação ou dados no build de produção.
+- **Locators:** design-system/src/*.test.ts(x), contracts.typecheck.tsx,
+  frontend/e2e/design-system.spec.ts, tools/ci/check-ts-boundaries.test.cjs.
+  Matrizes G1–G7/W1–W6 e RED/GREEN em [AO-020](../frontend/docs/evidence/AO-020.md).
+- **Limite:** biblioteca/galeria isolada, nenhuma tela de produção migrada.
+  Após migração, DS única fonte visual; exceção ADR/Guardian/decisão humana.
