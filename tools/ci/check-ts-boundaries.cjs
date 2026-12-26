@@ -39,9 +39,38 @@ function missingInwardModules(names) {
   return INWARD_MODULES.filter(file => !names.includes(file));
 }
 
+// AO-207: designated liveness modules. The port imports nothing and the hook adds only React, so
+// neither can hide an indirect dependency. Screens stay free, except for a direct import of an API client.
+const HEALTH_PORT = "frontend/src/features/connectivity/health-reader.ts";
+const CONNECTIVITY_CORE = new Map([
+  [HEALTH_PORT, []],
+  ["frontend/src/features/connectivity/useConnection.ts", ["react", HEALTH_PORT]],
+]);
+const CONNECTIVITY_SCREENS = [
+  "frontend/src/components/ConnectionStatus.tsx",
+  "frontend/src/features/connectivity/ConnectionMonitor.tsx",
+];
+const CONNECTIVITY_MODULES = [...CONNECTIVITY_CORE.keys(), ...CONNECTIVITY_SCREENS];
+
+function bypassesHealthPort(ts, file, node) {
+  // A computed specifier cannot be checked, so it is refused.
+  if (!node || !ts.isStringLiteralLike(node)) return true;
+  const isRelative = node.text.startsWith(".");
+  const target = isRelative ? path.posix.normalize(path.posix.join(path.posix.dirname(file), node.text)) : node.text;
+  const allowed = CONNECTIVITY_CORE.get(file);
+  if (allowed) return !allowed.includes(target) && !allowed.includes(`${target}.ts`);
+  // Rooted paths and URLs would reach a client without naming it relatively.
+  return isRelative ? /^frontend\/src\/api(?:\/|$)/.test(target) : /^\/|:/.test(target);
+}
+
+function missingConnectivityModules(names) {
+  return CONNECTIVITY_MODULES.filter(file => !names.includes(file));
+}
+
 function inspectSource(ts, file, source) {
   const errors = [];
   const isInward = INWARD_MODULES.includes(file);
+  const isConnectivity = CONNECTIVITY_MODULES.includes(file);
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   if (ast.parseDiagnostics.length) errors.push("TypeScript/JavaScript source syntax invalid");
   function inspectLiteral(node) {
@@ -53,6 +82,9 @@ function inspectSource(ts, file, source) {
     inspectLiteral(node);
     if (isInward && pointsOutward(ts, file, node)) {
       errors.push(`inward module imports outside the core: ${path.posix.basename(file)}`);
+    }
+    if (isConnectivity && bypassesHealthPort(ts, file, node)) {
+      errors.push(`connectivity module bypasses its reading port: ${path.posix.basename(file)}`);
     }
   }
   function visit(node) {
@@ -72,8 +104,8 @@ function inspectSource(ts, file, source) {
       }
     } else if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "URL") {
       inspectLiteral(node.arguments?.[0]);
-    } else if (isInward && ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
-      errors.push(`inward module reads build configuration: ${path.posix.basename(file)}`);
+    } else if ((isInward || isConnectivity) && ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
+      errors.push(`${isInward ? "inward" : "connectivity"} module reads build configuration: ${path.posix.basename(file)}`);
     }
     ts.forEachChild(node, visit);
   }
@@ -139,12 +171,16 @@ function run(ts, root) {
     console.error("FAIL", `inward module missing: ${path.posix.basename(file)}`);
     count++;
   }
+  if (relevant.length) for (const file of missingConnectivityModules(relevant)) {
+    console.error("FAIL", `connectivity module missing: ${path.posix.basename(file)}`);
+    count++;
+  }
   if (!relevant.length) console.log("Frontend AST: NOT APPLICABLE (no tracked JS/TS source or tsconfig)");
   else console.log("Frontend AST inspected", relevant.length, "tracked files");
   return count ? 1 : 0;
 }
 
-module.exports = { crosses, inspectSource, inspectConfig, missingInwardModules, run };
+module.exports = { crosses, inspectSource, inspectConfig, missingInwardModules, missingConnectivityModules, run };
 if (require.main === module) {
   try {
     if (!process.argv[2]) throw new Error("pinned TypeScript compiler path required");

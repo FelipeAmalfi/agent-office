@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { findNavigationMatch, sections, type NavigationPage } from './navigation';
+import { createHttpHealthReader } from '../api/http-health-reader';
 import { Icon } from '../components/Icon';
-import { ConnectionStatus } from '../components/ConnectionStatus';
 import { EmptyState } from '../components/EmptyState';
 import { BudgetPage } from '../features/budget/BudgetPage';
+import { ConnectionMonitor } from '../features/connectivity/ConnectionMonitor';
 import { Home } from '../features/home/Home';
 import { MissionControlPage } from '../features/mission-control/MissionControlPage';
 import { RUNS_UNAVAILABLE, type RunsState } from '../features/mission-control/runs';
@@ -50,6 +51,7 @@ export function App({ apiBaseUrl, session = SESSION_UNAVAILABLE, runs = RUNS_UNA
   const heading = useRef<HTMLHeadingElement>(null);
   const previousPath = useRef(pathname);
   const title = page?.label ?? 'Página não encontrada';
+  const healthReader = useMemo(() => (apiBaseUrl?.trim() ? createHttpHealthReader(apiBaseUrl) : null), [apiBaseUrl]);
 
   useEffect(() => {
     document.title = `${title} | Agent Office`;
@@ -87,7 +89,7 @@ export function App({ apiBaseUrl, session = SESSION_UNAVAILABLE, runs = RUNS_UNA
         <main id="main-content" className="main-content">
           <header className="topbar">
             <p className="breadcrumb">{activeSection.label} <span aria-hidden="true">/</span> {title}</p>
-            <ConnectionStatus key={apiBaseUrl ?? ''} apiBaseUrl={apiBaseUrl} />
+            <ConnectionMonitor key={apiBaseUrl ?? ''} reader={healthReader} />
           </header>
           <div className="page-heading">
             <p className="eyebrow">WORKSPACE</p>
