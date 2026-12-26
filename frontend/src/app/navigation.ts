@@ -19,7 +19,7 @@ export const sections: readonly NavigationSection[] = [
     { path: '/feed', label: 'Feed', description: 'Resultados e notícias de fontes autorizadas.' },
   ] },
   { id: 'office', label: 'Escritório', icon: 'office', pages: [
-    { path: '/chat', label: 'Chat', description: 'Converse com o orquestrador e acompanhe suas solicitações.' },
+    { path: '/chat', label: 'Chat', description: 'Rascunhe localmente e consulte o contexto do Space, sem enviar mensagens.' },
     { path: '/agentes', label: 'Agentes', description: 'Descubra e configure os agentes do escritório.' },
   ] },
   { id: 'build', label: 'Construir', icon: 'build', pages: [

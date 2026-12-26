@@ -5,6 +5,7 @@ import { createHttpHealthReader } from '../api/http-health-reader';
 import { Icon } from '../components/Icon';
 import { EmptyState } from '../components/EmptyState';
 import { BudgetPage } from '../features/budget/BudgetPage';
+import { ChatPage } from '../features/chat/ChatPage';
 import { ConnectionMonitor } from '../features/connectivity/ConnectionMonitor';
 import { Home } from '../features/home/Home';
 import { MissionControlPage } from '../features/mission-control/MissionControlPage';
@@ -35,6 +36,7 @@ interface PageContentProps {
 function PageContent({ page, session, runs }: PageContentProps) {
   switch (page.path) {
     case '/': return <Home />;
+    case '/chat': return <ChatPage session={session} runs={runs} />;
     case '/execucoes': return <MissionControlPage session={session} runs={runs} />;
     case '/sessao': return <SessionPage session={session} />;
     case '/orcamento': return <BudgetPage session={session} />;
