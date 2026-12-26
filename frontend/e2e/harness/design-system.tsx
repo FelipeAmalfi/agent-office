@@ -8,6 +8,7 @@ import {
 import type { IconName } from '@agent-office/design-system';
 import lockup from '@agent-office/design-system/brand/lockup.svg';
 import '@agent-office/design-system/styles.css';
+import '../../src/document.css';
 
 const icons: readonly IconName[] = [
   'today', 'office', 'build', 'projects', 'operate', 'knowledge', 'settings', 'arrow', 'empty',

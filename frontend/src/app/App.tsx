@@ -12,7 +12,7 @@ import { ConnectionMonitor } from '../features/connectivity';
 import { FeedPage } from '../features/feed';
 import { Home } from '../features/home';
 import { MissionControlPage } from '../features/mission-control';
-import { RUNS_UNAVAILABLE, type RunsState } from '../features/mission-control/runs';
+import { RUNS_UNAVAILABLE, type RunsState } from '../features/mission-control/model';
 import { SessionPage } from '../features/session';
 import { SESSION_UNAVAILABLE, type SessionState } from '../features/session/model';
 
@@ -50,12 +50,12 @@ function PageContent({ page, session, runs }: PageContentProps) {
 }
 
 /** Startup-only presentation configuration. No shell/readers mount on invalid input. */
-export function App({ theme = LIGHT_THEME, ...props }: AppProps) {
+export function App({ theme = LIGHT_THEME, apiBaseUrl, session, runs }: AppProps) {
   const configured = createTheme(theme);
   if (configured.kind !== 'valid') {
     return <ThemeScope theme={LIGHT_THEME}><Feedback kind="error">Configuração visual inválida. Não foi possível iniciar o escritório.</Feedback></ThemeScope>;
   }
-  return <ThemeScope theme={configured.theme}><AppShell {...props} /></ThemeScope>;
+  return <ThemeScope theme={configured.theme}><AppShell apiBaseUrl={apiBaseUrl} session={session} runs={runs} /></ThemeScope>;
 }
 
 function AppShell({ apiBaseUrl, session = SESSION_UNAVAILABLE, runs = RUNS_UNAVAILABLE }: Omit<AppProps, 'theme'>) {

@@ -49,12 +49,12 @@ for (const source of [
 for (const outside of ["features/session/SessionPage.tsx", "app/ConnectedApp.tsx", "features/session/space-session.test.tsx"]) {
   assert.deepEqual(inspectSource(ts, "frontend/src/" + outside, 'import React from "react"; import { readSpace } from "../../api/space";'), []);
 }
-assert.equal(missingInwardModules([core]).length, 12);
+assert.equal(missingInwardModules([core]).length, 14);
 assert.ok(missingInwardModules([core]).includes("frontend/src/domain/data-record.ts"));
 // Chains: every module the core may import is inspected too, so the link that leaves is always caught.
 const chain = {
   "features/session/space-session.ts": 'import type { SessionState } from "./session";',
-  "features/session/session.ts": 'import type { BudgetPreference } from "../budget/money";',
+  "features/session/session.ts": 'import type { BudgetPreference } from "../../domain/budget";',
   "features/budget/money.ts": 'export type { BudgetPreference } from "../../domain/budget";',
   "domain/budget.ts": 'import { ownData } from "./data-record"; export interface BudgetPreference { readonly limitMinor: number }',
   "domain/data-record.ts": 'export const ownData = Object.getOwnPropertyDescriptor;',
@@ -89,7 +89,7 @@ const connectivity = {
 for (const [name, source] of [
   ["port", 'export interface HealthReader { readonly read: (signal: AbortSignal) => Promise<unknown> }'],
   ["hook", 'import { useEffect, useState } from "react"; import type { HealthReader } from "./health-reader";'],
-  ["monitor", 'import { ConnectionStatus } from "../../components/ConnectionStatus"; import { useConnection } from "./useConnection";'],
+  ["monitor", 'import { ConnectionStatus } from "./ConnectionStatus"; import { useConnection } from "./useConnection";'],
   ["view", 'import { useId } from "react"; import { Icon } from "@agent-office/design-system"; import type { Connection } from "./useConnection";'],
   ["view", '// import { fetchHealth } from "../../api/health";\nconst label = "../../api/health";'],
 ]) assert.deepEqual(inspectSource(ts, connectivity[name], source), [], "expected allowed connectivity import: " + name + ": " + source);
@@ -195,3 +195,37 @@ for (const source of [
   'const x = require("../features/session/" + suffix);',
 ]) assert.ok(inspectSource(ts,"frontend/src/app/ConnectedApp.tsx",source).length,"expected Stage B rooted/computed rejection "+source);
 assert.deepEqual(inspectSource(ts,"frontend/src/app/ConnectedApp.tsx",'import { createSpaceSession } from "/src/features/session/application";'),[]);
+
+// AO028: every new frontend source is subject to the final boundary.
+for (const [file, source] of [
+  ["frontend/src/features/future/Novel.tsx", 'export const X = () => <button/>;'],
+  ["frontend/src/features/future/Novel.tsx", 'export const X = (props) => <section {...props}/>;'],
+  ["frontend/src/features/feed/FeedPage.tsx", 'import { resolveRuns } from "../mission-control/runs";'],
+  ["frontend/src/features/feed/FeedPage.tsx", 'import { RunsState } from "/src/features/mission-control/runs.ts?raw";'],
+  ["frontend/src/features/chat/LocalScratch.tsx", 'import { FeedPage } from "../feed/FeedPage";'],
+  ["frontend/src/demo/DemoApp.tsx", 'import { Button } from "@agent-office/design-system/src/Button";'],
+]) assert.ok(inspectSource(ts,file,source).length,"expected AO028 final source rejection "+source);
+for (const css of ['.x { border-radius: 13px; }', '.x { --local:#fff; color:var(--local); }', '.x { fill:#fff; }', '.x { filter:blur(2px); }', '.x { background-image:linear-gradient(#fff,#eee); }', '@import url(https://example.invalid/legacy.css);']) {
+  assert.ok(inspectMigratedCss(css).length,'expected AO028 final CSS rejection '+css);
+}
+for (const source of [
+  'import * as model from "../mission-control/model";',
+  'import { Hidden } from "../mission-control/model";',
+  'import { RunsState } from "../mission-control/model";',
+  'const name = "../mission-control/runs"; const p = import(name);',
+  'const p = import.meta.glob("../mission-control/*");',
+  'import { resolveRuns } from "/@fs/private/frontend/src/features/mission-control/runs.ts";',
+  'import { resolveRuns } from "@/features/mission-control/runs";',
+  'export const X = () => <div className="panel"/>;',
+  'const X = React.createElement("button");',
+]) assert.ok(inspectSource(ts,"frontend/src/features/feed/FeedPage.tsx",source).length);
+assert.deepEqual(inspectSource(ts,"frontend/src/features/feed/FeedPage.tsx",
+  'import { resolveRuns, type RunsState } from "/src/features/mission-control/model";'),[]);
+assert.ok(inspectSource(ts,"frontend/src/features/mission-control/model.ts",'export * from "./runs";').length);
+assert.ok(inspectSource(ts,"frontend/src/features/mission-control/runs.ts",'import { Button } from "@agent-office/design-system";').length);
+assert.ok(inspectSource(ts,"frontend/src/features/session/session.ts",'import type { BudgetPreference } from "../budget/money";').length);
+assert.ok(inspectSource(ts,"frontend/src/features/connectivity/ConnectionStatus.tsx",'import { FeedPage } from "../feed/FeedPage";').length);
+assert.deepEqual(inspectMigratedCss("html:has(.demo-banner) { scroll-padding-top:160px; } .x { grid-template-columns:repeat(auto-fit,minmax(90px,1fr)); align-items:flex-end; text-align:right; }"),[]);
+console.log("AO028 final source/CSS/facade assertions passed (synthetic)");
+
+assert.ok(inspectSource(ts,"frontend/src/features/mission-control/runs.ts",'import { MAX_BUDGET_MINOR } from "../../domain/budget";').length);

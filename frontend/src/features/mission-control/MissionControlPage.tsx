@@ -1,4 +1,4 @@
-import { EmptyState } from '../../components/EmptyState';
+import { EmptyState } from '@agent-office/design-system';
 import { SessionNotice } from '../session';
 import type { SessionState } from '../session/model';
 import { RunsPanel } from './RunsPanel';

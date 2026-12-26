@@ -7,7 +7,7 @@ export type { IconName, IconSize } from './Icon';
 export { BrandMark } from './BrandMark';
 export { Field, Label, Input, Select, Textarea, Help, ErrorText, FieldMessage } from './fields';
 export { Feedback, EmptyState } from './feedback';
-export { Stack, Grid, Facts } from './layout';
+export { Stack, Grid, Facts, ItemList } from './layout';
 export type { Gap } from './layout';
 export { createTheme, LIGHT_THEME, DARK_THEME, COLOR_ROLES } from './theme';
 export type { ThemeConfig, ThemeColors, ColorRole, ThemeResult } from './theme';

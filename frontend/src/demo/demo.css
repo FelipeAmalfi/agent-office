@@ -1,6 +1,8 @@
-/* Keep focused controls clear of the sticky banner, which wraps to more lines on narrow screens. */
-html { scroll-padding-top: 160px; }
-.demo-banner { position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 18px; padding: 8px 16px; background: #fff0db; color: #7a430b; border-bottom: 2px solid #a65d14; font-size: 13px; }
-.demo-banner p { margin: 0; }
-.demo-banner label { display: flex; align-items: center; gap: 8px; font-weight: 700; }
-.demo-banner select { font: inherit; min-height: 36px; padding: 4px 8px; border: 1px solid #a65d14; border-radius: 8px; background: #fff; color: #172a43; }
+/* Document scroll clearance is structural; banner colors and dimensions use DS roles. */
+html:has(.demo-banner) { scroll-padding-top:160px; }
+.ao-ui .demo-banner { position:sticky; top:0; z-index:4; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--ao-ui-space-2) var(--ao-ui-space-4); padding:var(--ao-ui-space-2) var(--ao-ui-space-4); background:var(--ao-ui-warning-container); color:var(--ao-ui-on-warning-container); border-bottom:var(--ao-ui-line-width) solid var(--ao-ui-on-warning-container); font-size:var(--ao-ui-font-small); }
+.ao-ui .demo-banner p { margin:0; }
+.ao-ui .demo-banner label { color:var(--ao-ui-on-warning-container); display:flex; align-items:center; flex-wrap:wrap; gap:var(--ao-ui-space-2); min-width:0; }
+.ao-ui .demo-banner .ao-ui-select { width:auto; max-width:100%; }
+/* Focus on the warning surface uses its contrast-validated foreground, not a potentially coincident generic focus color. */
+.ao-ui .demo-banner .ao-ui-select:focus-visible { outline-color:var(--ao-ui-on-warning-container); }

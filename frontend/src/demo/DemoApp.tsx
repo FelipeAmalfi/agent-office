@@ -1,5 +1,8 @@
 import { useState } from 'react';
+import { Label, LIGHT_THEME, Select, ThemeScope } from '@agent-office/design-system';
+import type { ThemeConfig } from '@agent-office/design-system';
 import { App } from '../app/App';
+import './demo.css';
 import { demoSessions, parseDemoKey } from './fixtures';
 import { demoRunsFor, demoRunsLabels, parseDemoRunsKey } from './run-fixtures';
 
@@ -14,7 +17,7 @@ function writeParam(name: string, value: string) {
 }
 
 /** Development-only viewer. Its entry (demo.html) is not an input of the production build. */
-export function DemoApp() {
+export function DemoApp({ theme = LIGHT_THEME }: { readonly theme?: ThemeConfig }) {
   const [key, setKey] = useState(() => parseDemoKey(readParam('estado')));
   const [runsKey, setRunsKey] = useState(() => parseDemoRunsKey(readParam('execucoes')));
 
@@ -31,24 +34,24 @@ export function DemoApp() {
   }
 
   return (
-    <>
+    <ThemeScope theme={theme}>
       <aside className="demo-banner" aria-label="Modo demonstração">
         <p><strong>Modo demonstração.</strong> Dados sintéticos, sem login, API ou acesso real.</p>
-        <label>
+        <Label>
           Estado
-          <select name="demo-state" value={key} onChange={(event) => { select(event.target.value); }}>
+          <Select name="demo-state" value={key} onChange={(event) => { select(event.target.value); }}>
             {Object.entries(demoSessions).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        <label>
+          </Select>
+        </Label>
+        <Label>
           Execuções
-          <select name="demo-runs" value={runsKey} onChange={(event) => { selectRuns(event.target.value); }}>
+          <Select name="demo-runs" value={runsKey} onChange={(event) => { selectRuns(event.target.value); }}>
             {Object.entries(demoRunsLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
+          </Select>
+        </Label>
       </aside>
       {/* Blocked sessions still receive the chosen runs, to show that the page refuses them. */}
-      <App session={demoSessions[key].session} runs={demoRunsFor(runsKey, key === 'authorized-second' ? 'demo-b' : 'demo-a')} />
-    </>
+      <App theme={theme} session={demoSessions[key].session} runs={demoRunsFor(runsKey, key === 'authorized-second' ? 'demo-b' : 'demo-a')} />
+    </ThemeScope>
   );
 }
