@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
 import subprocess
 import uuid
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 COMPOSE = Path(__file__).resolve().parent / "compose.yaml"
 ROLES = ("gateway", "identity", "authority")
@@ -26,10 +28,23 @@ for path, status, state in (("/health", 200, "alive"), ("/ready", 503, "not_conf
 
 
 class ComposeProject:
-    def __init__(self) -> None:
+    def __init__(self, folder: Path) -> None:
+        self.environment = {
+            "PATH": os.environ["PATH"],
+            "HOME": str(folder),
+            "DOCKER_CONFIG": str(folder),
+        }
+        env_file = folder / "empty.env"
+        env_file.touch(mode=0o600)
         self.command = [
             "docker",
+            "--host",
+            "unix:///var/run/docker.sock",
             "compose",
+            "--env-file",
+            str(env_file),
+            "--project-directory",
+            str(COMPOSE.parent),
             "--project-name",
             f"ao033-{uuid.uuid4().hex}",
             "--profile",
@@ -42,6 +57,7 @@ class ComposeProject:
         print(f"AO033 Compose: {description}", flush=True)
         result = subprocess.run(
             [*self.command, *arguments],
+            env=self.environment,
             capture_output=True,
             text=True,
             check=False,
@@ -61,7 +77,32 @@ class ComposeProject:
     def probe_gateway_host(self) -> None:
         endpoint = self.run("inspect own gateway mapping", "port", "gateway", "8080").strip()
         address, separator, port = endpoint.rpartition(":")
-        assert separator and address == "127.0.0.1" and 0 < int(port) <= 65535
+        valid_port = (
+            port.isascii() and port.isdecimal() and len(port) <= 5 and 0 < int(port) <= 65535
+        )
+        print(
+            f"AO033 mapping: empty={not endpoint}, loopback={address == '127.0.0.1'}, "
+            f"valid_port={valid_port}",
+            flush=True,
+        )
+        # Compose format may be a JSON array or line-delimited objects. Only the
+        # owned gateway's runtime publisher fields are inspected, not all host ports.
+        raw = self.run("inspect own runtime publishers", "ps", "--format", "json", "gateway")
+        decoded = (
+            json.loads(raw)
+            if raw.lstrip().startswith("[")
+            else [json.loads(line) for line in raw.splitlines() if line.strip()]
+        )
+        assert isinstance(decoded, list) and len(decoded) == 1
+        assert decoded[0]["Service"] == "gateway"
+        publishers = decoded[0].get("Publishers") or []
+        print(f"AO033 runtime publishers: count={len(publishers)}", flush=True)
+        assert separator and address == "127.0.0.1" and valid_port
+        assert len(publishers) == 1
+        publisher = publishers[0]
+        assert publisher["URL"] == "127.0.0.1"
+        assert publisher["TargetPort"] == 8080 and publisher["Protocol"] == "tcp"
+        assert publisher["PublishedPort"] == int(port)
         for path, status, state in (
             ("/health", 200, "alive"),
             ("/ready", 503, "not_configured"),
@@ -77,16 +118,26 @@ class ComposeProject:
 
 
 def main() -> None:
-    project = ComposeProject()
+    # Reject redirects, including empty values, before any Docker command.
+    if any(name.startswith(("DOCKER_", "COMPOSE_", "BUILDX_", "BUILDKIT_")) for name in os.environ):
+        raise RuntimeError("ambient Docker or Compose configuration is not permitted")
+    with TemporaryDirectory(prefix="ao033-compose-") as temporary:
+        run_project(ComposeProject(Path(temporary)))
+
+
+def run_project(project: ComposeProject) -> None:
     startup_attempted = False
     try:
         config = json.loads(project.run("render isolated config", "config", "--format", "json"))
         services = config["services"]
         assert set(services) == set(ROLES)
         assert config["networks"]["inert"]["internal"] is True
+        assert set(config["networks"]) == {"edge", "inert"}
+        assert set(services["gateway"]["networks"]) == {"edge", "inert"}
         assert services["gateway"]["ports"][0]["host_ip"] == "127.0.0.1"
         for role in ("identity", "authority"):
             assert not services[role].get("ports")
+            assert set(services[role]["networks"]) == {"inert"}
         startup_attempted = True
         # --wait checks process liveness via Compose healthchecks, never application readiness.
         project.run(

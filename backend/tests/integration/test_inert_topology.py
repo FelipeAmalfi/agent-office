@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import http.client
+import importlib
 import json
 import selectors
 import socket
@@ -157,14 +158,20 @@ def test_t5_compose_definition_is_an_explicit_private_inert_profile() -> None:
     compose = yaml.safe_load((LAB / "compose.yaml").read_text())
     services = compose["services"]
     assert set(services) == set(ROLES)
-    assert compose["networks"] == {"inert": {"internal": True}}
+    assert compose["networks"] == {
+        "inert": {"internal": True},
+        "edge": {
+            "driver": "bridge",
+            "driver_opts": {"com.docker.network.bridge.host_binding_ipv4": "127.0.0.1"},
+        },
+    }
     assert services["gateway"]["ports"] == ["127.0.0.1::8080"]
 
     for role, service in services.items():
         assert service["profiles"] == ["inert"]
         assert service["build"] == {"context": ".", "dockerfile": "Dockerfile"}
         assert service["command"] == [role, "--port", "8080", "--container"]
-        assert service["networks"] == ["inert"]
+        assert service["networks"] == (["edge", "inert"] if role == "gateway" else ["inert"])
         assert service["read_only"] is True
         assert service["user"] == "10001:10001"
         assert service["cap_drop"] == ["ALL"]
@@ -188,3 +195,71 @@ def test_t5_compose_definition_is_an_explicit_private_inert_profile() -> None:
     assert "USER 10001:10001" in dockerfile
     assert "COPY inert_service.py /opt/ao/inert_service.py" in dockerfile
     assert "RUN " not in dockerfile
+
+
+def test_t2_container_flag_refused_before_host_bind(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.syspath_prepend(str(LAB))
+    module = importlib.import_module("inert_service")
+    monkeypatch.setattr(sys, "argv", ["inert_service.py", "gateway", "--container"])
+    monkeypatch.setattr(Path, "is_file", lambda self: False)
+
+    def refused_bind(*args: object) -> None:
+        pytest.fail("host wildcard bind attempted")
+
+    monkeypatch.setattr(module, "ProbeServer", refused_bind)
+    with pytest.raises(SystemExit) as failure:
+        module.main()
+    assert failure.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "name", ["DOCKER_CONTEXT", "DOCKER_HOST", "COMPOSE_FILE", "BUILDX_BUILDER", "BUILDKIT_HOST"]
+)
+def test_t5_ambient_redirect_rejected_before_docker(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    monkeypatch.syspath_prepend(str(LAB))
+    module = importlib.import_module("compose_smoke")
+    monkeypatch.setenv(name, "")
+
+    def refused_command(*args: object, **kwargs: object) -> None:
+        pytest.fail("Docker command attempted with ambient configuration")
+
+    monkeypatch.setattr(module.ComposeProject, "run", refused_command)
+    with pytest.raises(RuntimeError, match="ambient Docker"):
+        module.main()
+
+
+def test_t2_container_flag_refused_by_actual_host_cli() -> None:
+    if Path("/.dockerenv").is_file():
+        pytest.skip("host-only invocation; container runtime is covered in Compose CI")
+    result = subprocess.run(
+        [sys.executable, "-I", "-B", str(LAB / "inert_service.py"), "gateway", "--container"],
+        capture_output=True,
+        text=True,
+        timeout=5,
+        check=False,
+    )
+    assert result.returncode == 2
+    assert result.stdout == ""
+
+
+def test_t5_docker_command_is_pinned_to_local_engine(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.syspath_prepend(str(LAB))
+    module = importlib.import_module("compose_smoke")
+    project = module.ComposeProject(tmp_path)
+
+    def verify(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        assert command[:4] == ["docker", "--host", "unix:///var/run/docker.sock", "compose"]
+        assert "--env-file" in command
+        assert Path(command[command.index("--env-file") + 1]).read_text() == ""
+        env = kwargs["env"]
+        assert isinstance(env, dict)
+        assert set(env) == {"PATH", "HOME", "DOCKER_CONFIG"}
+        assert env["HOME"] == env["DOCKER_CONFIG"] == str(tmp_path)
+        return subprocess.CompletedProcess(command, 0, stdout="ok")
+
+    monkeypatch.setattr(subprocess, "run", verify)
+    assert project.run("stub only", "config") == "ok"

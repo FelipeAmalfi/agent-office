@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from socket import socket
 
 ROLES = ("gateway", "identity", "authority")
@@ -65,6 +66,9 @@ def main() -> None:
     arguments = parser.parse_args()
     if not 0 <= arguments.port <= 65535:
         parser.error("port must be in range")
+    if arguments.container and not Path("/.dockerenv").is_file():
+        parser.error("container mode is only intended for Docker")
+    # This marker prevents accidental host invocation; it is not an isolation boundary.
     # The Gateway needs its container interface for the explicitly loopback-published port.
     # Identity and Authority do not accept traffic from the container network in this slice.
     host = "0.0.0.0" if arguments.container and arguments.role == "gateway" else "127.0.0.1"
