@@ -121,3 +121,41 @@ for (const outside of ["app/App.tsx", "components/EmptyState.tsx", "api/http-hea
 assert.deepEqual(missingConnectivityModules(Object.values(connectivity)), []);
 assert.deepEqual(missingConnectivityModules([connectivity.port, connectivity.hook, connectivity.monitor]), [connectivity.view]);
 console.log("TypeScript AST fixtures: 84 assertions passed (synthetic)");
+
+// AO-020: standalone UI is a presentation-only dependency layer.
+const ui = "design-system/src/Button.tsx";
+for (const source of [
+  'import { useId } from "react"; import { Badge } from "./Badge"; import "./ui.css";',
+  'export type { Tone } from "./types";',
+  'import { Icon } from "./nested/Icon";',
+]) assert.deepEqual(inspectSource(ts, ui, source), []);
+for (const source of [
+  'import type { Space } from "../domain/space";',
+  'import { App } from "../app/App";',
+  'import { readSpace } from "../api/space";',
+  'import { SessionNotice } from "../features/session/SessionNotice";',
+  'import { Link } from "react-router-dom";',
+  'import { createRoot } from "react-dom/client";',
+  'import { fixture } from "../demo/fixtures";',
+  'import { fixture } from "./Button.test";',
+  'import { fixture } from "./contracts.typecheck";',
+  'import { fixture } from "./nested/../../test/setup";',
+  'import "node:fs";', 'import "/src/ui/Badge";',
+  'import "./../ui/../api/health";', 'import "./nested/../Badge?raw";',
+  String.raw`import "./nested\\Icon";`, 'export * from "../app/App";',
+  'type X = import("../domain/space").Space;',
+  'const x = import("./Badge");', 'const x = import(target);',
+  'const x = require("./Badge");', 'const x = require.resolve("./Badge");',
+  'import x = require("./Badge");', 'const x = import.meta.env;',
+  'const x = new URL("./icon.svg", import.meta.url);',
+  '/// <reference path="../domain/space.ts" />',
+]) assert.ok(inspectSource(ts, ui, source).length, "expected UI boundary failure: " + source);
+assert.deepEqual(inspectSource(ts, "design-system/src/Button.test.tsx", 'import { render } from "@testing-library/react";'), []);
+assert.deepEqual(inspectSource(ts, "design-system/src/contracts.typecheck.tsx", 'import { Button } from "./Button";'), []);
+console.log("AO-020: 30 UI boundary assertions passed (synthetic)");
+
+// Public package API is the only allowed consumer import path.
+for (const specifier of ["@agent-office/design-system", "@agent-office/design-system/styles.css", "@agent-office/design-system/brand/lockup.svg"]) assert.deepEqual(inspectSource(ts, "frontend/e2e/harness/gallery.tsx", 'import "' + specifier + '";'), []);
+for (const specifier of ["@agent-office/design-system/src/Button", "../../../design-system/src/Button", "@agent-office/design-system/brand/unknown.svg"]) assert.ok(inspectSource(ts, "frontend/e2e/harness/gallery.tsx", 'import "' + specifier + '";').length);
+for (const source of ['fetch("https://example.test");', 'localStorage.getItem("x");', 'const x = process.env;', 'new WebSocket("wss://example.test")']) assert.ok(inspectSource(ts, ui, source).length);
+console.log("AO-020: 10 consumer/effect assertions passed (synthetic)");

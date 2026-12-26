@@ -217,6 +217,94 @@ sdist = { url = "https://files.pythonhosted.org/packages/pkg.tar.gz", hash = "sh
         self.assertTrue(self.with_ci({"backend/pyproject.toml": spec, "backend/uv.lock": lock.replace("https://pypi.org/simple", "https://example.com/simple")})[0])
 
 
+class WorkspaceDependencyTest(unittest.TestCase):
+    def fixture(self):
+        root = {"name": "agent-office-workspace", "version": "0.1.0", "private": True,
+                "workspaces": ["frontend", "design-system"]}
+        frontend = {"name": "agent-office-frontend", "version": "0.1.0", "private": True,
+                    "dependencies": {"react": "19.3.1"}, "devDependencies": {"@agent-office/design-system": "0.1.0"}}
+        design = {"name": "@agent-office/design-system", "version": "0.1.0", "private": True,
+                  "peerDependencies": {"react": "19.3.1"}}
+        packages = {"": root, "frontend": frontend, "design-system": design,
+                    "node_modules/agent-office-frontend": {"resolved": "frontend", "link": True},
+                    "node_modules/@agent-office/design-system": {"resolved": "design-system", "link": True},
+                    "node_modules/react": {"version": "19.3.1", "resolved": "https://registry.npmjs.org/react/-/react-19.3.1.tgz",
+                                           "integrity": "sha512-" + "A" * 86 + "=="}}
+        return root, frontend, design, {"lockfileVersion": 3, "packages": packages}
+
+    def files(self, root, frontend, design, lock):
+        return {name: json.dumps(value) for name, value in {
+            "package.json": root, "frontend/package.json": frontend,
+            "design-system/package.json": design, "package-lock.json": lock}.items()} | {"tools/ci/requirements.txt": REQ}
+
+    def test_exact_workspace_allowed(self):
+        files = self.files(*self.fixture())
+        self.assertEqual(architecture_errors(files, list(files)), [])
+        self.assertEqual(dependency_errors(files, list(files))[0], [])
+
+    def test_external_or_ambiguous_links_rejected(self):
+        for target in ("../backend", "https://example.test/archive", "design-system/../design-system", "frontend"):
+            root, frontend, design, lock = self.fixture()
+            lock["packages"]["node_modules/@agent-office/design-system"]["resolved"] = target
+            files = self.files(root, frontend, design, lock)
+            self.assertTrue(dependency_errors(files, list(files))[0])
+        root, frontend, design, lock = self.fixture()
+        lock["packages"]["node_modules/other"] = {"resolved": "design-system", "link": True}
+        files = self.files(root, frontend, design, lock)
+        self.assertTrue(dependency_errors(files, list(files))[0])
+
+    def test_root_runtime_and_manifest_mismatch_rejected(self):
+        root, frontend, design, lock = self.fixture()
+        root["dependencies"] = {"react": "19.3.1"}
+        files = self.files(root, frontend, design, lock)
+        self.assertTrue(architecture_errors(files, list(files)))
+        self.assertTrue(dependency_errors(files, list(files))[0])
+        root, frontend, design, lock = self.fixture()
+        # Change one child manifest independently of the lock.
+        lock["packages"]["design-system"] = dict(design, version="0.2.0")
+        files = self.files(root, frontend, design, lock)
+        self.assertTrue(dependency_errors(files, list(files))[0])
+
+    def test_workspace_peer_internal_version_and_legacy_lock(self):
+        for where, field, value in (
+            ("frontend", "devDependencies", {"@agent-office/design-system": "0.2.0"}),
+            ("design-system", "peerDependencies", {"react": "20.0.0"}),
+            ("design-system", "dependencies", {"unapproved": "1.0.0"}),
+        ):
+            root, frontend, design, lock = self.fixture()
+            child = frontend if where == "frontend" else design
+            child[field] = value
+            files = self.files(root, frontend, design, lock)
+            self.assertTrue(dependency_errors(files, list(files))[0])
+        files = self.files(*self.fixture())
+        files["frontend/package-lock.json"] = "{}"
+        self.assertTrue(architecture_errors(files, list(files)))
+        self.assertTrue(dependency_errors(files, list(files))[0])
+
+    def test_osv_covers_both_supported_js_lock_layouts(self):
+        from pathlib import Path
+        workflow = load_yaml((Path(__file__).resolve().parents[2] / ".github/workflows/guardrails.yml").read_text())
+        steps = workflow["jobs"]["dependency-gate"]["steps"]
+        run = next(step["run"] for step in steps if step.get("name", "").startswith("Verify OSV Scanner"))
+        loop = next(line.strip() for line in run.splitlines() if line.strip().startswith("for lock in "))
+        self.assertEqual(set(loop.removeprefix("for lock in ").removesuffix("; do").split()),
+                         {"tools/ci/requirements.txt", "backend/uv.lock", "package-lock.json", "frontend/package-lock.json"})
+
+    def test_protected_browser_launchers_use_hoisted_locked_cli(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[2]
+        config = (root / "frontend/e2e-integration/space.config.ts").read_text()
+        launcher = (root / "backend/tests/integration/test_postgres.py").read_text()
+        self.assertIn("node ../node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4174 --strictPort", config)
+        self.assertIn('"../node_modules/@playwright/test/cli.js"', launcher)
+
+    def test_external_registry_integrity_remain_required(self):
+        root, frontend, design, lock = self.fixture()
+        lock["packages"]["node_modules/react"].pop("integrity")
+        files = self.files(root, frontend, design, lock)
+        self.assertTrue(dependency_errors(files, list(files))[0])
+
+
 class ToolingPreflightTest(unittest.TestCase):
     def test_changed_lock_rejected(self):
         import preflight
