@@ -46,7 +46,11 @@ test('AO-209 production Chat is a local scratch that a reload discards', async (
     await page.keyboard.press('Enter');
     await page.keyboard.type('linha');
     await expect(draft(page)).toHaveValue('canario\nlinha');
-    await expect(page.getByText('13 de 2.000 caracteres')).toBeVisible();
+    const counter = page.getByRole('region', { name: 'Rascunho local' }).getByRole('status');
+    await expect(counter).toHaveText('13 de 2.000 caracteres');
+    await expect(counter).toHaveAttribute('aria-live', 'polite');
+    await expect(counter).toHaveAttribute('aria-atomic', 'true');
+    await expect(page.getByText('Rascunhe localmente e consulte o contexto do Space, sem enviar mensagens.')).toBeVisible();
     await expect(page.locator('main').getByRole('button')).toHaveCount(1);
     expect(await noOverflow(page)).toBe(true);
     await capture(page, testInfo.outputPath('scratch.png'));
@@ -71,7 +75,8 @@ test('AO-209 draft is limited, cleared and navigated by keyboard', async ({ page
     await expect(page.getByText('2.000 de 2.000 caracteres')).toBeVisible();
     await draft(page).press('End');
     await page.keyboard.type('x');
-    await expect(page.getByRole('alert')).toContainText('2.001');
+    await expect(page.getByRole('alert')).toContainText('Limite de 2.000 caracteres; alteração não aplicada.');
+    await expect(draft(page)).toHaveAttribute('aria-invalid', 'true');
     await expect(draft(page)).toHaveValue('😀'.repeat(2000));
     expect(await noOverflow(page)).toBe(true);
     await capture(page, testInfo.outputPath('refused.png'));
@@ -84,6 +89,7 @@ test('AO-209 draft is limited, cleared and navigated by keyboard', async ({ page
     await expect(draft(page)).toHaveValue('');
     await expect(draft(page)).toBeFocused();
     await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(draft(page)).not.toHaveAttribute('aria-invalid', 'true');
   });
 
   await test.step('When an unbroken text and markup are typed, then the layout holds and markup stays text', async () => {
@@ -94,6 +100,7 @@ test('AO-209 draft is limited, cleared and navigated by keyboard', async ({ page
 
   await test.step('When Mission Control is followed, then the draft is not in the address and does not return', async () => {
     await draft(page).fill('canario');
+    await expect(page.getByRole('region', { name: 'Contexto do Space' })).toContainText('As execuções exibidas já existem e não estão ligadas a este rascunho.');
     await capture(page, testInfo.outputPath('context.png'));
     await page.getByRole('region', { name: 'Contexto do Space' }).getByRole('link').press('Enter');
     await expect(page).toHaveURL(/#\/execucoes$/);

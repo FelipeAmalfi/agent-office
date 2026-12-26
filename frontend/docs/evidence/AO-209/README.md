@@ -72,3 +72,50 @@ devolver foco e rascunho com sessão em erro.
 
 Imagens geradas pelo Playwright: `scratch-*` do build de produção; `context-*` e
 `refused-desktop` da demonstração sintética, com a faixa de demonstração visível.
+
+## Rework QA/Judge — contagem limitada e comunicação acessível
+
+Corte Claude original `94a474ff0f9c7ce6c85243ed3e7a1e4e213e3718`,
+preservado como parent; executor da correção Codex Cloud, pois o ambiente
+local Claude estava indisponível. A evidência anterior refere-se à versão
+original. **As cinco imagens PNG acima são históricas do head Claude, não
+representam as novas mensagens/subtítulo/estado inválido.** Nenhuma imagem
+foi substituída ou recriada artificialmente.
+
+| ID | Given / When / Then | Prova |
+|---|---|---|
+| R1 | Dado rascunho, editar/recusar/limpar mantém contador em status polite atômico, descrição associada e erro alert; recusa marca campo inválido, sucesso/limpeza removem erro e invalidez; foco retorna ao campo. | `chat.test.tsx` scratch editing; `chat.spec.ts` keyboard |
+| R2 | Dado texto Unicode com até 2.000 code points, aceitar inteiro; ao exceder, contador satura em 2.001 chamadas de avanço do iterator, sem array/tamanho exato do paste, recusa inteiro preserva texto original e explica limite. | `chat.test.tsx` oversized scenarios, instrumentação do iterator; e2e keyboard |
+| R3 | Abrir Chat não implica conversa real; subtítulo declara rascunho/consulta de contexto sem envio e texto de descarte circunscrito à navegação interna ou reload. | availability; e2e production |
+| R4 | Space autorizado, qualquer estado da lista: nota explicita que execuções exibidas são existentes e não relacionadas ao rascunho; resolução/isolamento/ausência de contagem de outro Space preservados. | context; e2e Mission Control |
+
+RED observado em checkout do head original: `npm ci --offline --ignore-scripts --no-audit --no-fund`,
+`npm test` **493/493 PASS** antes de alterar teste. Em seguida apenas
+testes R1–R4, `npm test -- src/features/chat/chat.test.tsx` **13 fail /41 pass**,
+com subtítulo antigo, ausência status e nota, feedback de tamanho em vez
+de limite, iterator visitando 50.001 vezes em input de 50.000 code points.
+Adição teste de invalidez/foco independente e asserção do texto de descarte:
+**14 fail /41 pass** (exit 1) no código Claude inalterado. Não falha de
+import/setup. As asserções de tamanho exato recusado foram substituídas
+apenas pelo novo aceite de mensagem genérica; todas as demais garantias
+anteriores (valor, aceitos/negativos, scope, teclado, ausência de efeitos)
+preservadas e ampliadas.
+
+GREEN após alterações mínimas: 55/55 focados; **495/495 Vitest** total
+(493 +2 testes), lint/typecheck/build PASS, 84 asserções AST /72 arquivos
+rastreados PASS e git diff --check PASS. Contagem incremental pelo iterator
+Unicode, com guarda de curto-circuito em 2.001; estado guarda somente
+flag de recusa, não texto/tamanho rejeitado; não é benchmark de latência,
+limite de entrada do DOM ou sandbox JS. Regressão instrumenta apenas
+iterator do texto sintético; não usa tempo como critério. Teste de
+contador/status é semântico DOM, não leitor de tela real.
+
+Playwright local do rework **não executado**: Chromium wrapper presente
+mas binário subjacente ausente; não baixar browser nem executar contra
+sessão pessoal. E2E desktop/mobile alterado para os novos aceites; CI fixado
+no head atual deve provar execução real. Sem screenshots novas, sem
+afirmação de revisão visual atual. Testes originais em browser do Claude
+continuam evidência histórica, não substituem novo CI. Não há alteração
+de resolver, API, storage, provider, contrato, dependencies, workflow,
+roteamento, session scope ou assets. QA/Guardian/AppSec/Judge independentes
+e merge humano necessários.

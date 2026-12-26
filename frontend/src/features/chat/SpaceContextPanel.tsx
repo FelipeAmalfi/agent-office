@@ -29,6 +29,7 @@ export function SpaceContextPanel({ displayName, runs }: { readonly displayName:
       <div className="panel__header"><p className="eyebrow">CONTEXTO</p></div>
       <h2 id="chat-context-title">Contexto do Space</h2>
       <p className="space-name">{displayName}</p>
+      <p>As execuções exibidas já existem e não estão ligadas a este rascunho.</p>
       <RunsSummary runs={runs} />
       <Link className="card-link" to="/execucoes">Ver Mission Control</Link>
     </section>

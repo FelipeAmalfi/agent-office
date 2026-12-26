@@ -8,6 +8,7 @@ import { demoReadyA, demoReadyB } from '../../demo/run-fixtures';
 import { API, contextFor, fakePort, jsonResponse, SPACE_A, SPACE_B, spaceBody } from '../../test/space-fixtures';
 import { resolveRuns, type RunsState } from '../mission-control/runs';
 import type { SessionState } from '../session/session';
+import { countCharacters } from './draft';
 
 vi.mock('../mission-control/runs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../mission-control/runs')>();
@@ -73,6 +74,9 @@ describe('AO-209 chat availability', () => {
     expect(scratch).toHaveTextContent(/não é enviado/i);
     expect(scratch).toHaveTextContent(/não é salvo/i);
     expect(scratch).toHaveTextContent(/não gera histórico/i);
+    expect(scratch).toHaveTextContent(/descartado ao navegar para outra tela do Office ou recarregar/i);
+    expect(main().getByText('Rascunhe localmente e consulte o contexto do Space, sem enviar mensagens.')).toBeVisible();
+    expect(main().queryByText(/Converse com o orquestrador/i)).not.toBeInTheDocument();
     expect(draft()).toHaveValue('');
     expect(main().queryByText('Chat em preparação')).not.toBeInTheDocument();
     expect(main().queryByRole('region', { name: 'Contexto do Space' })).not.toBeInTheDocument();
@@ -115,9 +119,15 @@ describe('AO-209 scratch editing', () => {
   it('Given an empty scratch, when text is typed, then the counter follows it and nothing is requested', () => {
     render(tree(spaceA));
     expect(draft()).toHaveAccessibleDescription(/0 de 2\.000 caracteres/);
+    const counter = within(main().getByRole('region', { name: 'Rascunho local' })).getByRole('status');
+    expect(counter).toHaveAttribute('aria-live', 'polite');
+    expect(counter).toHaveAttribute('aria-atomic', 'true');
+    expect(counter).toHaveTextContent(/0 de 2\.000 caracteres/);
+    expect(draft()).not.toHaveAttribute('aria-invalid', 'true');
     type('olá\nmundo');
     expect(draft()).toHaveValue('olá\nmundo');
     expect(draft()).toHaveAccessibleDescription(/9 de 2\.000 caracteres/);
+    expect(counter).toHaveTextContent(/9 de 2\.000 caracteres/);
     expectNoRequest();
   });
 
@@ -134,20 +144,62 @@ describe('AO-209 scratch editing', () => {
   });
 
   it.each([
-    ['one code point over', 'a'.repeat(LIMIT + 1), '2.001'],
-    ['one astral code point over', '😀'.repeat(LIMIT + 1), '2.001'],
-    ['a large paste', 'b'.repeat(50_000), '50.000'],
-  ])('Given a draft, when a change is %s, then the whole change is refused and explained', (_label, change, size) => {
+    ['one code point over', 'a'.repeat(LIMIT + 1)],
+    ['one astral code point over', '😀'.repeat(LIMIT + 1)],
+    ['a large paste', 'b'.repeat(50_000)],
+  ])('Given a draft, when a change is %s, then the whole change is refused and explained', (_label, change) => {
     render(tree(spaceA));
     type('texto anterior');
     type(change);
     expect(draft()).toHaveValue('texto anterior');
-    expect(main().getByRole('alert')).toHaveTextContent(size);
+    expect(main().getByRole('alert')).toHaveTextContent('Limite de 2.000 caracteres; alteração não aplicada. O rascunho anterior foi mantido.');
+    expect(draft()).toHaveAttribute('aria-invalid', 'true');
+    expect(draft()).toHaveAttribute('aria-describedby', 'chat-draft-status chat-draft-error');
     expect(main().getByRole('alert')).toHaveTextContent(/anterior foi mantido/i);
     expect(draft()).toHaveAccessibleDescription(/anterior foi mantido/i);
     type('texto novo');
     expect(draft()).toHaveValue('texto novo');
     expect(main().queryByRole('alert')).not.toBeInTheDocument();
+    expect(draft()).not.toHaveAttribute('aria-invalid', 'true');
+    expect(draft()).toHaveAttribute('aria-describedby', 'chat-draft-status');
+  });
+
+  it('Given a refused edit, when it is corrected or cleared, then invalid state is removed and focus is preserved', () => {
+    render(tree(spaceA));
+    type('original');
+    type('a'.repeat(LIMIT + 1));
+    expect(draft()).toHaveAttribute('aria-invalid', 'true');
+    expect(draft()).toHaveAttribute('aria-describedby', 'chat-draft-status chat-draft-error');
+    expect(draft()).toHaveValue('original');
+    type('valid');
+    expect(draft()).not.toHaveAttribute('aria-invalid', 'true');
+    expect(main().queryByRole('alert')).not.toBeInTheDocument();
+    type('😀'.repeat(LIMIT + 1));
+    expect(draft()).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.click(clearButton());
+    expect(draft()).not.toHaveAttribute('aria-invalid', 'true');
+    expect(draft()).toHaveAttribute('aria-describedby', 'chat-draft-status');
+    expect(draft()).toHaveFocus();
+    expect(draft()).toHaveValue('');
+    expectNoRequest();
+  });
+
+  it('Given huge Unicode text, when counting, then no more than the saturated limit is visited', () => {
+    const text = '😀'.repeat(50_000);
+    const iterate = String.prototype[Symbol.iterator];
+    let visits = 0;
+    const spy = vi.spyOn(String.prototype, Symbol.iterator).mockImplementation(function (this: string) {
+      const iterator = iterate.call(this);
+      if (this === text) {
+        const next = iterator.next.bind(iterator);
+        iterator.next = () => { visits += 1; return next(); };
+      }
+      return iterator;
+    });
+    let result: number;
+    try { result = countCharacters(text); } finally { spy.mockRestore(); }
+    expect(visits).toBe(LIMIT + 1);
+    expect(result).toBe(LIMIT + 1);
   });
 
   it.each([
@@ -188,6 +240,8 @@ describe('AO-209 scratch editing', () => {
     expect(draft()).toHaveFocus();
     expect(main().queryByRole('alert')).not.toBeInTheDocument();
     expect(clearButton()).toBeDisabled();
+    expect(draft()).not.toHaveAttribute('aria-invalid', 'true');
+    expect(draft()).toHaveAttribute('aria-describedby', 'chat-draft-status');
   });
 
   it('Given markup, when it is typed, then it stays text in the field and nowhere else', () => {
@@ -307,6 +361,7 @@ describe('AO-209 authorized context', () => {
     render(tree(spaceA, runs));
     expectOnly(expected);
     expect(context()).toHaveTextContent('Space fictício de demonstração');
+    expect(context()).toHaveTextContent('As execuções exibidas já existem e não estão ligadas a este rascunho.');
     expect(within(context()).getByRole('link', { name: /Mission Control/ })).toHaveAttribute('href', '/execucoes');
     expectNoRequest();
   });
