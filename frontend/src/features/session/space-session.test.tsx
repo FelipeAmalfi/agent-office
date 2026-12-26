@@ -2,11 +2,16 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHttpSpaceReader } from '../../api/http-space-reader';
+import type { SpaceApiConfig } from '../../api/space';
 import { ConnectedApp } from '../../app/ConnectedApp';
 import { API, contextFor, fakePort, jsonResponse, problemResponse, SPACE_A, SPACE_B, spaceBody, TOKEN_A } from '../../test/space-fixtures';
 import { MAX_REJECTED_SESSIONS } from './rejected-sessions';
 import type { SessionPort, SpaceContext } from './session-port';
-import { createSpaceSession, SPACE_TIMEOUT_MS } from './space-session';
+import { createSpaceSession as createSession, SPACE_TIMEOUT_MS } from './space-session';
+
+/** Same composition as `ConnectedApp`: this suite covers the controller together with real HTTP parsing. */
+const createSpaceSession = (port: SessionPort, config: SpaceApiConfig) => createSession(port, createHttpSpaceReader(config));
 
 interface PendingCall {
   readonly url: string;

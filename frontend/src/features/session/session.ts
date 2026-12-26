@@ -1,4 +1,4 @@
-import type { BudgetPreference } from '../budget/money';
+import type { BudgetPreference } from '../../domain/budget';
 
 /** What the UI needs from one Space the backend already authorized. View model, not a contract type. */
 export interface SpaceView {

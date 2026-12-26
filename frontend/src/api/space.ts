@@ -1,12 +1,14 @@
-/** Closed DTOs of `GET /api/v1/spaces/{spaceId}` (contracts/openapi.yaml 0.2.0). */
-export const spaceCurrencies = ['BRL', 'USD'] as const;
-export const MAX_LIMIT_MINOR = 2_147_483_647;
+import { currencies, MAX_BUDGET_MINOR } from '../domain/budget';
+import type { Currency } from '../domain/budget';
 
+export { MAX_BUDGET_MINOR as MAX_LIMIT_MINOR } from '../domain/budget';
+
+/** Closed DTO of `GET /api/v1/spaces/{spaceId}` (contracts/openapi.yaml 0.2.0). */
 export interface SpaceResponse {
   readonly id: string;
   readonly displayName: string;
   readonly budget: {
-    readonly currency: (typeof spaceCurrencies)[number];
+    readonly currency: Currency;
     readonly limitMinor: number;
   };
 }
@@ -69,9 +71,9 @@ export function parseSpace(value: unknown): SpaceResponse | null {
   if (nameLength < 1 || nameLength > 120) return null;
   if (!isClosedRecord(budget, ['currency', 'limitMinor'])) return null;
   const { limitMinor } = budget;
-  const currency = spaceCurrencies.find((code) => code === budget.currency);
+  const currency = currencies.find((code) => code === budget.currency);
   if (!currency || typeof limitMinor !== 'number' || !Number.isInteger(limitMinor)) return null;
-  if (limitMinor < 0 || limitMinor > MAX_LIMIT_MINOR) return null;
+  if (limitMinor < 0 || limitMinor > MAX_BUDGET_MINOR) return null;
   return { id, displayName, budget: { currency, limitMinor } };
 }
 

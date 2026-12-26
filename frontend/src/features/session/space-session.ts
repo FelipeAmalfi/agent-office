@@ -1,7 +1,7 @@
-import { isAccessToken, readSpace, type SpaceApiConfig, type SpaceResult } from '../../api/space';
 import { rejectionOf, rejectSession } from './rejected-sessions';
 import type { SessionState } from './session';
 import type { SessionPort, SpaceContext } from './session-port';
+import type { SpaceReader, SpaceReadOutcome, SpaceReadRequest } from './space-reader';
 
 export const SPACE_TIMEOUT_MS = 5000;
 
@@ -21,7 +21,7 @@ type Access =
   | { readonly usable: false; readonly state: SessionState };
 
 /** Asks the port afresh. A missing or malformed token and a failing callback all mean signed out. */
-function readAccess(port: SessionPort): Access {
+function readAccess(port: SessionPort, reader: SpaceReader): Access {
   try {
     const context = port.getContext();
     if (!context) return { usable: false, state: UNAUTHENTICATED };
@@ -30,10 +30,19 @@ function readAccess(port: SessionPort): Access {
     const rejection = rejectionOf(port, target);
     if (rejection) return { usable: false, state: rejection };
     const accessToken = context.accessToken();
-    return isAccessToken(accessToken) ? { usable: true, target, accessToken } : { usable: false, state: UNAUTHENTICATED };
+    return reader.acceptsToken(accessToken) ? { usable: true, target, accessToken } : { usable: false, state: UNAUTHENTICATED };
   } catch {
     // Dropped on purpose: an adapter error may quote the token.
     return { usable: false, state: UNAUTHENTICATED };
+  }
+}
+
+/** A reader that breaks its contract is a plain failure. Its error is dropped: it may quote the token. */
+async function readOnce(reader: SpaceReader, request: SpaceReadRequest): Promise<SpaceReadOutcome> {
+  try {
+    return await reader.read(request);
+  } catch {
+    return { kind: 'failed' };
   }
 }
 
@@ -41,24 +50,24 @@ function isSameTarget(a: Target, b: Target | null): boolean {
   return b !== null && a.principalKey === b.principalKey && a.sessionKey === b.sessionKey && a.spaceId === b.spaceId;
 }
 
-function toState(result: SpaceResult, load: number): SessionState {
-  switch (result.kind) {
-    case 'space': {
-      const { id, displayName, budget } = result.space;
+function toState(outcome: SpaceReadOutcome, spaceId: string, load: number): SessionState {
+  switch (outcome.kind) {
+    case 'available': {
+      const { displayName, budget } = outcome.space;
       // The load number keeps a draft from surviving a principal or session change on the same Space.
-      return { kind: 'authorized', space: { spaceKey: `${String(load)}:${id}`, displayName, budget } };
+      return { kind: 'authorized', space: { spaceKey: `${String(load)}:${spaceId}`, displayName, budget } };
     }
-    case 'rejected': return result.conformant ? UNAUTHENTICATED : FAILED;
+    case 'session-rejected': return outcome.confirmed ? UNAUTHENTICATED : FAILED;
     case 'not-available': return DENIED;
     case 'failed': return FAILED;
   }
 }
 
 /** Reads the Space of the current context while observed; keeps no Space data once unobserved. */
-export function createSpaceSession(port: SessionPort, config: SpaceApiConfig): SpaceSession {
+export function createSpaceSession(port: SessionPort, reader: SpaceReader): SpaceSession {
   const listeners = new Set<() => void>();
   const restingState = () => {
-    const access = readAccess(port);
+    const access = readAccess(port, reader);
     return access.usable ? PENDING : access.state;
   };
   let state = restingState();
@@ -78,14 +87,14 @@ export function createSpaceSession(port: SessionPort, config: SpaceApiConfig): S
   function startLoad(target: Target, accessToken: string) {
     const load = ++loads;
     const controller = new AbortController();
-    const finish = (result: SpaceResult) => {
+    const finish = (outcome: SpaceReadOutcome) => {
       // Superseded reads change nothing, not even with a late 401.
       if (controller.signal.aborted) return;
       cancelLoad?.();
-      const next = toState(result, load);
-      if (result.kind === 'rejected') rejectSession(port, target, next);
+      const next = toState(outcome, target.spaceId, load);
+      if (outcome.kind === 'session-rejected') rejectSession(port, target, next);
       // Asking again also covers an adapter that changed context or lost the token without notifying.
-      const access = readAccess(port);
+      const access = readAccess(port, reader);
       if (access.usable && isSameTarget(access.target, target)) publish(next);
       else sync();
     };
@@ -95,12 +104,12 @@ export function createSpaceSession(port: SessionPort, config: SpaceApiConfig): S
       clearTimeout(timeout);
       controller.abort();
     };
-    void readSpace(config, { spaceId: target.spaceId, accessToken, signal: controller.signal }).then(finish);
+    void readOnce(reader, { spaceId: target.spaceId, accessToken, signal: controller.signal }).then(finish);
   }
 
   function sync() {
     if (!observing) return;
-    const access = readAccess(port);
+    const access = readAccess(port, reader);
     if (access.usable && isSameTarget(access.target, current)) return;
     cancelLoad?.();
     if (access.usable) {
