@@ -49,7 +49,7 @@ for (const source of [
 for (const outside of ["features/session/SessionPage.tsx", "app/ConnectedApp.tsx", "features/session/space-session.test.tsx"]) {
   assert.deepEqual(inspectSource(ts, "frontend/src/" + outside, 'import React from "react"; import { readSpace } from "../../api/space";'), []);
 }
-assert.equal(missingInwardModules([core]).length, 6);
+assert.equal(missingInwardModules([core]).length, 7);
 // Chains: every module the core may import is inspected too, so the link that leaves is always caught.
 const chain = {
   "features/session/space-session.ts": 'import type { SessionState } from "./session";',

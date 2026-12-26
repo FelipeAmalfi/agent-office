@@ -1,4 +1,5 @@
-import type { SpaceView } from './session';
+import { parseSpaceDetails } from '../../domain/space';
+import type { SpaceDetails } from '../../domain/space';
 
 export interface SpaceReadRequest {
   readonly spaceId: string;
@@ -11,7 +12,7 @@ export interface SpaceReadRequest {
 /** What a read means to the session. Carries no server text, status, header or cause. */
 export type SpaceReadOutcome =
   /** Exactly the requested Space, already validated. */
-  | { readonly kind: 'available'; readonly space: Omit<SpaceView, 'spaceKey'> }
+  | { readonly kind: 'available'; readonly space: SpaceDetails }
   /** The session was refused. `confirmed` is false when the refusal itself could not be verified. */
   | { readonly kind: 'session-rejected'; readonly confirmed: boolean }
   | { readonly kind: 'not-available' }
@@ -23,4 +24,20 @@ export interface SpaceReader {
   readonly acceptsToken: (accessToken: unknown) => accessToken is string;
   /** One attempt, no retry. */
   readonly read: (request: SpaceReadRequest) => Promise<SpaceReadOutcome>;
+}
+
+/**
+ * Rebuilds an outcome from what an adapter really resolved, since types do not hold at run time.
+ * Corrupt data is a plain failure: it proves nothing about the session, so it never rejects one.
+ */
+export function parseOutcome(value: unknown): SpaceReadOutcome {
+  if (typeof value !== 'object' || value === null || !('kind' in value)) return { kind: 'failed' };
+  if (value.kind === 'available' && 'space' in value) {
+    const space = parseSpaceDetails(value.space);
+    if (space) return { kind: 'available', space };
+  }
+  if (value.kind === 'session-rejected' && 'confirmed' in value && typeof value.confirmed === 'boolean') {
+    return { kind: 'session-rejected', confirmed: value.confirmed };
+  }
+  return { kind: value.kind === 'not-available' ? 'not-available' : 'failed' };
 }

@@ -18,6 +18,7 @@ function crosses(file, specifier) {
 // allowed targets are inspected too, which also rules out indirect dependencies.
 const INWARD_MODULES = [
   "domain/budget",
+  "domain/space",
   "features/budget/money",
   "features/session/rejected-sessions",
   "features/session/session",

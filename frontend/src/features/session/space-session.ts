@@ -1,6 +1,7 @@
 import { rejectionOf, rejectSession } from './rejected-sessions';
 import type { SessionState } from './session';
 import type { SessionPort, SpaceContext } from './session-port';
+import { parseOutcome } from './space-reader';
 import type { SpaceReader, SpaceReadOutcome, SpaceReadRequest } from './space-reader';
 
 export const SPACE_TIMEOUT_MS = 5000;
@@ -40,7 +41,7 @@ function readAccess(port: SessionPort, reader: SpaceReader): Access {
 /** A reader that breaks its contract is a plain failure. Its error is dropped: it may quote the token. */
 async function readOnce(reader: SpaceReader, request: SpaceReadRequest): Promise<SpaceReadOutcome> {
   try {
-    return await reader.read(request);
+    return parseOutcome(await reader.read(request));
   } catch {
     return { kind: 'failed' };
   }
