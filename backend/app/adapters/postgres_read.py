@@ -7,6 +7,7 @@ from typing import Any, LiteralString
 import psycopg
 from psycopg.rows import tuple_row
 
+from app.adapters.postgres_config import has_ambient_pg
 from app.application.ports.authentication import SubjectBinding
 from app.application.ports.spaces import SpaceAccessSnapshot
 from app.domain.budget import BudgetPreference, Currency
@@ -48,7 +49,7 @@ class PostgresReadRepository:
     conninfo: str = field(repr=False)
 
     def _fetch_one(self, query: LiteralString, args: tuple[object, ...]) -> tuple[Any, ...] | None:
-        if any(key.startswith("PG") for key in environ):
+        if has_ambient_pg(environ):
             raise PersistenceUnavailable()
         try:
             with (

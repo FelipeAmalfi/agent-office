@@ -1,10 +1,8 @@
 """One scoped Run command per PostgreSQL transaction; no execution/provider."""
 
-import re
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from ipaddress import ip_address
 from os import environ
 from pathlib import Path
 from typing import Any
@@ -13,6 +11,14 @@ from uuid import UUID
 import psycopg
 from psycopg.conninfo import conninfo_to_dict
 
+from app.adapters.postgres_config import (
+    has_ambient_pg,
+    tls_profile,
+    valid_host,
+    valid_identifier,
+    valid_password,
+    valid_port,
+)
 from app.application.ports.runs import RunPermission, RunTransaction
 from app.application.run_service import RunOperationFailed, RunUnavailable
 from app.domain.identifiers import PrincipalId, SpaceId
@@ -98,51 +104,28 @@ def _checked_connection(conninfo: str) -> bool:
         data = {key: value for key, value in raw.items() if isinstance(value, str)}
         if len(raw) != len(data):
             return False
+        profile = tls_profile()
         required = {
             "host",
             "port",
             "dbname",
             "user",
             "password",
-            "sslmode",
             "sslrootcert",
-            "gssencmode",
-            "sslcertmode",
-            "require_auth",
-            "passfile",
-        }
+        } | set(profile)
         if set(data) not in (required, required | {"connect_timeout"}):
             return False
-        host = data["host"]
-        if "%" in host:
+        if not valid_host(data["host"]):
             return False
-        try:
-            ip_address(host)
-        except ValueError:
-            if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?", host):
-                return False
-            if any(
-                not x or len(x) > 63 or x.startswith("-") or x.endswith("-")
-                for x in host.split(".")
-            ):
-                return False
         port = data["port"]
         ca = Path(data["sslrootcert"])
         return (
-            data["sslmode"] == "verify-full"
-            and data["gssencmode"] == "disable"
-            and data["sslcertmode"] == "disable"
-            and data["require_auth"] == "scram-sha-256"
-            and data["passfile"] == "/dev/null"
+            all(data[key] == value for key, value in profile.items())
             and ca.is_absolute()
             and ca.is_file()
-            and re.fullmatch(r"[0-9]{1,5}", port) is not None
-            and 1 <= int(port) <= 65535
-            and all(
-                re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,62}", data[k]) for k in ("user", "dbname")
-            )
-            and 1 <= len(data["password"]) <= 1024
-            and all(32 <= ord(c) <= 126 for c in data["password"])
+            and valid_port(port)
+            and all(valid_identifier(data[k]) for k in ("user", "dbname"))
+            and valid_password(data["password"])
         )
     except (psycopg.Error, ValueError, TypeError, OSError, KeyError):
         return False
@@ -368,7 +351,7 @@ class PostgresRunUnitOfWork:
 
     @contextmanager
     def transaction(self, scope: RunScope, permission: RunPermission) -> Generator[RunTransaction]:
-        if any(key.startswith("PG") for key in environ) or not _checked_connection(self.conninfo):
+        if has_ambient_pg(environ) or not _checked_connection(self.conninfo):
             raise RunOperationFailed()
         try:
             scope = copy_scope(scope)

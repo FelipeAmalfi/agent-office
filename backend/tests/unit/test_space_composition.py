@@ -1,12 +1,16 @@
 from pathlib import Path
 from typing import cast
+from unittest.mock import patch
 
+import psycopg
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from psycopg.conninfo import conninfo_to_dict
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
+from psycopg.rows import tuple_row
 
-from app.adapters.postgres_read import PostgresReadRepository
+from app.adapters.postgres_read import PersistenceUnavailable, PostgresReadRepository
+from app.domain.identifiers import PrincipalId, SpaceId
 from app.space_composition import load_space_services
 from scripts.test_postgres import generate_tls
 
@@ -97,3 +101,95 @@ def test_ambient_redirect_rejected_even_with_explicit_source(
 ) -> None:
     monkeypatch.setenv("PGHOSTADDR", "192.0.2.1")
     assert load_space_services(trusted) is None
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "accepted"),
+    [
+        ("HOST", "192.0.2.1", True),
+        ("HOST", "2001:db8::1", True),
+        ("HOST", "database-1.example.test", True),
+        ("HOST", "a" * 63 + ".example", True),
+        ("HOST", "a" * 64 + ".example", False),
+        ("HOST", "db..example", False),
+        ("HOST", "-db.example", False),
+        ("HOST", "db-.example", False),
+        ("HOST", "db.example.", False),
+        ("HOST", "fe80::1%eth0", False),
+        ("HOST", "db,other", False),
+        ("HOST", "db:5432", False),
+        ("PORT", "00001", True),
+        ("PORT", "65535", True),
+        ("PORT", "0", False),
+        ("PORT", "65536", False),
+        ("PORT", "５４３２", False),
+        ("PORT", " 5432", False),
+        ("NAME", "_" + "n" * 62, True),
+        ("NAME", "n" * 64, False),
+        ("READER", "équipe", False),
+        ("READER", "1reader", False),
+        ("PASSWORD", "synthetic ' quoted \\ value", True),
+        ("PASSWORD", "a" * 1024, True),
+        ("PASSWORD", "a" * 1025, False),
+        ("PASSWORD", "é", False),
+        ("PASSWORD", "\n", False),
+    ],
+    ids=[f"policy-{n:02d}" for n in range(27)],
+)
+def test_db_config_reader_characterization(
+    trusted: dict[str, str], key: str, value: str, accepted: bool
+) -> None:
+    # Given a configured reader, when a field changes, then the current policy is preserved.
+    values = {**trusted, "AGENT_OFFICE_DB_" + key: value}
+    with patch("psycopg.connect", side_effect=AssertionError("unexpected connection")) as connect:
+        services = load_space_services(values)
+    connect.assert_not_called()
+    if not accepted:
+        assert services is None
+        return
+    assert services is not None
+    repo = cast(PostgresReadRepository, services.authenticate.repository)
+    assert repo.conninfo == make_conninfo(
+        host=values["AGENT_OFFICE_DB_HOST"],
+        port=values["AGENT_OFFICE_DB_PORT"],
+        dbname=values["AGENT_OFFICE_DB_NAME"],
+        user=values["AGENT_OFFICE_DB_READER"],
+        password=values["AGENT_OFFICE_DB_PASSWORD"],
+        sslmode="verify-full",
+        sslrootcert=values["AGENT_OFFICE_DB_CA_FILE"],
+        gssencmode="disable",
+        sslcertmode="disable",
+        require_auth="scram-sha-256",
+        passfile="/dev/null",
+    )
+    assert values["AGENT_OFFICE_DB_PASSWORD"] not in repr(repo)
+
+
+def test_reader_validates_ca_content_but_writer_path_is_distinct(trusted: dict[str, str]) -> None:
+    Path(trusted["AGENT_OFFICE_DB_CA_FILE"]).write_bytes(b"synthetic invalid CA")
+    assert load_space_services(trusted) is None
+
+
+def test_reader_connect_policy_and_ambient_recheck(
+    trusted: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services = load_space_services(trusted)
+    assert services is not None
+    repo = cast(PostgresReadRepository, services.authenticate.repository)
+    principal = PrincipalId.parse("00000000-0000-4000-8000-000000000001")
+    space = SpaceId.parse("00000000-0000-4000-8000-000000000002")
+    with patch("psycopg.connect", side_effect=psycopg.Error("synthetic driver error")) as connect:
+        with pytest.raises(PersistenceUnavailable, match="^Persistence unavailable$"):
+            repo.find_access_snapshot(principal, space)
+        connect.assert_called_once_with(
+            repo.conninfo,
+            autocommit=True,
+            row_factory=tuple_row,
+            connect_timeout=3,
+            options="-c statement_timeout=3000 -c lock_timeout=1500 -c search_path=pg_catalog",
+        )
+        connect.reset_mock()
+        monkeypatch.setenv("PG", "synthetic")
+        with pytest.raises(PersistenceUnavailable, match="^Persistence unavailable$"):
+            repo.find_access_snapshot(principal, space)
+        connect.assert_not_called()
