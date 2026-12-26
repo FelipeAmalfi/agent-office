@@ -3,13 +3,13 @@ from typing import cast
 
 import pytest
 
-from app.application.authenticate import (
+from app.contexts.identity.application.authenticate import (
     Authenticate,
     AuthenticationDenied,
     AuthenticationUnavailable,
 )
-from app.application.ports.authentication import InvalidCredential, SubjectBinding
-from app.domain.federated_identity import FederatedSubject
+from app.contexts.identity.application.ports.authentication import InvalidCredential, SubjectBinding
+from app.contexts.identity.domain.federated_identity import FederatedSubject
 from app.shared.kernel.identifiers import PrincipalId
 
 ISSUER = "https://identity.example.test"

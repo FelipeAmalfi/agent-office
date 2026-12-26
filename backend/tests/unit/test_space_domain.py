@@ -4,8 +4,9 @@ from uuid import UUID
 
 import pytest
 
+from app.contexts.identity.domain.principal import Principal
 from app.domain.budget import MAX_BUDGET_MINOR, BudgetPreference, Currency
-from app.domain.identity import MembershipRole, MembershipStatus, Principal, SpaceMembership
+from app.domain.membership import MembershipRole, MembershipStatus, SpaceMembership
 from app.domain.space import Space
 from app.shared.kernel.identifiers import PrincipalId, SpaceId
 

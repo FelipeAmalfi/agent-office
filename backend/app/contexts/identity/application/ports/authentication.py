@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from app.domain.federated_identity import FederatedSubject
+from app.contexts.identity.domain.federated_identity import FederatedSubject
 from app.shared.kernel.identifiers import PrincipalId
 
 

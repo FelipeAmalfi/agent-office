@@ -10,8 +10,11 @@ from starlette.datastructures import MutableHeaders
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.application.authenticate import AuthenticationDenied, AuthenticationUnavailable
 from app.application.get_space import SpaceLookupFailed, SpaceUnavailable
+from app.contexts.identity.application.authenticate import (
+    AuthenticationDenied,
+    AuthenticationUnavailable,
+)
 from app.shared.http.protected import NO_STORE_HEADERS as _HEADERS
 from app.shared.http.protected import UUID4_PATTERN
 from app.shared.http.protected import bearer_token as _token
