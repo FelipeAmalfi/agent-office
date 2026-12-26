@@ -12,8 +12,18 @@ APP = Path(__file__).resolve().parents[2] / "app"
 
 
 # Reviewed source roles and explicit dependency direction; new roots require review.
-_LAYER_PACKAGES = frozenset({"domain", "application", "api", "adapters", "workflows"})
 _ROOT_MODULES = frozenset({"__init__.py", "config.py", "main.py", "space_composition.py"})
+# Health is the only residual flat-layer entrypoint. No other paths are approved.
+_HEALTH_ROLES = {
+    "api/__init__.py": "health_namespace",
+    "api/health.py": "health_api",
+    "application/__init__.py": "health_namespace",
+    "application/health.py": "health_application",
+}
+_HEALTH_API = "app.api.health"
+_HEALTH_APPLICATION = "app.application.health"
+_CONFIG = "app.config"
+_COMPOSITION = "app.space_composition"
 # Shared roles are classified by exact path, not an unrestricted "shared" layer.
 _SHARED_ROLES = {
     "shared/__init__.py": "shared_namespace",
@@ -111,9 +121,6 @@ _CONTEXT_EDGES = {
     "runs_write_adapter": frozenset({_RUN_DOMAIN, _RUN_PORT, _RUN_SERVICE}),
     "runs_read_adapter": frozenset({_RUN_DOMAIN, _RUN_SNAPSHOT_PORT}),
     "runs_api": frozenset({_RUN_DOMAIN, _RUN_GET, _IDENTITY_AUTHENTICATE}),
-    "domain": frozenset({_IDENTITY_PRINCIPAL}),
-    "application": frozenset({_IDENTITY_PRINCIPAL}),
-    "api": frozenset({_IDENTITY_AUTHENTICATE}),
     "main.py": frozenset({_SPACE_ROUTER, _RUN_ROUTER}),
     "space_composition.py": frozenset(
         {
@@ -153,11 +160,7 @@ _PUBLIC_SYMBOLS = {
     "runs_api": {
         _IDENTITY_AUTHENTICATE: frozenset({"AuthenticationDenied", "AuthenticationUnavailable"}),
     },
-    "domain": {_IDENTITY_PRINCIPAL: frozenset({"Principal"})},
-    "application": {_IDENTITY_PRINCIPAL: frozenset({"Principal"})},
-    "api": {
-        _IDENTITY_AUTHENTICATE: frozenset({"AuthenticationDenied", "AuthenticationUnavailable"})
-    },
+    "health_api": {_HEALTH_APPLICATION: frozenset({"liveness"})},
     "space_composition.py": {
         _IDENTITY_AUTHENTICATE: frozenset({"Authenticate"}),
         _IDENTITY_JWT: frozenset({"RS256AccessTokenVerifier"}),
@@ -168,6 +171,9 @@ _PUBLIC_SYMBOLS = {
         _RUN_READ_ADAPTER: frozenset({"PostgresRunReadRepository"}),
     },
     "main.py": {
+        _HEALTH_API: frozenset({"router"}),
+        _CONFIG: frozenset({"Settings"}),
+        _COMPOSITION: frozenset({"load_space_services", "load_run_snapshot_service"}),
         _SPACE_ROUTER: frozenset({"router"}),
         _RUN_ROUTER: frozenset({"router"}),
         _PROTECTED_CACHE: frozenset({"NoSpaceCache"}),
@@ -186,10 +192,6 @@ _SHARED_EDGES = {
     "runs_write_adapter": frozenset({_KERNEL, _POSTGRES_CONFIG}),
     "runs_read_adapter": frozenset({_KERNEL, _POSTGRES_READ}),
     "runs_api": frozenset({_KERNEL, _PROTECTED_HTTP}),
-    "domain": frozenset({_KERNEL}),
-    "application": frozenset({_KERNEL}),
-    "adapters": frozenset({_KERNEL, _POSTGRES_CONFIG, _POSTGRES_READ}),
-    "api": frozenset({_KERNEL, _PROTECTED_HTTP}),
     "space_composition.py": frozenset({_POSTGRES_CONFIG}),
     "shared_postgres_read": frozenset({_POSTGRES_CONFIG}),
     "shared_http_cache": frozenset({_PROTECTED_HTTP}),
@@ -206,36 +208,23 @@ _SHARED_EDGES = {
     "identity_binding_adapter": frozenset({_KERNEL, _POSTGRES_READ}),
 }
 
-_PACKAGE_EDGES = {
-    "domain": frozenset({"domain"}),
-    "application": frozenset({"domain", "application"}),
-    "api": frozenset({"domain", "application", "api"}),
-    "adapters": frozenset({"domain", "application", "adapters"}),
-    "workflows": frozenset({"domain", "application", "workflows"}),
-    "__init__.py": frozenset(),
-    "config.py": frozenset(),
-    "main.py": _LAYER_PACKAGES,
-    "space_composition.py": _LAYER_PACKAGES,
-}
-# These are modules, not packages: approve the precise name, not dotted descendants.
-_ROOT_EDGES = {
-    "main.py": frozenset({"app.config", "app.space_composition"}),
-    "space_composition.py": frozenset({"app.config"}),
+# Exact residual/root modules, never prefixes or package objects.
+_LOCAL_EDGES = {
+    "health_api": frozenset({_HEALTH_APPLICATION}),
+    "main.py": frozenset({_HEALTH_API, _CONFIG, _COMPOSITION}),
 }
 _HTTP_LIBRARIES = frozenset({"anyio", "fastapi", "pydantic", "starlette"})
-_ADAPTER_LIBRARIES = frozenset({"cryptography", "jwt", "psycopg"})
 _EXTERNAL = {
     "runs_api": _HTTP_LIBRARIES,
     "runs_write_adapter": frozenset({"psycopg"}),
-    "api": _HTTP_LIBRARIES,
+    "health_api": frozenset({"fastapi", "pydantic"}),
     "shared_http": _HTTP_LIBRARIES,
     "shared_http_cache": _HTTP_LIBRARIES,
     "spaces_api": _HTTP_LIBRARIES,
     "shared_postgres_read": frozenset({"psycopg"}),
     "identity_jwt_adapter": frozenset({"cryptography", "jwt"}),
-    "adapters": _ADAPTER_LIBRARIES,
-    "main.py": _HTTP_LIBRARIES | _ADAPTER_LIBRARIES,
-    "space_composition.py": _HTTP_LIBRARIES | _ADAPTER_LIBRARIES,
+    "main.py": frozenset({"fastapi"}),
+    "space_composition.py": frozenset({"cryptography", "psycopg"}),
     # No third-party workflow runtime yet; a reviewed dependency needs an explicit edge.
 }
 
@@ -247,13 +236,13 @@ def _reject(source: Path, reason: str, line: int = 0) -> Never:
 
 def _source_role(source: Path) -> str:
     parts = source.parts
+    if source.as_posix() in _HEALTH_ROLES:
+        return _HEALTH_ROLES[source.as_posix()]
     if source.as_posix() in _SHARED_ROLES:
         return _SHARED_ROLES[source.as_posix()]
     if source.as_posix() in _CONTEXT_ROLES:
         return _CONTEXT_ROLES[source.as_posix()]
     if len(parts) == 1 and parts[0] in _ROOT_MODULES:
-        return parts[0]
-    if len(parts) >= 2 and parts[0] in _LAYER_PACKAGES:
         return parts[0]
     _reject(source, "Unclassified Python source")
 
@@ -271,7 +260,7 @@ def _allowed(role: str, module: str) -> bool:
         return module in _SHARED_EDGES.get(role, ())
     if parts[1] == "contexts":
         return module in _CONTEXT_EDGES.get(role, ())
-    return parts[1] in _PACKAGE_EDGES.get(role, ()) or module in _ROOT_EDGES.get(role, ())
+    return module in _LOCAL_EDGES.get(role, ())
 
 
 def _import_targets(tree: ast.AST, source: Path, role: str) -> list[tuple[int, str]]:
@@ -304,8 +293,11 @@ def _import_targets(tree: ast.AST, source: Path, role: str) -> list[tuple[int, s
             ):
                 _reject(source, "Forbidden context symbol import", node.lineno)
             if module == "app":
-                # 'from app import adapters as x' imports an explicit app namespace.
-                result.extend((node.lineno, f"app.{alias.name}") for alias in node.names)
+                # 'from app import config as x' imports a module, not its public symbol.
+                targets = [f"app.{alias.name}" for alias in node.names]
+                if any(target in _PUBLIC_SYMBOLS.get(role, {}) for target in targets):
+                    _reject(source, "Import explicit context public symbol", node.lineno)
+                result.extend((node.lineno, target) for target in targets)
             else:
                 # E.g. 'from app.domain.run import Run' targets the module, not Run.
                 result.append((node.lineno, module))
@@ -330,7 +322,7 @@ def assert_tree(root: Path) -> None:
     if root.is_symlink() or not root.is_dir():
         _reject(Path("app"), "Missing or unsafe application root")
     required = [root / name for name in _ROOT_MODULES]
-    required.extend(root / layer / "__init__.py" for layer in _LAYER_PACKAGES)
+    required.extend(root / health for health in _HEALTH_ROLES)
     required.extend(root / shared for shared in _SHARED_ROLES)
     required.extend(root / context for context in _CONTEXT_ROLES)
     for path in sorted(required):
@@ -352,41 +344,50 @@ def test_application_and_domain_do_not_depend_on_outer_layers() -> None:
 @pytest.mark.parametrize(
     ("source_path", "statement"),
     [
-        ("domain/example.py", "from app.space_composition import load_space_services"),
-        ("application/example.py", "import app.space_composition as service"),
-        ("domain/example.py", "from app import space_composition as service"),
-        ("application/example.py", "from .. import space_composition as service"),
-        ("api/example.py", "from app.adapters.postgres_read import PostgresReadRepository"),
-        ("api/__init__.py", "from .. import adapters as db"),
-        ("adapters/example.py", "from app import workflows"),
-        ("workflows/example.py", "from app.adapters import postgres_runs"),
-        ("domain/example.py", "import app.unknown"),
-        ("application/example.py", "from app import unknown as helper"),
-        ("domain/example.py", "from app.domainish import Value"),
-        ("api/example.py", "import app.unknown"),
-        ("domain/example.py", "import app"),
-        ("application/example.py", "from app import *"),
-        ("domain/example.py", "from app.domain import *"),
-        ("domain/example.py", "from app.application import authenticate"),
-        ("domain/example.py", "from ..application import authenticate"),
-        ("application/example.py", "from app import adapters as db"),
         (
-            "application/example.py",
+            "contexts/spaces/domain/space.py",
+            "from app.space_composition import load_space_services",
+        ),
+        ("contexts/runs/application/run_service.py", "import app.space_composition as service"),
+        ("contexts/spaces/domain/space.py", "from app import space_composition as service"),
+        (
+            "contexts/runs/application/run_service.py",
+            "from .... import space_composition as service",
+        ),
+        (
+            "contexts/spaces/api/spaces.py",
+            "from app.adapters.postgres_read import PostgresReadRepository",
+        ),
+        ("api/__init__.py", "from .. import adapters as db"),
+        ("contexts/runs/adapters/postgres_runs.py", "from app import workflows"),
+        ("contexts/runs/application/durable_runs.py", "from app.adapters import postgres_runs"),
+        ("contexts/spaces/domain/space.py", "import app.unknown"),
+        ("contexts/runs/application/run_service.py", "from app import unknown as helper"),
+        ("contexts/spaces/domain/space.py", "from app.domainish import Value"),
+        ("contexts/spaces/api/spaces.py", "import app.unknown"),
+        ("contexts/spaces/domain/space.py", "import app"),
+        ("contexts/runs/application/run_service.py", "from app import *"),
+        ("contexts/spaces/domain/space.py", "from app.domain import *"),
+        ("contexts/spaces/domain/space.py", "from app.application import authenticate"),
+        ("contexts/spaces/domain/space.py", "from ..application import authenticate"),
+        ("contexts/runs/application/run_service.py", "from app import adapters as db"),
+        (
+            "contexts/runs/application/run_service.py",
             "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from app import adapters",
         ),
-        ("adapters/example.py", "from app.api import spaces"),
-        ("domain/example.py", "import psycopg"),
-        ("application/example.py", "from pydantic import BaseModel"),
+        ("contexts/runs/adapters/postgres_runs.py", "from app.api import spaces"),
+        ("contexts/spaces/domain/space.py", "import psycopg"),
+        ("contexts/runs/application/run_service.py", "from pydantic import BaseModel"),
         ("config.py", "from app.adapters import postgres_read"),
         ("__init__.py", "from app import main"),
         ("unclassified/example.py", "import os"),
         ("unknown.py", "import os"),
-        ("api/example.py", "from app import config"),
-        ("api/example.py", "import psycopg"),
-        ("adapters/example.py", "from fastapi import Request"),
-        ("workflows/example.py", "import jwt"),
+        ("contexts/spaces/api/spaces.py", "from app import config"),
+        ("contexts/spaces/api/spaces.py", "import psycopg"),
+        ("contexts/runs/adapters/postgres_runs.py", "from fastapi import Request"),
+        ("contexts/runs/application/durable_runs.py", "import jwt"),
         ("config.py", "import fastapi"),
-        ("application/example.py", "from ... import app"),
+        ("contexts/runs/application/run_service.py", "from ..... import app"),
     ],
 )
 def test_invalid_layer_dependencies(tmp_path: Path, source_path: str, statement: str) -> None:
@@ -400,30 +401,72 @@ def test_invalid_layer_dependencies(tmp_path: Path, source_path: str, statement:
 @pytest.mark.parametrize(
     ("source_path", "statement"),
     [
-        ("domain/example.py", "from app.domain.identifiers import PrincipalId as Actor"),
-        ("domain/example.py", "from .identifiers import PrincipalId"),
-        ("domain/__init__.py", "from . import identifiers"),
-        ("application/ports/__init__.py", "from ...domain.run import Run"),
-        ("application/example.py", "from app import domain"),
-        ("application/example.py", "from app.application.ports import runs"),
-        ("application/example.py", "from collections.abc import Generator"),
-        ("api/example.py", "from fastapi import Request\nfrom pydantic import BaseModel"),
-        ("api/example.py", "import anyio\nfrom starlette.types import ASGIApp"),
-        ("api/example.py", "from app.application.ports.runs import RunPermission"),
         (
-            "adapters/example.py",
+            "contexts/spaces/domain/membership.py",
+            "from app.shared.kernel.identifiers import PrincipalId as Actor",
+        ),
+        (
+            "contexts/spaces/domain/membership.py",
+            "from ....shared.kernel.identifiers import PrincipalId",
+        ),
+        ("contexts/spaces/domain/__init__.py", '"""Domain namespace."""'),
+        (
+            "contexts/runs/application/ports/runs.py",
+            "from ...domain.run import Run",
+        ),
+        (
+            "contexts/runs/application/run_service.py",
+            "from ..domain.run import Run",
+        ),
+        (
+            "contexts/runs/application/run_service.py",
+            "from app.contexts.runs.application.ports.runs import RunPermission",
+        ),
+        ("contexts/runs/application/run_service.py", "from collections.abc import Generator"),
+        (
+            "contexts/spaces/api/spaces.py",
+            "from fastapi import Request\nfrom pydantic import BaseModel",
+        ),
+        ("contexts/spaces/api/spaces.py", "import anyio\nfrom starlette.types import ASGIApp"),
+        (
+            "contexts/runs/api/runs.py",
+            "from app.contexts.runs.application.get_run_snapshot import RunSnapshotUnavailable",
+        ),
+        (
+            "contexts/identity/adapters/jwt_verifier.py",
             "from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey",
         ),
-        ("adapters/example.py", "import psycopg\nfrom psycopg.rows import tuple_row\nimport jwt"),
-        ("workflows/example.py", "from app.application import durable_runs"),
-        ("main.py", "from app.api import health\nfrom app import config, space_composition"),
+        (
+            "contexts/runs/adapters/postgres_runs.py",
+            "import psycopg\nfrom psycopg.rows import tuple_row",
+        ),
+        ("contexts/identity/adapters/jwt_verifier.py", "import jwt"),
+        (
+            "contexts/runs/application/durable_runs.py",
+            "from app.contexts.runs.application.run_service import RunService",
+        ),
+        (
+            "main.py",
+            "from app.api.health import router as health_router\n"
+            "from app.config import Settings\n"
+            "from app.space_composition import load_run_snapshot_service, load_space_services",
+        ),
         (
             "space_composition.py",
-            "from app.adapters import postgres_read\n"
-            "from app.application.get_space import GetSpace",
+            "from app.contexts.spaces.adapters.postgres_space_read "
+            "import PostgresSpaceReadRepository\n"
+            "from app.contexts.spaces.application.get_space import GetSpace",
         ),
         ("config.py", "from dataclasses import dataclass\nfrom urllib.parse import urlsplit"),
         ("__init__.py", '"""Root namespace."""'),
+        ("api/__init__.py", '"""Health API namespace."""'),
+        ("application/__init__.py", '"""Health application namespace."""'),
+        (
+            "api/health.py",
+            "from fastapi import APIRouter\nfrom app.application.health import liveness",
+        ),
+        ("api/health.py", "from ..application.health import liveness as process_liveness"),
+        ("application/health.py", "from typing import Literal"),
     ],
 )
 def test_valid_layer_dependencies(tmp_path: Path, source_path: str, statement: str) -> None:
@@ -438,28 +481,50 @@ def test_incomplete_tree_is_rejected(tmp_path: Path) -> None:
         assert_tree(tmp_path)
 
 
+def _write_classified_tree(root: Path) -> None:
+    for name in (*_ROOT_MODULES, *_HEALTH_ROLES, *_SHARED_ROLES, *_CONTEXT_ROLES):
+        source = root / name
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text("", encoding="utf-8")
+
+
 def test_boundary_tree_checks_every_classified_module(tmp_path: Path) -> None:
-    for name in ("domain", "application", "api", "adapters", "workflows"):
-        package = tmp_path / name
-        package.mkdir()
-        (package / "__init__.py").write_text("", encoding="utf-8")
-    for name in ("__init__.py", "config.py", "main.py", "space_composition.py"):
-        (tmp_path / name).write_text("", encoding="utf-8")
-    for path in (*_SHARED_ROLES, *_CONTEXT_ROLES):
-        shared = tmp_path / path
-        shared.parent.mkdir(parents=True, exist_ok=True)
-        shared.write_text("", encoding="utf-8")
+    _write_classified_tree(tmp_path)
     assert_tree(tmp_path)
-    nested = tmp_path / "api" / "nested"
-    nested.mkdir()
-    source = nested / "__init__.py"
-    source.write_text("from app.adapters import postgres_runs", encoding="utf-8")
-    with pytest.raises(AssertionError):
+    source = tmp_path / "api" / "health.py"
+    source.write_text("from app.contexts.runs.adapters.postgres_runs import X", encoding="utf-8")
+    with pytest.raises(AssertionError, match="Forbidden static dependency"):
         assert_tree(tmp_path)
-    source.write_text("from app.application import durable_runs", encoding="utf-8")
+    source.write_text("from app.application.health import liveness", encoding="utf-8")
     assert_tree(tmp_path)
+    nested = tmp_path / "api" / "nested" / "__init__.py"
+    nested.parent.mkdir()
+    nested.write_text("", encoding="utf-8")
+    with pytest.raises(AssertionError, match="Unclassified Python source"):
+        assert_tree(tmp_path)
+    nested.unlink()
     (tmp_path / "unknown.py").write_text("import os", encoding="utf-8")
-    with pytest.raises(AssertionError):
+    with pytest.raises(AssertionError, match="Unclassified Python source"):
+        assert_tree(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "source_path",
+    ["api/__init__.py", "api/health.py", "application/__init__.py", "application/health.py"],
+)
+def test_residual_health_paths_are_required(tmp_path: Path, source_path: str) -> None:
+    _write_classified_tree(tmp_path)
+    (tmp_path / source_path).unlink()
+    with pytest.raises(AssertionError, match="Missing or unsafe required Python source"):
+        assert_tree(tmp_path)
+
+
+def test_classified_source_symlink_is_rejected(tmp_path: Path) -> None:
+    _write_classified_tree(tmp_path)
+    source = tmp_path / "api" / "health.py"
+    source.unlink()
+    source.symlink_to(tmp_path / "application" / "health.py")
+    with pytest.raises(AssertionError, match="Missing or unsafe required Python source"):
         assert_tree(tmp_path)
 
 
@@ -474,13 +539,19 @@ def test_boundary_tree_checks_every_classified_module(tmp_path: Path) -> None:
             "import psycopg\nfrom .config import has_ambient_pg",
         ),
         ("shared/http/protected.py", "from fastapi import Request"),
-        ("domain/example.py", "from app.shared.kernel.identifiers import PrincipalId"),
-        ("application/example.py", "from ..shared.kernel.identifiers import SpaceId"),
         (
-            "adapters/example.py",
+            "contexts/spaces/domain/space.py",
+            "from app.shared.kernel.identifiers import PrincipalId",
+        ),
+        (
+            "contexts/spaces/application/get_space.py",
+            "from ....shared.kernel.identifiers import SpaceId",
+        ),
+        (
+            "contexts/runs/adapters/postgres_run_read.py",
             "from app.shared.infrastructure.postgres.read_transaction import fetch_read_only",
         ),
-        ("api/example.py", "from app.shared.http.protected import bearer_token"),
+        ("contexts/spaces/api/spaces.py", "from app.shared.http.protected import bearer_token"),
         (
             "space_composition.py",
             "from app.shared.infrastructure.postgres.config import tls_profile",
@@ -522,17 +593,26 @@ def test_valid_shared_foundation_edges(tmp_path: Path, source_path: str, stateme
         ("shared/kernel/__init__.py", "from .identifiers import PrincipalId"),
         ("shared/kernel/unknown.py", "import os"),
         ("shared/infrastructure/other.py", "import os"),
-        ("domain/example.py", "from app.shared import infrastructure"),
-        ("domain/example.py", "from app.shared.kernel.identifiers import *"),
-        ("application/example.py", "from ..shared import http as h"),
-        ("application/example.py", "from app.shared.http.protected import bearer_token"),
-        ("adapters/example.py", "from app.shared.http.protected import bearer_token"),
-        ("api/example.py", "from app.shared.infrastructure.postgres.config import tls_profile"),
-        ("api/example.py", "from app.shared.kernel import identifiers"),
+        ("contexts/spaces/domain/space.py", "from app.shared import infrastructure"),
+        ("contexts/spaces/domain/space.py", "from app.shared.kernel.identifiers import *"),
+        ("contexts/runs/application/run_service.py", "from ....shared import http as h"),
+        (
+            "contexts/runs/application/run_service.py",
+            "from app.shared.http.protected import bearer_token",
+        ),
+        (
+            "contexts/runs/adapters/postgres_runs.py",
+            "from app.shared.http.protected import bearer_token",
+        ),
+        (
+            "contexts/spaces/api/spaces.py",
+            "from app.shared.infrastructure.postgres.config import tls_profile",
+        ),
+        ("contexts/spaces/api/spaces.py", "from app.shared.kernel import identifiers"),
         ("main.py", "import app.shared"),
         ("space_composition.py", "from app.shared.http.protected import bearer_token"),
         (
-            "domain/example.py",
+            "contexts/spaces/domain/space.py",
             "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n"
             "    import app.shared.http.protected",
         ),
@@ -555,8 +635,8 @@ def test_invalid_shared_foundation_edges(tmp_path: Path, source_path: str, state
     ],
 )
 def test_dynamic_import_shortcuts_are_rejected(tmp_path: Path, statement: str) -> None:
-    source = tmp_path / "domain" / "example.py"
-    source.parent.mkdir()
+    source = tmp_path / "contexts" / "spaces" / "domain" / "space.py"
+    source.parent.mkdir(parents=True)
     source.write_text(statement, encoding="utf-8")
     with pytest.raises(AssertionError):
         assert_layer(source, tmp_path)
@@ -586,13 +666,16 @@ def test_dynamic_import_shortcuts_are_rejected(tmp_path: Path, statement: str) -
             "contexts/identity/adapters/postgres_subject_binding.py",
             "from app.shared.infrastructure.postgres.read_transaction import fetch_read_only",
         ),
-        ("domain/authorization.py", "from app.contexts.identity.domain.principal import Principal"),
         (
-            "application/get_run_snapshot.py",
-            "from ..contexts.identity.domain.principal import Principal",
+            "contexts/spaces/domain/authorization.py",
+            "from app.contexts.identity.domain.principal import Principal",
         ),
         (
-            "api/runs.py",
+            "contexts/runs/application/get_run_snapshot.py",
+            "from ....contexts.identity.domain.principal import Principal",
+        ),
+        (
+            "contexts/runs/api/runs.py",
             "from app.contexts.identity.application.authenticate import AuthenticationDenied",
         ),
         (
@@ -643,25 +726,28 @@ def test_valid_identity_context_edges(tmp_path: Path, source_path: str, statemen
         ("contexts/identity/adapters/postgres_subject_binding.py", "import jwt"),
         ("contexts/identity/extra.py", "import os"),
         (
-            "application/get_space.py",
+            "contexts/spaces/application/get_space.py",
             "from app.contexts.identity.application.ports.authentication import SubjectBinding",
         ),
         (
-            "api/runs.py",
+            "contexts/runs/api/runs.py",
             "from app.contexts.identity.domain.federated_identity import FederatedSubject",
         ),
         (
-            "adapters/postgres_runs.py",
+            "contexts/runs/adapters/postgres_runs.py",
             "from app.contexts.identity.adapters.jwt_verifier import RS256AccessTokenVerifier",
         ),
         (
-            "domain/authorization.py",
+            "contexts/spaces/domain/authorization.py",
             "from app.contexts.identity.application.authenticate import Authenticate",
         ),
-        ("api/spaces.py", "from app.contexts import identity"),
-        ("domain/authorization.py", "from ..contexts.identity.domain import principal"),
+        ("contexts/spaces/api/spaces.py", "from app.contexts import identity"),
         (
-            "application/get_space.py",
+            "contexts/spaces/domain/authorization.py",
+            "from ....contexts.identity.domain import principal",
+        ),
+        (
+            "contexts/spaces/application/get_space.py",
             "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n"
             "    from app.contexts.identity.adapters import jwt_verifier",
         ),
@@ -683,15 +769,21 @@ def test_invalid_identity_context_edges(tmp_path: Path, source_path: str, statem
     ("source_path", "statement"),
     [
         (
-            "api/spaces.py",
+            "contexts/spaces/api/spaces.py",
             "from app.contexts.identity.application.authenticate import SubjectBinding",
         ),
-        ("api/spaces.py", "import app.contexts.identity.application.authenticate as auth"),
         (
-            "application/get_space.py",
+            "contexts/spaces/api/spaces.py",
+            "import app.contexts.identity.application.authenticate as auth",
+        ),
+        (
+            "contexts/spaces/application/get_space.py",
             "from app.contexts.identity.domain.principal import PrincipalId",
         ),
-        ("domain/authorization.py", "import app.contexts.identity.domain.principal as model"),
+        (
+            "contexts/spaces/domain/authorization.py",
+            "import app.contexts.identity.domain.principal as model",
+        ),
         (
             "space_composition.py",
             "from app.contexts.identity.adapters.postgres_subject_binding import FederatedSubject",
@@ -802,17 +894,20 @@ def test_valid_spaces_context_edges(tmp_path: Path, source_path: str, statement:
             "shared/http/protected_space_cache.py",
             "from app.shared.infrastructure.postgres.config import tls_profile",
         ),
-        ("domain/run.py", "from app.contexts.spaces.domain.membership import SpaceMembership"),
         (
-            "application/run_service.py",
+            "contexts/runs/domain/run.py",
+            "from app.contexts.spaces.domain.membership import SpaceMembership",
+        ),
+        (
+            "contexts/runs/application/run_service.py",
             "from app.contexts.spaces.application.ports.spaces import SpaceReadRepository",
         ),
         (
-            "adapters/postgres_runs.py",
+            "contexts/runs/adapters/postgres_runs.py",
             "from app.contexts.spaces.adapters.postgres_space_read "
             "import PostgresSpaceReadRepository",
         ),
-        ("api/runs.py", "from ..contexts.spaces.api.spaces import router"),
+        ("contexts/runs/api/runs.py", "from ....contexts.spaces.api.spaces import router"),
         ("space_composition.py", "from app.contexts.spaces.domain.space import Space"),
         (
             "contexts/identity/domain/principal.py",
@@ -921,3 +1016,73 @@ def test_runs_context_edges(
     else:
         with pytest.raises(AssertionError):
             assert_layer(source, tmp_path)
+
+
+# AO-029 R0: these scenarios fail on the old prefix allowlist, before cleanup.
+@pytest.mark.parametrize(
+    "source_path",
+    [
+        "domain/future.py",
+        "application/new.py",
+        "api/nested/new.py",
+        "adapters/new.py",
+        "workflows/new.py",
+        "application/ports/__init__.py",
+        "adapters/__init__.py",
+        "domain/__init__.py",
+        "workflows/__init__.py",
+    ],
+)
+def test_retired_flat_source_even_without_imports_is_rejected(
+    tmp_path: Path, source_path: str
+) -> None:
+    source = tmp_path / source_path
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text('"""Unreviewed source."""', encoding="utf-8")
+    with pytest.raises(AssertionError, match="Unclassified Python source"):
+        assert_layer(source, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("source_path", "statement"),
+    [
+        ("main.py", "import app.api.unknown"),
+        ("main.py", "from app.api import unknown"),
+        ("main.py", "import app.application.foo"),
+        ("main.py", "from app import api"),
+        ("main.py", "from app.api import health"),
+        ("main.py", "import app.api.health as health"),
+        ("main.py", "from app.api.health import HealthResponse"),
+        ("main.py", "from app import config"),
+        ("main.py", "from . import space_composition"),
+        ("main.py", "from app.space_composition import _compose"),
+        ("space_composition.py", "from app.api.health import router"),
+        ("space_composition.py", "from app.domain.future import Domain"),
+        ("space_composition.py", "from app.application.health import liveness"),
+        ("space_composition.py", "from app.config import Settings"),
+        ("main.py", "import psycopg"),
+        ("main.py", "import jwt"),
+        ("space_composition.py", "import fastapi"),
+        ("api/health.py", "import starlette"),
+        ("api/health.py", "import anyio"),
+        ("api/__init__.py", "from .health import router"),
+        ("application/__init__.py", "from .health import liveness"),
+        ("api/health.py", "from app.application import health"),
+        ("api/health.py", "import app.application.health as health"),
+        ("api/health.py", "from app.application.health import Literal"),
+        (
+            "api/health.py",
+            "from app.contexts.identity.application.authenticate import AuthenticationDenied",
+        ),
+        ("application/health.py", "from app.contexts.identity.domain.principal import Principal"),
+        ("application/health.py", "from app.shared.kernel.identifiers import PrincipalId"),
+    ],
+)
+def test_residual_health_and_composition_boundary_rejects_unreviewed_imports(
+    tmp_path: Path, source_path: str, statement: str
+) -> None:
+    source = tmp_path / source_path
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text(statement, encoding="utf-8")
+    with pytest.raises(AssertionError):
+        assert_layer(source, tmp_path)
