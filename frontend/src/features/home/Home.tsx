@@ -1,31 +1,31 @@
 import { Link } from 'react-router-dom';
-import { EmptyState } from '../../components/EmptyState';
-import { Icon } from '../../components/Icon';
+import { Badge, EmptyState, Eyebrow, Icon, Panel, PanelHeader } from '@agent-office/design-system';
+import './home.css';
 
 export function Home() {
   return (
     <>
-      <div className="welcome">
-        <p className="eyebrow">SEU ESCRITÓRIO</p>
-        <h2>Organize, acompanhe e construa.</h2>
-        <p>Um espaço para trabalhar com agentes de IA, mantendo suas decisões e aprovações no centro.</p>
-        <Link className="button button--primary" to="/chat">Explorar escritório <Icon name="arrow" size={19} /></Link>
-      </div>
+      <Panel as="div" className="welcome">
+        <Eyebrow>SEU ESCRITÓRIO</Eyebrow>
+        <h2 className="ao-ui-heading">Organize, acompanhe e construa.</h2>
+        <p className="ao-ui-description">Um espaço para trabalhar com agentes de IA, mantendo suas decisões e aprovações no centro.</p>
+        <Link className="ao-ui-button ao-ui-button--primary" to="/chat">Explorar escritório <Icon name="arrow" size={19} /></Link>
+      </Panel>
       <div className="home-grid">
-        <section className="panel">
-          <div className="panel__header"><p className="eyebrow">MESA</p><span className="badge">Base visual</span></div>
-          <h2>Prioridades</h2>
+        <Panel>
+          <PanelHeader><Eyebrow>MESA</Eyebrow><Badge>Base visual</Badge></PanelHeader>
+          <h2 className="ao-ui-heading">Prioridades</h2>
           <EmptyState title="Nenhuma prioridade carregada">As prioridades serão exibidas quando o domínio de execução estiver disponível.</EmptyState>
-        </section>
+        </Panel>
         <div className="secondary-grid">
-          <section className="panel">
-            <div className="panel__header"><Icon name="operate" size={24} /><span className="badge">Em preparação</span></div>
-            <h2>Execuções</h2><p>O painel de acompanhamento ainda não está conectado.</p><Link className="card-link" to="/execucoes">Ver Mission Control <Icon name="arrow" size={16} /></Link>
-          </section>
-          <section className="panel">
-            <div className="panel__header"><Icon name="build" size={24} /><span className="badge">Em preparação</span></div>
-            <h2>Planejamento</h2><p>Explore o espaço reservado ao whiteboard e às especificações.</p><Link className="card-link" to="/whiteboard">Ver whiteboard <Icon name="arrow" size={16} /></Link>
-          </section>
+          <Panel>
+            <PanelHeader><Icon name="operate" size={24} /><Badge>Em preparação</Badge></PanelHeader>
+            <h2 className="ao-ui-heading">Execuções</h2><p className="ao-ui-description">O painel de acompanhamento ainda não está conectado.</p><Link className="ao-ui-link" to="/execucoes">Ver Mission Control <Icon name="arrow" size={16} /></Link>
+          </Panel>
+          <Panel>
+            <PanelHeader><Icon name="build" size={24} /><Badge>Em preparação</Badge></PanelHeader>
+            <h2 className="ao-ui-heading">Planejamento</h2><p className="ao-ui-description">Explore o espaço reservado ao whiteboard e às especificações.</p><Link className="ao-ui-link" to="/whiteboard">Ver whiteboard <Icon name="arrow" size={16} /></Link>
+          </Panel>
         </div>
       </div>
     </>

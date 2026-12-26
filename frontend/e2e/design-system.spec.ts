@@ -87,11 +87,15 @@ test('AO020 G3 native keyboard, focus indicator and default button never submit'
   await expect(button).toBeFocused();
   await checkFocus();
 });
-test('AO020 G7 production build cannot serve gallery or standalone UI',async({page})=>{
+test('AO026 production build includes approved DS but never the isolated gallery',async({page})=>{
   const all=await readdir('dist',{recursive:true});
-  expect(all.some(file=>/design-system|lockup|brand\//.test(file))).toBe(false);
+  expect(all.some(file=>/gallery|harness|demo/i.test(file))).toBe(false);
   const assets=all.filter(file=>/\.(?:js|css|html)$/.test(file));expect(assets.length).toBeGreaterThan(0);
-  for(const file of assets)expect(await readFile(join('dist',file),'utf8')).not.toMatch(/Galeria de componentes|AO-020 · demonstração|ao-ui-badge|ao-ui-panel|data-ao-theme|M100 38 L167 151 H33 Z/);
+  const compiled = (await Promise.all(assets.map(file => readFile(join('dist',file),'utf8')))).join('\n');
+  expect(compiled).toContain('ao-ui-panel');
+  expect(compiled).toContain('data-ao-theme');
+  expect(compiled).toContain('M100 38 L167 151 H33 Z');
+  expect(compiled).not.toMatch(/Galeria de componentes|AO-020 · demonstração|Evidência fictícia|demo-run-|Harness sintético AO026/);
   await page.goto('/e2e/harness/design-system.html');
   await expect(page.getByRole('heading',{level:1,name:'Mesa de prioridades'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Galeria de componentes'})).toHaveCount(0);await expectNoStorage(page);

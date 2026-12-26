@@ -1,6 +1,6 @@
 "use strict";
 const assert = require("node:assert/strict");
-const { inspectSource, inspectConfig, missingInwardModules, missingConnectivityModules } = require("./check-ts-boundaries.cjs");
+const { inspectSource, inspectConfig, missingInwardModules, missingConnectivityModules, inspectMigratedCss } = require("./check-ts-boundaries.cjs");
 const ts = require(require("node:path").resolve(process.argv[2]));
 const file = "frontend/src/app.tsx";
 assert.equal(inspectSource(ts, file, 'import React from "react"; import "./feature";').length, 0);
@@ -83,27 +83,28 @@ const connectivity = {
   port: "frontend/src/features/connectivity/health-reader.ts",
   hook: "frontend/src/features/connectivity/useConnection.ts",
   monitor: "frontend/src/features/connectivity/ConnectionMonitor.tsx",
-  view: "frontend/src/components/ConnectionStatus.tsx",
+  view: "frontend/src/features/connectivity/ConnectionStatus.tsx",
+  facade: "frontend/src/features/connectivity/port.ts",
 };
 for (const [name, source] of [
   ["port", 'export interface HealthReader { readonly read: (signal: AbortSignal) => Promise<unknown> }'],
   ["hook", 'import { useEffect, useState } from "react"; import type { HealthReader } from "./health-reader";'],
   ["monitor", 'import { ConnectionStatus } from "../../components/ConnectionStatus"; import { useConnection } from "./useConnection";'],
-  ["view", 'import { useId } from "react"; import { Icon } from "./Icon"; import type { Connection } from "../features/connectivity/useConnection";'],
-  ["view", '// import { fetchHealth } from "../api/health";\nconst label = "../api/health";'],
+  ["view", 'import { useId } from "react"; import { Icon } from "@agent-office/design-system"; import type { Connection } from "./useConnection";'],
+  ["view", '// import { fetchHealth } from "../../api/health";\nconst label = "../../api/health";'],
 ]) assert.deepEqual(inspectSource(ts, connectivity[name], source), [], "expected allowed connectivity import: " + name + ": " + source);
 for (const [name, source] of [
-  ["view", 'import { fetchHealth, HealthError } from "../api/health";'],
-  ["view", 'import type { HealthErrorKind } from "../api/health";'],
-  ["view", 'export { fetchHealth } from "../api/health";'],
-  ["view", 'export * from "../api/health";'],
-  ["view", 'type Kind = import("../api/health").HealthErrorKind;'],
-  ["view", 'const api = import("../api/health");'],
-  ["view", 'const target = "../api/health"; const api = import(target);'],
-  ["view", 'const api = require("../api/health");'],
-  ["view", 'import api = require("../api/health");'],
-  ["view", 'import { createHttpHealthReader } from "../api/http-health-reader";'],
-  ["view", 'import { fetchHealth } from "./../features/../api/health";'],
+  ["view", 'import { fetchHealth, HealthError } from "../../api/health";'],
+  ["view", 'import type { HealthErrorKind } from "../../api/health";'],
+  ["view", 'export { fetchHealth } from "../../api/health";'],
+  ["view", 'export * from "../../api/health";'],
+  ["view", 'type Kind = import("../../api/health").HealthErrorKind;'],
+  ["view", 'const api = import("../../api/health");'],
+  ["view", 'const target = "../../api/health"; const api = import(target);'],
+  ["view", 'const api = require("../../api/health");'],
+  ["view", 'import api = require("../../api/health");'],
+  ["view", 'import { createHttpHealthReader } from "../../api/http-health-reader";'],
+  ["view", 'import { fetchHealth } from "../../features/../api/health";'],
   ["view", 'import { fetchHealth } from "/src/api/health";'],
   ["view", 'import { fetchHealth } from "https://example.test/health.js";'],
   ["view", 'const base = import.meta.env.VITE_API_BASE_URL;'],
@@ -119,7 +120,7 @@ for (const outside of ["app/App.tsx", "components/EmptyState.tsx", "api/http-hea
   assert.deepEqual(inspectSource(ts, "frontend/src/" + outside, 'import React from "react"; import { fetchHealth } from "../api/health";'), []);
 }
 assert.deepEqual(missingConnectivityModules(Object.values(connectivity)), []);
-assert.deepEqual(missingConnectivityModules([connectivity.port, connectivity.hook, connectivity.monitor]), [connectivity.view]);
+assert.deepEqual(missingConnectivityModules([connectivity.port, connectivity.facade, connectivity.hook, connectivity.monitor]), [connectivity.view]);
 console.log("TypeScript AST fixtures: 84 assertions passed (synthetic)");
 
 // AO-020: standalone UI is a presentation-only dependency layer.
@@ -159,3 +160,21 @@ for (const specifier of ["@agent-office/design-system", "@agent-office/design-sy
 for (const specifier of ["@agent-office/design-system/src/Button", "../../../design-system/src/Button", "@agent-office/design-system/brand/unknown.svg"]) assert.ok(inspectSource(ts, "frontend/e2e/harness/gallery.tsx", 'import "' + specifier + '";').length);
 for (const source of ['fetch("https://example.test");', 'localStorage.getItem("x");', 'const x = process.env;', 'new WebSocket("wss://example.test")']) assert.ok(inspectSource(ts, ui, source).length);
 console.log("AO-020: 10 consumer/effect assertions passed (synthetic)");
+
+// AO-026 staged visual boundary (feature internals not yet migrated are intentionally unaffected).
+for (const [file, source] of [
+  ['frontend/src/app/App.tsx', 'import { Icon } from "../components/Icon";'],
+  ['frontend/src/features/home/Home.tsx', 'import { EmptyState } from "../../components/EmptyState";'],
+  ['frontend/src/app/App.tsx', 'import { Home } from "../features/home/Home";'],
+  ['frontend/src/features/home/Home.tsx', 'export const X = () => <button>Action</button>;'],
+  ['frontend/src/features/home/Home.tsx', 'export const X = () => <div style={{color:"#fff"}}/>;'],
+]) assert.ok(inspectSource(ts, file, source).length, 'expected AO026 visual/facade failure: '+source);
+assert.deepEqual(inspectMigratedCss(".x { color:var(--ao-ui-primary); padding:clamp(var(--ao-ui-space-2),3vw,var(--ao-ui-space-4)); }"), []);
+for (const css of [".x { color:#ffffff; }", ".x { padding:12px; }", ".x { font-size:15px; }", ".x { border:1px solid #fff; }"]) assert.ok(inspectMigratedCss(css).length);
+assert.deepEqual(inspectSource(ts,"frontend/src/app/App.tsx",'import { Home } from "../features/home"; import { BrandMark } from "@agent-office/design-system";'),[]);
+assert.deepEqual(inspectSource(ts,"frontend/src/features/chat/LocalScratch.tsx",'export const X = () => <textarea/>;'),[]);
+console.log("AO026 stage A visual/facade assertions passed (synthetic)");
+for (const source of ['export * from "./Home";','export { Secret } from "./Home";','export { Home } from "./Home"; export { Hidden } from "./hidden";','import { Home } from "./Home"; export { Home };']) {
+  assert.ok(inspectSource(ts,"frontend/src/features/home/index.ts",source).length,"expected closed feature facade rejection "+source);
+}
+assert.deepEqual(inspectSource(ts,"frontend/src/features/home/index.ts",'export { Home } from "./Home";'),[]);

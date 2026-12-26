@@ -1,4 +1,4 @@
-import type { HealthOutcome, HealthReader } from '../features/connectivity/health-reader';
+import type { HealthOutcome, HealthReader } from '../features/connectivity/port';
 import { fetchHealth, HealthError } from './health';
 
 /** Adapts the HTTP health client to the connectivity port. The URL comes from trusted configuration. */

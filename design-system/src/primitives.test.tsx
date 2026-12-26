@@ -1,7 +1,7 @@
 import { createRef } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { Badge, Eyebrow, Panel, PanelHeader } from './primitives';
+import { Badge, Eyebrow, Panel, PanelHeader, StatusDot } from './primitives';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
 import { Field, Label, Input, Select, Textarea, Help, ErrorText } from './fields';
@@ -64,4 +64,13 @@ describe('AO-020 G2/G4 — reusable presentation', () => {
     expect([...container.querySelectorAll('path')].map(node => node.getAttribute('d'))).toEqual(names.map(name => paths[name]));
     for (const svg of container.querySelectorAll('svg')) { expect(svg).toHaveAttribute('aria-hidden','true'); expect(svg).toHaveAttribute('width','22'); }
   });
+});
+
+it('AO026 decorative status dot keeps the visible text as the sole status meaning', () => {
+  const { container } = render(<Badge tone="good"><StatusDot tone="good" />API respondeu</Badge>);
+  const dot = container.querySelector('.ao-ui-status-dot');
+  expect(dot).toHaveClass('ao-ui-status-dot--good');
+  expect(dot).toHaveAttribute('aria-hidden','true');
+  expect(screen.getByText('API respondeu')).toBeVisible();
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });

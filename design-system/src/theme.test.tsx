@@ -85,3 +85,10 @@ it('W3 rejects trailing line terminators rather than normalizing a noncanonical 
     expect(createTheme({mode:'light',colors:{...LIGHT_THEME.colors,primary:'#245FD7'+ending}})).toEqual({kind:'invalid'});
   }
 });
+
+it('AO026 rejects custom theme whose Home CTA focus disappears against primaryContainer', () => {
+  const colors = { ...LIGHT_THEME.colors, primaryContainer: LIGHT_THEME.colors.focus, onPrimaryContainer: '#FFFFFF' };
+  expect(createTheme({ mode:'light', colors })).toEqual({kind:'invalid'});
+  expect(createTheme(LIGHT_THEME).kind).toBe('valid');
+  expect(createTheme(DARK_THEME).kind).toBe('valid');
+});

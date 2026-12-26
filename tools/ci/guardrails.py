@@ -459,7 +459,11 @@ def workspace_dependency_errors(files: dict[str, str], names: set[str]) -> list[
                 errors.append((lock, "workspace child manifest/lock mismatch"))
         frontend = load_json(files["frontend/package.json"])
         design = load_json(files["design-system/package.json"])
-        if (frontend.get("devDependencies", {}).get(WORKSPACE_CHILDREN["design-system"]) != design["version"]
+        internal_name = WORKSPACE_CHILDREN["design-system"]
+        internal_versions = [frontend.get(field, {})[internal_name] for field in ("dependencies", "devDependencies")
+                             if internal_name in frontend.get(field, {})]
+        if (internal_versions != [design["version"]]
+                or any(internal_name in frontend.get(field, {}) for field in ("optionalDependencies", "peerDependencies"))
                 or design.get("peerDependencies") != {"react": frontend.get("dependencies", {}).get("react")}
                 or design.get("dependencies") or design.get("optionalDependencies")):
             errors.append((lock, "workspace internal version or design-system peer/runtime dependency mismatch"))

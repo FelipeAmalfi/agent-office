@@ -72,7 +72,7 @@ const TEXT_PAIRS:readonly (readonly [ColorRole,ColorRole])[] = [
 ];
 const CONTROL_PAIRS:readonly (readonly [ColorRole,ColorRole])[] = [
   ['outline','surface'],['outline','background'],['outline','surfaceVariant'],
-  ['focus','surface'],['focus','background'],['focus','surfaceVariant'],
+  ['focus','surface'],['focus','background'],['focus','surfaceVariant'],['focus','primaryContainer'],
 ];
 
 /** Deliberately no automatic fallback or partial theme. Only opaque canonical #RRGGBB is applied. */
