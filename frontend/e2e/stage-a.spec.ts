@@ -11,6 +11,26 @@ const routes = [
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
+async function expectFocusContrast(page: Page) {
+  const cta=page.getByRole('link',{name:'Explorar escritório'});
+  await cta.focus();
+  // Native keyboard navigation makes the CTA's focus indicator visible.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(cta).toBeFocused();
+  const measure=await cta.evaluate(node=>{
+    const parse=(color:string)=>(color.match(/[\d.]+/g)??[]).slice(0,3).map(Number);
+    const lum=(rgb:number[])=>rgb.map(v=>{const s=v/255;return s<=.04045?s/12.92:((s+.055)/1.055)**2.4;}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+    const style=getComputedStyle(node);
+    const parent=node.closest('.welcome');
+    if(!parent) throw new Error('CTA container missing');
+    const a=lum(parse(style.outlineColor)),b=lum(parse(getComputedStyle(parent).backgroundColor));
+    return {contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),width:Number.parseFloat(style.outlineWidth),offset:Number.parseFloat(style.outlineOffset)};
+  });
+  expect(measure.width).toBeGreaterThanOrEqual(2);
+  expect(measure.offset).toBeGreaterThanOrEqual(2);
+  expect(measure.contrast).toBeGreaterThanOrEqual(3);
+}
 async function contrastOfMigratedShell(page: Page) {
   const failed = await page.evaluate(() => {
     function color(value: string) {
@@ -52,6 +72,7 @@ test('AO026 A3/A4 actual production shell uses approved brand and preserves all 
     }
   }
   await contrastOfMigratedShell(page);
+  await expectFocusContrast(page);
   await page.screenshot({path:testInfo.outputPath('home-migrated.png'),fullPage:true});
   for (const [path,label] of routes) {
     await page.goto('/#'+path);
@@ -80,12 +101,15 @@ test('AO026 A2 explicit dark/custom startup preview only migrated shell/Home, in
     expect(await page.locator('.ao-ui').first().evaluate(el=>getComputedStyle(el).getPropertyValue('--ao-ui-primary').trim())).toBe(primary);
     for(const width of [280,360,700,1040,1440]) { await page.setViewportSize({width,height:900}); await noOverflow(page); }
     await contrastOfMigratedShell(page);
+    await expectFocusContrast(page);
     await page.screenshot({path:testInfo.outputPath('home-'+mode+'-synthetic.png'),fullPage:true});
   }
-  await page.goto(dev+'?theme=invalid#/');
-  await expect(page.getByRole('alert')).toContainText('Configuração visual inválida');
-  await expect(page.getByRole('main')).toHaveCount(0);
-  await expect(page.getByRole('navigation')).toHaveCount(0);
+  for (const rejected of ['invalid','invisible-focus']) {
+    await page.goto(dev+'?theme='+rejected+'#/');
+    await expect(page.getByRole('alert')).toContainText('Configuração visual inválida');
+    await expect(page.getByRole('main')).toHaveCount(0);
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+  }
   expect(observed).toEqual([]);
   expect(await page.evaluate(()=>[localStorage.length,sessionStorage.length,document.cookie])).toEqual([0,0,'']);
 });
