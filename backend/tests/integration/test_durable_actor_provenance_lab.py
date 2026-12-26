@@ -107,11 +107,12 @@ class Lab:
         actor: str = "actor-a",
         caller: str = "gateway-a",
         lifetime: int = 40,
+        issued: int | None = None,
     ) -> Invocation:
         context = context or RequestContext(
             1, "run.read", SPACE_A.as_text(), RUN_A.as_text(), str(uuid4())
         )
-        now = db_tick(self.admin)
+        now = db_tick(self.admin) if issued is None else issued
         common = {"iat": now, "nbf": now, "exp": now + lifetime}
         access = jwt.encode(
             {
@@ -719,3 +720,19 @@ def test_d3_authorized_other_space_cannot_read_absent_target(lab: Lab) -> None:
     assert (actor_a.status, actor_a.revision) == ("queued", 0)
     assert (actor_b.status, actor_b.revision) == ("canceled", 1)
     assert len(lab.rows()) == 2
+
+
+def test_d7_authentic_expired_or_future_proof_uses_real_db_time(lab: Lab) -> None:
+    now = db_tick(lab.admin)
+    expired = lab.issue(issued=now - 4, lifetime=2)
+    future = lab.issue(issued=now + 10, lifetime=20)
+    denied(lambda: run(lab.authority(), expired))
+    assert lab.admin.execute(
+        "SELECT last_tick >= %s FROM ao_r1b_lab.coordination", (expired.expires,)
+    ).fetchone() == (True,)
+    denied(lambda: run(lab.authority(), future))
+    assert lab.admin.execute(
+        "SELECT last_tick < %s FROM ao_r1b_lab.coordination", (future.issued,)
+    ).fetchone() == (True,)
+    assert lab.rows() == []
+    assert run(lab.authority(), lab.issue()).revision == 0

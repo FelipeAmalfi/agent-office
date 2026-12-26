@@ -178,17 +178,20 @@ def _verify(
     proof: str,
     workload: str,
     expectation: RequestContext,
-    now: int,
     workload_key: RSAPublicKey,
     assertion_key: RSAPublicKey,
 ) -> _VerifiedRead:
     context = _copy_context(expectation)
     if context.operation != "run.read":
         raise ValueError("Not a Run read")
-    caller = _source(workload, workload_key, WORKLOAD, now)
+    # Verify the fixed signature BEFORE using any assertion date. The signed
+    # issuance instant is only for checking provenance/chronology, never a
+    # trusted current clock. Real DB time must establish validity later.
     claims = _signed_claims(proof, assertion_key, ASSERTION)
-    receipt = _verified_receipt(claims, caller, context, now)
-    return _VerifiedRead(receipt, caller, _date(claims["source_iat"]), _date(claims["iat"]))
+    issued = _date(claims["iat"])
+    caller = _source(workload, workload_key, WORKLOAD, issued)
+    receipt = _verified_receipt(claims, caller, context, issued)
+    return _VerifiedRead(receipt, caller, _date(claims["source_iat"]), issued)
 
 
 def _observe_locked(conn: psycopg.Connection, minimum: int = 0) -> tuple[int, int] | None:
@@ -266,10 +269,29 @@ def _insert_admission(conn: psycopg.Connection, value: _VerifiedRead, observed: 
         raise ValueError("Admission unavailable")
 
 
-def _admit(conn: psycopg.Connection, value: _VerifiedRead, initial: int) -> RunProjection | None:
+class _LateDenial(Exception):
+    def __init__(self, observed: int) -> None:
+        super().__init__("Admission deadline crossed")
+        self.observed = observed
+
+
+def _preserve_observation(conn: psycopg.Connection, observed: int) -> None:
+    # Outer transaction still owns the coordinator lock. The savepoint rolled
+    # back the tentative admission and last observation; retain the already
+    # verified DB instant, not a client clock or a possibly regressive reread.
+    ack = conn.execute(
+        "UPDATE ao_r1b_lab.coordination SET last_tick=GREATEST(last_tick,%s) "
+        "WHERE singleton RETURNING last_tick",
+        (observed,),
+    ).fetchone()
+    if ack != (observed,):
+        raise ValueError("Observation unavailable")
+
+
+def _admit(conn: psycopg.Connection, value: _VerifiedRead) -> RunProjection | None:
     receipt = value.receipt
     context = receipt.context
-    first = _observe_locked(conn, initial)
+    first = _observe_locked(conn)
     if first is None or not _live(value, first[0]):
         return None
     if not _new_nonce(conn, context.nonce, first[1]):
@@ -287,11 +309,17 @@ def _admit(conn: psycopg.Connection, value: _VerifiedRead, initial: int) -> RunP
     third = _observe_locked(conn, second[0])
     if projection is None or third is None or not _live(value, third[0]):
         return None
-    _insert_admission(conn, value, third[0])
-    # Reject/roll back if the insertion itself crossed the deadline.
-    last = _observe_locked(conn, third[0])
-    if last is None or not _live(value, last[0]):
-        raise ValueError("Admission deadline crossed")
+    try:
+        # Only the tentative admission and its post-INSERT sample are inside the
+        # savepoint. A healthy late deadline denial does not erase high-water.
+        with conn.transaction():
+            _insert_admission(conn, value, third[0])
+            last = _observe_locked(conn, third[0])
+            if last is None or not _live(value, last[0]):
+                raise _LateDenial(third[0] if last is None else last[0])
+    except _LateDenial as denied:
+        _preserve_observation(conn, denied.observed)
+        return None
     return projection
 
 
@@ -307,26 +335,15 @@ class DurableAuthority:
     def read(self, proof: str, workload: str, expectation: RequestContext) -> RunProjection:
         """Test-only scoped read; no partially validated receipt is accepted."""
         try:
+            # A malformed, mismatched or unsigned request never touches the
+            # DB/coordination lock. Independent pinned proof + workload validate
+            # first, then trusted actual DB time determines admission.
+            verified = _verify(proof, workload, expectation, self.workload_key, self.assertion_key)
             with _connect(self.conninfo) as conn:
-                # Record trusted DB time before crypto, even if the signed proof
-                # is rejected. No protected data access or nonce consumption.
-                with conn.transaction():
-                    conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED, READ WRITE")
-                    observed = _observe_locked(conn)
-                if observed is None:
-                    raise ValueError("Admission unavailable")
-                verified = _verify(
-                    proof,
-                    workload,
-                    expectation,
-                    observed[0],
-                    self.workload_key,
-                    self.assertion_key,
-                )
                 # No crypto or external effects while any authority lock is held.
                 with conn.transaction():
                     conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED, READ WRITE")
-                    result = _admit(conn, verified, observed[0])
+                    result = _admit(conn, verified)
                 # Commit must succeed before any scoped result is returned.
                 if result is not None:
                     return result
