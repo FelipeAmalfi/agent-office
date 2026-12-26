@@ -1,4 +1,4 @@
-export const COLOR_ROLES = [
+export const COLOR_ROLES = Object.freeze([
   'primary','onPrimary','primaryContainer','onPrimaryContainer',
   'secondary','onSecondary','secondaryContainer','onSecondaryContainer',
   'tertiary','onTertiary','tertiaryContainer','onTertiaryContainer',
@@ -6,7 +6,7 @@ export const COLOR_ROLES = [
   'background','onBackground','outline','outlineVariant','focus',
   'error','onError','errorContainer','onErrorContainer',
   'successContainer','onSuccessContainer','warningContainer','onWarningContainer',
-] as const;
+] as const);
 export type ColorRole = typeof COLOR_ROLES[number];
 export type ThemeColors = Readonly<Record<ColorRole,string>>;
 export interface ThemeConfig { readonly mode: 'light' | 'dark'; readonly colors: ThemeColors }

@@ -3,9 +3,9 @@
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from app.domain.identifiers import PrincipalId, SpaceId
 from app.domain.identity import SpaceMembership
 from app.domain.space import Space
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
 
 @dataclass(frozen=True, slots=True)

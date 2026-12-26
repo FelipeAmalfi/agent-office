@@ -76,7 +76,8 @@ From the repository root run npm ci --ignore-scripts --no-fund, then npm run dev
 http://127.0.0.1:5173/e2e/harness/design-system.html.
 Gallery examples are synthetic, local-only; no storage, API, auth, provider, real
 data or product route, and no Vite production input. Existing demo/entry,
-features, app, components, styles, locks and workflows unchanged.
+features, app, components and styles unchanged. Root JS workspace lock and
+CI wiring change only as documented by ADR-0020; no external package drift.
 
 Unit/typecheck and actual desktop/mobile gallery checks target native semantics,
 keyboard, focus, responsive widths, computed normal text contrast 4.5:1 / large

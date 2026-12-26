@@ -136,7 +136,7 @@ jobs:
           "$RUNNER_TEMP/ao-osv" --version
           # Use a reviewed, empty override config to disable any ambient vulnerability-ignore config.
           printf '# No vulnerability suppressions\n' > "$RUNNER_TEMP/ao-osv-config.toml"
-          for lock in tools/ci/requirements.txt backend/uv.lock package-lock.json; do
+          for lock in tools/ci/requirements.txt backend/uv.lock package-lock.json frontend/package-lock.json; do
             if [ ! -f "$lock" ]; then
               echo "NOT APPLICABLE: $lock absent (manifest pairing already checked)"
               continue

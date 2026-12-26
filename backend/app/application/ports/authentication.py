@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from app.domain.federated_identity import FederatedSubject
-from app.domain.identifiers import PrincipalId
+from app.shared.kernel.identifiers import PrincipalId
 
 
 class InvalidCredential(Exception):

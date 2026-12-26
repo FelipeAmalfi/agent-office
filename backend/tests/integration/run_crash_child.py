@@ -19,7 +19,6 @@ from psycopg.conninfo import conninfo_to_dict
 from app.adapters.postgres_runs import PostgresRunUnitOfWork
 from app.application.durable_runs import DurableRunService
 from app.application.ports.runs import RunPermission, RunTransaction
-from app.domain.identifiers import PrincipalId, SpaceId
 from app.domain.run import (
     MAX_TIME,
     Evidence,
@@ -35,6 +34,7 @@ from app.domain.run import (
     Workflow,
     bounded,
 )
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
 SCOPE = RunScope(
     PrincipalId.parse("11111111-1111-4111-8111-111111111111"),

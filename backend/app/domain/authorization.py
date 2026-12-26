@@ -1,7 +1,7 @@
 """Deny-by-default policy for reading exactly one Space."""
 
-from app.domain.identifiers import SpaceId
 from app.domain.identity import MembershipRole, MembershipStatus, Principal, SpaceMembership
+from app.shared.kernel.identifiers import SpaceId
 
 
 def can_read_space(

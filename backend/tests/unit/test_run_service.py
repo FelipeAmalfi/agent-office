@@ -8,7 +8,6 @@ import pytest
 
 from app.application.ports.runs import RunPermission
 from app.application.run_service import RunOperationFailed, RunService, RunUnavailable
-from app.domain.identifiers import PrincipalId, SpaceId
 from app.domain.run import (
     Evidence,
     EvidenceKind,
@@ -21,6 +20,7 @@ from app.domain.run import (
     WorkerId,
     Workflow,
 )
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
 P = PrincipalId.parse("11111111-1111-4111-8111-111111111111")
 P2 = PrincipalId.parse("66666666-6666-4666-8666-666666666666")

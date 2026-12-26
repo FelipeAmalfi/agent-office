@@ -7,7 +7,6 @@ import pytest
 
 from app.application.run_once import run_once
 from app.application.run_service import RunOperationFailed, RunUnavailable
-from app.domain.identifiers import PrincipalId, SpaceId
 from app.domain.run import (
     MAX_LEASE,
     Evidence,
@@ -22,6 +21,7 @@ from app.domain.run import (
     WorkerId,
     Workflow,
 )
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
 SCOPE = RunScope(PrincipalId(uuid4()), SpaceId(uuid4()), RunId(uuid4()))
 OTHER = RunScope(SCOPE.principal, SCOPE.space, RunId(uuid4()))

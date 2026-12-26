@@ -281,6 +281,15 @@ class WorkspaceDependencyTest(unittest.TestCase):
         self.assertTrue(architecture_errors(files, list(files)))
         self.assertTrue(dependency_errors(files, list(files))[0])
 
+    def test_osv_covers_both_supported_js_lock_layouts(self):
+        from pathlib import Path
+        workflow = load_yaml((Path(__file__).resolve().parents[2] / ".github/workflows/guardrails.yml").read_text())
+        steps = workflow["jobs"]["dependency-gate"]["steps"]
+        run = next(step["run"] for step in steps if step.get("name", "").startswith("Verify OSV Scanner"))
+        loop = next(line.strip() for line in run.splitlines() if line.strip().startswith("for lock in "))
+        self.assertEqual(set(loop.removeprefix("for lock in ").removesuffix("; do").split()),
+                         {"tools/ci/requirements.txt", "backend/uv.lock", "package-lock.json", "frontend/package-lock.json"})
+
     def test_external_registry_integrity_remain_required(self):
         root, frontend, design, lock = self.fixture()
         lock["packages"]["node_modules/react"].pop("integrity")

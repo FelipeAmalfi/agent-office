@@ -10,7 +10,7 @@ from app.application.authenticate import (
 )
 from app.application.ports.authentication import InvalidCredential, SubjectBinding
 from app.domain.federated_identity import FederatedSubject
-from app.domain.identifiers import PrincipalId
+from app.shared.kernel.identifiers import PrincipalId
 
 ISSUER = "https://identity.example.test"
 ISSUER_B = "https://another.example.test"

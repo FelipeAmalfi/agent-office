@@ -4,9 +4,9 @@ from dataclasses import dataclass, field
 
 from app.application.ports.spaces import SpaceAccessSnapshot, SpaceReadRepository
 from app.domain.authorization import can_read_space
-from app.domain.identifiers import PrincipalId, SpaceId
 from app.domain.identity import Principal, SpaceMembership
 from app.domain.space import Space
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
 
 class SpaceUnavailable(Exception):

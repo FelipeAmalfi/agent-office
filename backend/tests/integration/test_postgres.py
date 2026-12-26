@@ -25,7 +25,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
-from app.adapters.postgres_read import PersistenceUnavailable, PostgresReadRepository
+from app.adapters.postgres_read import PostgresReadRepository
 from app.adapters.postgres_runs import PostgresRunUnitOfWork
 from app.application.durable_runs import DurableRunService
 from app.application.get_space import GetSpace, SpaceUnavailable
@@ -34,7 +34,6 @@ from app.application.run_service import RunOperationFailed, RunService, RunUnava
 from app.config import Settings
 from app.domain.budget import MAX_BUDGET_MINOR, BudgetPreference, Currency
 from app.domain.federated_identity import FederatedSubject
-from app.domain.identifiers import PrincipalId, SpaceId
 from app.domain.identity import Principal
 from app.domain.run import (
     Evidence,
@@ -49,6 +48,8 @@ from app.domain.run import (
     Workflow,
 )
 from app.main import create_app
+from app.shared.infrastructure.postgres.read_transaction import PersistenceUnavailable
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 from scripts.test_postgres import generate_tls
 
 pytestmark = pytest.mark.postgres
@@ -581,11 +582,11 @@ def test_real_browser_space_flow(
             "AO_BROWSER_FIXTURE": str(fixture),
             "PLAYWRIGHT_BROWSERS_PATH": os.environ["PLAYWRIGHT_BROWSERS_PATH"],
         }
-        # Direct locked Playwright runner, with no credential-bearing argv.
+        # Direct root-workspace locked Playwright runner, with no credential-bearing argv.
         browser = subprocess.Popen(
             [
                 "node",
-                "node_modules/@playwright/test/cli.js",
+                "../node_modules/@playwright/test/cli.js",
                 "test",
                 "--config",
                 "e2e-integration/space.config.ts",

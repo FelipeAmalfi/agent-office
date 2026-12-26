@@ -15,7 +15,7 @@ from app.adapters.jwt_verifier import MAX_TOKEN_LENGTH, RS256AccessTokenVerifier
 from app.application.authenticate import Authenticate, AuthenticationDenied
 from app.application.ports.authentication import InvalidCredential, SubjectBinding
 from app.domain.federated_identity import FederatedSubject
-from app.domain.identifiers import PrincipalId
+from app.shared.kernel.identifiers import PrincipalId
 
 ISSUER = "https://identity.example.test/tenant"
 ISSUER_B = "https://other.example.test/tenant"

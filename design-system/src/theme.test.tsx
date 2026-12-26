@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { createTheme, LIGHT_THEME, DARK_THEME, ThemeScope } from './index';
+import { createTheme, LIGHT_THEME, DARK_THEME, ThemeScope, COLOR_ROLES } from './index';
 
 it('W3 valid custom themes copy, normalize and freeze without partial fallback', () => {
   const colors = { ...LIGHT_THEME.colors, primary: '#194dab' };
@@ -57,4 +57,31 @@ it('W3 theme scope is explicit, nested themes independent, invalid never renders
   expect(container.querySelectorAll('.ao-ui')).toHaveLength(2);
   render(<ThemeScope theme={{...LIGHT_THEME, colors:{...LIGHT_THEME.colors,primary:'#FFFFFF'}}}><span>Não renderizar</span></ThemeScope>);
   expect(screen.queryByText('Não renderizar')).toBeNull();
+});
+
+
+it('W3 public role whitelist cannot be mutated to accept an unknown key', () => {
+  const roles = COLOR_ROLES as unknown as string[];
+  const index = roles.indexOf('outlineVariant');
+  const original = roles[index];
+  let changed: boolean;
+  let attack: ReturnType<typeof createTheme>;
+  try {
+    changed = Reflect.set(roles, index, 'unknownRole');
+    const { outlineVariant, ...other } = LIGHT_THEME.colors;
+    attack = createTheme({mode:'light',colors:{...other,unknownRole:outlineVariant}});
+  } finally {
+    if (roles[index] !== original) Reflect.set(roles, index, original);
+  }
+  expect(attack).toEqual({kind:'invalid'});
+  expect(changed).toBe(false);
+  expect(Object.isFrozen(COLOR_ROLES)).toBe(true);
+  expect(COLOR_ROLES).toHaveLength(29);
+  expect(createTheme(LIGHT_THEME).kind).toBe('valid');
+});
+
+it('W3 rejects trailing line terminators rather than normalizing a noncanonical hex', () => {
+  for (const ending of ['\n','\r','\r\n','\u2028','\u2029']) {
+    expect(createTheme({mode:'light',colors:{...LIGHT_THEME.colors,primary:'#245FD7'+ending}})).toEqual({kind:'invalid'});
+  }
 });

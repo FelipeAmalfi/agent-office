@@ -6,7 +6,6 @@ from uuid import UUID
 
 import pytest
 
-from app.domain.identifiers import PrincipalId, SpaceId
 from app.domain.run import (
     MAX_LEASE,
     MAX_REVISION,
@@ -24,6 +23,7 @@ from app.domain.run import (
     Workflow,
     copy_run,
 )
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
 P = PrincipalId.parse("11111111-1111-4111-8111-111111111111")
 S = SpaceId.parse("22222222-2222-4222-8222-222222222222")
