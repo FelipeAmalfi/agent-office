@@ -1,20 +1,17 @@
 """Strict HTTP transport for the authenticated, read-only Space slice."""
 
-import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
-from starlette.datastructures import MutableHeaders
 from starlette.responses import JSONResponse
-from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.application.get_space import SpaceLookupFailed, SpaceUnavailable
 from app.contexts.identity.application.authenticate import (
     AuthenticationDenied,
     AuthenticationUnavailable,
 )
+from app.contexts.spaces.application.get_space import SpaceLookupFailed, SpaceUnavailable
 from app.shared.http.protected import NO_STORE_HEADERS as _HEADERS
 from app.shared.http.protected import UUID4_PATTERN
 from app.shared.http.protected import bearer_token as _token
@@ -24,40 +21,6 @@ from app.shared.http.protected import unexpected_input as _unexpected_input
 from app.shared.kernel.identifiers import SpaceId
 
 router = APIRouter(tags=["spaces"])
-_LOG = logging.getLogger(__name__)
-
-
-class NoSpaceCache:
-    """Also prohibit caching preflight and unmatched methods on this route prefix."""
-
-    def __init__(self, app: ASGIApp) -> None:
-        self.app = app
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or not scope["path"].startswith("/api/v1/spaces/"):
-            await self.app(scope, receive, send)
-            return
-
-        started = False
-
-        async def no_store(message: Message) -> None:
-            nonlocal started
-            if message["type"] == "http.response.start":
-                MutableHeaders(scope=message)["Cache-Control"] = "no-store"
-                started = True
-            await send(message)
-
-        try:
-            await self.app(scope, receive, no_store)
-            return
-        except Exception:
-            # Record only a fixed category, never exception/trace/request values.
-            _LOG.error("Unexpected protected Space failure")
-        # Outside exception handling: no raw cause/context reaches the server.
-        if started:
-            # The no-store header was already sent. Do not attempt a second response.
-            raise RuntimeError("Protected response interrupted") from None
-        await _problem(503)(scope, receive, no_store)
 
 
 class BudgetView(BaseModel):

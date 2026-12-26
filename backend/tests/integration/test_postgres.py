@@ -26,16 +26,16 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
 from app.adapters.postgres_runs import PostgresRunUnitOfWork
-from app.adapters.postgres_space_read import PostgresSpaceReadRepository
 from app.application.durable_runs import DurableRunService
-from app.application.get_space import GetSpace, SpaceUnavailable
 from app.application.ports.runs import RunPermission
 from app.application.run_service import RunOperationFailed, RunService, RunUnavailable
 from app.config import Settings
 from app.contexts.identity.adapters.postgres_subject_binding import PostgresSubjectBindingRepository
 from app.contexts.identity.domain.federated_identity import FederatedSubject
 from app.contexts.identity.domain.principal import Principal
-from app.domain.budget import MAX_BUDGET_MINOR, BudgetPreference, Currency
+from app.contexts.spaces.adapters.postgres_space_read import PostgresSpaceReadRepository
+from app.contexts.spaces.application.get_space import GetSpace, SpaceUnavailable
+from app.contexts.spaces.domain.budget import MAX_BUDGET_MINOR, BudgetPreference, Currency
 from app.domain.run import (
     Evidence,
     EvidenceKind,

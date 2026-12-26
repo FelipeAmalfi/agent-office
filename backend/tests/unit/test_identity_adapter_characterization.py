@@ -4,9 +4,9 @@ from unittest.mock import patch
 
 import pytest
 
-from app.adapters.postgres_space_read import PostgresSpaceReadRepository
 from app.contexts.identity.adapters.postgres_subject_binding import PostgresSubjectBindingRepository
 from app.contexts.identity.domain.federated_identity import FederatedSubject
+from app.contexts.spaces.adapters.postgres_space_read import PostgresSpaceReadRepository
 from app.shared.infrastructure.postgres.read_transaction import PersistenceUnavailable
 from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
@@ -70,7 +70,9 @@ def test_binding_corrupt_inactive_or_foreign_result_is_none(row: object) -> None
 
 def test_space_query_exact_tuple_and_defensive_mapping() -> None:
     repo = PostgresSpaceReadRepository("synthetic connection")
-    with patch("app.adapters.postgres_space_read.fetch_read_only", return_value=SPACE_ROW) as query:
+    with patch(
+        "app.contexts.spaces.adapters.postgres_space_read.fetch_read_only", return_value=SPACE_ROW
+    ) as query:
         found = repo.find_access_snapshot(PRINCIPAL, SPACE)
         assert found is not None and found.space.id == SPACE
         assert found.membership.principal_id == PRINCIPAL
@@ -99,7 +101,9 @@ def test_space_query_exact_tuple_and_defensive_mapping() -> None:
     ],
 )
 def test_space_corrupt_inactive_or_foreign_result_is_none(row: object) -> None:
-    with patch("app.adapters.postgres_space_read.fetch_read_only", return_value=row):
+    with patch(
+        "app.contexts.spaces.adapters.postgres_space_read.fetch_read_only", return_value=row
+    ):
         assert (
             PostgresSpaceReadRepository("synthetic connection").find_access_snapshot(
                 PRINCIPAL, SPACE
@@ -115,7 +119,9 @@ def test_both_adapter_methods_preserve_sanitized_operational_error() -> None:
     ):
         with pytest.raises(PersistenceUnavailable, match="^Persistence unavailable$"):
             PostgresSubjectBindingRepository("synthetic connection").find_binding(SUBJECT)
-    with patch("app.adapters.postgres_space_read.fetch_read_only", side_effect=error):
+    with patch(
+        "app.contexts.spaces.adapters.postgres_space_read.fetch_read_only", side_effect=error
+    ):
         with pytest.raises(PersistenceUnavailable, match="^Persistence unavailable$"):
             PostgresSpaceReadRepository("synthetic connection").find_access_snapshot(
                 PRINCIPAL, SPACE

@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from unicodedata import category
 
-from app.domain.budget import BudgetPreference
+from app.contexts.spaces.domain.budget import BudgetPreference
 from app.shared.kernel.identifiers import SpaceId
 
 
