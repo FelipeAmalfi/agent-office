@@ -1,5 +1,6 @@
 """AO116A BDD C1–C8: real disposable PG TLS, no product HTTP or external effect."""
 
+import os
 import secrets
 import time
 from collections.abc import Generator, Iterator
@@ -177,6 +178,11 @@ def test_capability_owner_and_execute_only_role(
         ):
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
                 c.execute(cast(LiteralString, statement))
+    ungranted = make_conninfo(
+        conn, user="ao_test_reader", password=os.environ["AO_PG_READER_SECRET"]
+    )
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        invoke(ungranted, SCOPE_A, "public-denied", db_tick(admin) + 60)
     assert invoke(conn, SCOPE_A, "allowed", db_tick(admin) + 60)[-2:] == ("queued", 0)
 
 
@@ -190,6 +196,8 @@ def test_capability_owner_and_execute_only_role(
         (1, UUID(int=0)),
         (2, UUID(int=0)),
         (2, UUID("66666666-6666-4666-0666-666666666666")),
+        (0, UUID("66666666-6666-4666-0666-666666666666")),
+        (1, UUID("66666666-6666-4666-0666-666666666666")),
         (3, None),
         (3, "other"),
         (4, None),
@@ -325,7 +333,7 @@ def test_creator_receipt_failure_rolls_back_and_retry_succeeds(
         "CHECK (false) NOT VALID"
     )
     try:
-        with pytest.raises(psycopg.Error):
+        with pytest.raises(psycopg.errors.CheckViolation, match="Run operation failed"):
             invoke(conn, SCOPE_A, "rollback", deadline)
         assert admin.execute("SELECT count(*) FROM agent_office.run").fetchone() == (0,)
         assert admin.execute("SELECT count(*) FROM agent_office.run_receipt").fetchone() == (0,)
@@ -417,3 +425,72 @@ def test_create_first_holds_authority_until_commit_and_replay_denies(
     with pytest.raises(psycopg.errors.InsufficientPrivilege, match="Run unavailable"):
         invoke(conn, SCOPE_A, "first", deadline)
     assert admin.execute("SELECT count(*) FROM agent_office.run").fetchone() == (1,)
+
+
+def test_creator_key_bounds_and_concurrent_same_run_distinct_keys(
+    creator: tuple[psycopg.Connection, str, str],
+) -> None:
+    admin, _, conn = creator
+    deadline = db_tick(admin) + 60
+    assert invoke(conn, SCOPE_B, "a", deadline) == expected(SCOPE_B, deadline)
+    barrier = Barrier(2)
+
+    def attempt(key: str) -> tuple | str:
+        barrier.wait(timeout=5)
+        try:
+            return invoke(conn, SCOPE_A, key, deadline)
+        except psycopg.errors.UniqueViolation:
+            return "conflict"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(attempt, "a" * 64)
+        second = pool.submit(attempt, "b" * 64)
+        results = [first.result(timeout=10), second.result(timeout=10)]
+    assert results.count("conflict") == 1
+    assert expected(SCOPE_A, deadline) in results
+    assert admin.execute("SELECT count(*) FROM agent_office.run").fetchone() == (2,)
+    assert admin.execute("SELECT count(*) FROM agent_office.run_receipt").fetchone() == (2,)
+
+
+def test_existing_writer_and_creator_concurrent_same_intent(
+    creator: tuple[psycopg.Connection, str, str],
+) -> None:
+    admin, writer, conn = creator
+    deadline = db_tick(admin) + 60
+    barrier = Barrier(2)
+
+    def command() -> tuple:
+        barrier.wait(timeout=5)
+        return invoke(conn, SCOPE_A, "mixed", deadline)
+
+    def existing_writer() -> RunStatus:
+        barrier.wait(timeout=5)
+        return (
+            DurableRunService(PostgresRunUnitOfWork(writer))
+            .create(SCOPE_A, "mixed", Workflow.TWO_SPECIALISTS, deadline)
+            .status
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(command)
+        b = pool.submit(existing_writer)
+        assert a.result(timeout=10) == expected(SCOPE_A, deadline)
+        assert b.result(timeout=10) is RunStatus.QUEUED
+    assert admin.execute("SELECT count(*) FROM agent_office.run").fetchone() == (1,)
+    assert admin.execute("SELECT count(*) FROM agent_office.run_receipt").fetchone() == (1,)
+
+
+def test_capability_migration_rejects_superuser_owner(
+    run_db: tuple[psycopg.Connection, str],  # noqa: F811 (pytest fixture)
+) -> None:
+    admin, _ = run_db
+    if not (MIGRATIONS / "0003_create_run_capability.up.sql").is_file():
+        pytest.skip("Dependent capability cases await first migration RED")
+    try:
+        with pytest.raises(psycopg.errors.RaiseException, match="restricted migration owner"):
+            admin.execute(
+                cast(LiteralString, (MIGRATIONS / "0003_create_run_capability.up.sql").read_text())
+            )
+    finally:
+        admin.execute("ROLLBACK")
+    assert admin.execute("SELECT to_regprocedure(%s) IS NULL", (SIGNATURE,)).fetchone() == (True,)
