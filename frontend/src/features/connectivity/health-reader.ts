@@ -11,12 +11,20 @@ export interface HealthReader {
   readonly read: (signal: AbortSignal) => Promise<HealthOutcome>;
 }
 
+/** The `status` a plain record itself holds as data. Reads its descriptor, so no getter ever runs. */
+function ownStatus(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return undefined;
+  return Object.getOwnPropertyDescriptor(value, 'status')?.value;
+}
+
 /**
  * Rebuilds an outcome from what an adapter really resolved, since types do not hold at run time.
  * Anything outside the port is a plain `unavailable`.
  */
 function parseOutcome(value: unknown): HealthOutcome {
-  const status = typeof value === 'object' && value !== null && 'status' in value ? value.status : undefined;
+  const status = ownStatus(value);
   switch (status) {
     case 'available':
     case 'configuration':

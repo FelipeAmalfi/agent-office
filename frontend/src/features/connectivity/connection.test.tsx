@@ -70,6 +70,18 @@ const breaches: readonly (readonly [string, () => unknown])[] = [
   ['throws while its outcome is inspected', () => Promise.resolve({ get status(): string { throw new Error(PRIVATE); } })],
 ];
 
+const refuse = (): never => { throw new Error(PRIVATE); };
+
+/** Each one reads as `available` through plain property access, yet is not a plain record that owns that value. */
+const disguised: readonly (readonly [string, () => unknown])[] = [
+  ['a list with a status', () => Object.assign([], { status: 'available' })],
+  ['a list posing as a plain record', () => Object.setPrototypeOf(Object.assign([], { status: 'available' }), null) as unknown],
+  ['an inherited status', () => Object.create({ status: 'available' }) as unknown],
+  ['a class instance', () => new (class { readonly status = 'available'; })()],
+  ['a proxy that refuses its prototype', () => new Proxy({ status: 'available' }, { getPrototypeOf: refuse })],
+  ['a proxy that refuses its descriptors', () => new Proxy({ status: 'available' }, { getOwnPropertyDescriptor: refuse })],
+];
+
 describe('health reading port', () => {
   it('rebuilds a valid outcome with only its status', async () => {
     const { reader } = fakeReader(() => Promise.resolve({ status: 'available', url: PRIVATE }));
@@ -115,6 +127,47 @@ describe('connection monitor with an injected port', () => {
     await advance(0);
     expect(label()).toBe('API indisponível');
     expect(reads).toHaveLength(2);
+  });
+
+  it.each(disguised)('refuses %s as unavailable, and recovers on retry', async (_, build) => {
+    let value: unknown = build();
+    const { reader, reads } = fakeReader(() => Promise.resolve(value));
+    render(<ConnectionMonitor reader={reader} />);
+    await advance(0);
+    expect(label()).toBe('API indisponível');
+    expect(document.body.innerHTML).not.toContain('synthetic-secret');
+    expect(vi.getTimerCount()).toBe(0);
+    value = { status: 'available' };
+    retry();
+    await advance(0);
+    expect(label()).toBe('API respondeu');
+    expect(reads).toHaveLength(2);
+  });
+
+  it('refuses a status getter without running it', async () => {
+    const getter = vi.fn(() => 'available');
+    const { reader } = fakeReader(() => Promise.resolve(Object.defineProperty({}, 'status', { get: getter, enumerable: true })));
+    render(<ConnectionMonitor reader={reader} />);
+    await advance(0);
+    expect(getter).toHaveBeenCalledTimes(0);
+    expect(label()).toBe('API indisponível');
+  });
+
+  it.each([
+    ['a plain record', Object.prototype],
+    ['a record without prototype', null],
+  ])('accepts %s and never reads its extra fields', async (_, prototype) => {
+    const extra = vi.fn(() => PRIVATE);
+    const value: unknown = Object.create(prototype, {
+      status: { value: 'available', enumerable: true },
+      detail: { get: extra, enumerable: true },
+    });
+    const { reader } = fakeReader(() => Promise.resolve(value));
+    await expect(readHealth(reader, new AbortController().signal)).resolves.toStrictEqual({ status: 'available' });
+    render(<ConnectionMonitor reader={reader} />);
+    await advance(0);
+    expect(label()).toBe('API respondeu');
+    expect(extra).toHaveBeenCalledTimes(0);
   });
 
   it('ignores a malformed answer from a timed out read', async () => {
