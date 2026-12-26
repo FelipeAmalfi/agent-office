@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
-from app.domain.identifiers import PrincipalId, SpaceId, _OpaqueId
+from app.shared.kernel.identifiers import PrincipalId, SpaceId, _OpaqueId
 
 MAX_TIME = 2**53 - 1
 MAX_LEASE = 300

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from unicodedata import category
 
 from app.domain.budget import BudgetPreference
-from app.domain.identifiers import SpaceId
+from app.shared.kernel.identifiers import SpaceId
 
 
 @dataclass(frozen=True, slots=True)

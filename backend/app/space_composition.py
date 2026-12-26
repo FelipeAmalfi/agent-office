@@ -14,7 +14,12 @@ from psycopg import Error as DatabaseError
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 from app.adapters.jwt_verifier import RS256AccessTokenVerifier
-from app.adapters.postgres_config import (
+from app.adapters.postgres_read import PostgresReadRepository
+from app.adapters.postgres_run_read import PostgresRunReadRepository
+from app.application.authenticate import Authenticate
+from app.application.get_run_snapshot import GetRunSnapshot
+from app.application.get_space import GetSpace
+from app.shared.infrastructure.postgres.config import (
     has_ambient_pg,
     tls_profile,
     valid_host,
@@ -22,11 +27,6 @@ from app.adapters.postgres_config import (
     valid_password,
     valid_port,
 )
-from app.adapters.postgres_read import PostgresReadRepository
-from app.adapters.postgres_run_read import PostgresRunReadRepository
-from app.application.authenticate import Authenticate
-from app.application.get_run_snapshot import GetRunSnapshot
-from app.application.get_space import GetSpace
 
 _PREFIX = "AGENT_OFFICE_"
 _REQUIRED = (

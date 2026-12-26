@@ -4,10 +4,10 @@ from unittest.mock import patch
 
 import pytest
 
-from app.adapters.postgres_read import PersistenceUnavailable
 from app.adapters.postgres_run_read import PostgresRunReadRepository
-from app.domain.identifiers import PrincipalId, SpaceId
 from app.domain.run import RunId, RunScope, RunStatus, Workflow
+from app.shared.infrastructure.postgres.read_transaction import PersistenceUnavailable
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
 SCOPE = RunScope(
     PrincipalId.parse("11111111-1111-4111-8111-111111111111"),

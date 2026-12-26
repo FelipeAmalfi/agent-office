@@ -9,8 +9,9 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg.rows import tuple_row
 
-from app.adapters.postgres_read import PersistenceUnavailable, PostgresReadRepository
-from app.domain.identifiers import PrincipalId, SpaceId
+from app.adapters.postgres_read import PostgresReadRepository
+from app.shared.infrastructure.postgres.read_transaction import PersistenceUnavailable
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 from app.space_composition import load_space_services
 from scripts.test_postgres import generate_tls
 
