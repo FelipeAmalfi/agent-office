@@ -163,10 +163,43 @@ const STRUCTURAL_CSS = new Set([
 ]);
 const VISUAL_CSS = /^(?:color|background(?:-color)?|border(?:-[a-z-]+)?|font(?:-[a-z-]+)?|line-height|letter-spacing|outline(?:-[a-z-]+)?|box-shadow|(?:margin|padding)(?:-[a-z-]+)?|gap|text-decoration)$/;
 function stripTokens(value) { return value.replace(/var\(--ao-ui-[a-z0-9-]+\)/g, " "); }
-function inspectMigratedCss(source) {
+function readPublicTokens(ts, root) {
+  const read = relative => {
+    const file = path.resolve(root, relative);
+    if (!file.startsWith(path.resolve(root) + path.sep) || fs.lstatSync(file).isSymbolicLink() ||
+        !fs.realpathSync(file).startsWith(path.resolve(root) + path.sep) || fs.statSync(file).size > 8 * 1024 * 1024) {
+      throw new Error("unsafe token source");
+    }
+    return fs.readFileSync(file, "utf8");
+  };
+  const css = read("design-system/src/ui.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const tokens = new Set([...css.matchAll(/[;{]\s*(--ao-ui-[a-z0-9-]+)\s*:/g)].map(match=>match[1]));
+  const ast = ts.createSourceFile("theme.ts", read("design-system/src/theme.ts"), ts.ScriptTarget.Latest, true);
+  if (ast.parseDiagnostics.length) throw new Error("invalid theme token source");
+  const declarations = ast.statements.filter(ts.isVariableStatement).flatMap(statement=>[...statement.declarationList.declarations]);
+  const role = declarations.find(declaration=>ts.isIdentifier(declaration.name) && declaration.name.text === "COLOR_ROLES");
+  const initializer = role?.initializer;
+  if (!initializer || !ts.isCallExpression(initializer) || !ts.isPropertyAccessExpression(initializer.expression) ||
+      !ts.isIdentifier(initializer.expression.expression) || initializer.expression.expression.text !== "Object" ||
+      initializer.expression.name.text !== "freeze" || initializer.arguments.length !== 1) throw new Error("invalid public role declaration");
+  const input = initializer.arguments[0];
+  const array = ts.isAsExpression(input) ? input.expression : input;
+  if (!ts.isArrayLiteralExpression(array) || !array.elements.length || !tokens.size) throw new Error("empty token index");
+  for (const element of array.elements) {
+    if (!ts.isStringLiteral(element) || !/^[a-z][A-Za-z]*$/.test(element.text)) throw new Error("invalid public color role");
+    tokens.add("--ao-ui-" + element.text.replace(/[A-Z]/g, letter=>"-" + letter.toLowerCase()));
+  }
+  return tokens;
+}
+function inspectMigratedCss(source, knownTokens) {
   const errors = [];
+  if (!(knownTokens instanceof Set) || !knownTokens.size) return ["consumer CSS requires the actual DS public token index"];
   const text = source.replace(/\/\*[\s\S]*?\*\//g, "");
   if (/@(?!media\s*\()/i.test(text) || /\\|url\s*\(|expression\s*\(/i.test(text)) errors.push("consumer CSS forbids imports, escapes and external values");
+  if (/[;{]\s*--[^:;{}]+:/.test(text)) errors.push("consumer CSS cannot define or override a custom property");
+  for (const match of text.matchAll(/var\(\s*(--[a-z0-9_-]+)\s*[,)]/gi)) {
+    if (!knownTokens.has(match[1])) errors.push("consumer CSS references undeclared design-system token");
+  }
   for (const match of text.matchAll(/[;{]\s*([a-z-]+)\s*:\s*([^;{}]+)/gi)) {
     const [, property, value] = match;
     if (STRUCTURAL_CSS.has(property)) {
@@ -214,6 +247,70 @@ function allowsFacadeImport(ts, target, declaration) {
     return permitted.has(name) && permitted.get(name) === (clause.isTypeOnly || item.isTypeOnly);
   });
 }
+const STRUCTURAL_TAGS = new Set(["a","aside","div","section","header","main","nav","h1","h2","h3","li","option","p","span","strong"]);
+const CONSUMER_PACKAGES = new Set(["react","react-dom/client","react-router-dom", ...UI_PUBLIC]);
+const LEGACY_CLASS = /(?:^|\s)(?:panel|panel__header|badge|eyebrow|card-link|empty-state|button|run-row)(?:--[^\s]+)?(?:\s|$)/;
+const RUNS_PURE = new Set(["frontend/src/features/mission-control/runs.ts", RUNS_FACADE]);
+const RUN_EFFECTS = new Set([...UI_NO_EFFECT_IDENTIFIERS,"console","Date","performance","crypto","setTimeout","setInterval","queueMicrotask"]);
+function possibleClassNames(ts, node) {
+  if (ts.isStringLiteralLike(node)) return [node.text];
+  if (ts.isParenthesizedExpression(node)) return possibleClassNames(ts, node.expression);
+  if (ts.isConditionalExpression(node)) {
+    const yes=possibleClassNames(ts,node.whenTrue), no=possibleClassNames(ts,node.whenFalse);
+    return yes && no ? [...yes,...no] : null;
+  }
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left=possibleClassNames(ts,node.left), right=possibleClassNames(ts,node.right);
+    return left && right && left.length * right.length <= 32 ? left.flatMap(a=>right.map(b=>a+b)) : null;
+  }
+  if (ts.isTemplateExpression(node)) {
+    let result=[node.head.text];
+    for (const segment of node.templateSpans) {
+      const choices=possibleClassNames(ts,segment.expression);
+      if (!choices || result.length*choices.length > 32) return null;
+      result=result.flatMap(a=>choices.map(b=>a+b+segment.literal.text));
+    }
+    return result;
+  }
+  return null;
+}
+function inspectClass(ts, file, prop) {
+  if (!prop.initializer) return false;
+  if (ts.isStringLiteral(prop.initializer)) return !LEGACY_CLASS.test(prop.initializer.text);
+  if (!ts.isJsxExpression(prop.initializer) || !prop.initializer.expression) return false;
+  const expression=prop.initializer.expression;
+  // Only this existing status-derived structural modifier is dynamic; no arbitrary class builders.
+  if (file === "frontend/src/features/connectivity/ConnectionStatus.tsx" && ts.isTemplateExpression(expression) &&
+      expression.head.text === "connection__label connection__label--" && expression.templateSpans.length === 1 &&
+      ts.isIdentifier(expression.templateSpans[0].expression) && expression.templateSpans[0].expression.text === "status" &&
+      expression.templateSpans[0].literal.text === "") return true;
+  const choices=possibleClassNames(ts,expression);
+  return choices !== null && choices.every(value=>!LEGACY_CLASS.test(value));
+}
+function isViteConfig(file) { return /^frontend\/vite\.config\.[cm]?[jt]s$/.test(file); }
+function approvedViteConfig(ts, ast) {
+  // Resolution config is an explicit reviewed boundary. Today it uses exactly the pinned
+  // React plugin and the existing test object; no alias, plugin injection or config factory.
+  if (ast.statements.length !== 3) return false;
+  const [factory, plugin, config] = ast.statements;
+  if (!ts.isImportDeclaration(factory) || factory.moduleSpecifier.text !== "vitest/config" ||
+      !factory.importClause?.namedBindings || !ts.isNamedImports(factory.importClause.namedBindings) ||
+      factory.importClause.namedBindings.elements.length !== 1 ||
+      factory.importClause.namedBindings.elements[0].name.text !== "defineConfig" ||
+      factory.importClause.namedBindings.elements[0].propertyName ||
+      !ts.isImportDeclaration(plugin) || plugin.moduleSpecifier.text !== "@vitejs/plugin-react" ||
+      plugin.importClause?.name?.text !== "react" || plugin.importClause.namedBindings ||
+      !ts.isExportAssignment(config) || !ts.isCallExpression(config.expression) ||
+      !ts.isIdentifier(config.expression.expression) || config.expression.expression.text !== "defineConfig" ||
+      config.expression.arguments.length !== 1 || !ts.isObjectLiteralExpression(config.expression.arguments[0])) return false;
+  const props=config.expression.arguments[0].properties;
+  if (props.length !== 2 || !props.every(prop=>ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name))) return false;
+  const plugins=props.find(prop=>prop.name.text==="plugins"), test=props.find(prop=>prop.name.text==="test");
+  if (!plugins || !ts.isArrayLiteralExpression(plugins.initializer) || plugins.initializer.elements.length !== 1 ||
+      !test || !ts.isObjectLiteralExpression(test.initializer)) return false;
+  const react=plugins.initializer.elements[0];
+  return ts.isCallExpression(react) && ts.isIdentifier(react.expression) && react.expression.text === "react" && react.arguments.length === 0;
+}
 function inspectSource(ts, file, source) {
   const errors = [];
   const isInward = INWARD_MODULES.includes(file);
@@ -222,6 +319,7 @@ function inspectSource(ts, file, source) {
   const migrated = isAppProduction(file);
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   if (ast.parseDiagnostics.length) errors.push("TypeScript/JavaScript source syntax invalid");
+  if (isViteConfig(file) && !approvedViteConfig(ts,ast)) errors.push("frontend Vite config requires a reviewed static module boundary");
   if (!closedFacade(ts, ast, file)) errors.push("feature facade must expose only its named public entry");
   if (isUi && (ast.referencedFiles.length || ast.typeReferenceDirectives.length || ast.libReferenceDirectives.length)) errors.push("UI module uses reference directive");
   function inspectLiteral(node) {
@@ -235,6 +333,16 @@ function inspectSource(ts, file, source) {
       const target = resolveConsumerPath(file, node.text);
       const feature = featureName(target);
       if (feature && feature !== featureName(file) && !allowsFacadeImport(ts, target, declaration)) errors.push("consumer bypasses named public feature facade");
+      if ((/^frontend\/src\/demo(?:\/|$)/.test(target) && !file.startsWith("frontend/src/demo/")) ||
+          /^frontend\/(?:src\/(?:tests?|__tests__)(?:\/|$)|e2e(?:-integration)?(?:\/|$))/.test(target) ||
+          /\.(?:test|spec|typecheck)(?:\.|$)/.test(target)) errors.push("application imports a demonstration or test source");
+      if (!isInward && node.text.startsWith(".") && !target.startsWith("frontend/src/")) errors.push("consumer relative import must stay in the scoped source root");
+      if (!isInward && !node.text.startsWith(".") && !node.text.startsWith("/") &&
+          !/^[a-z][a-z0-9+.-]*:/i.test(node.text) && !CONSUMER_PACKAGES.has(node.text)) errors.push("production import requires an approved package or relative facade");
+      if (node.text === "react" && declaration && ts.isImportDeclaration(declaration)) {
+        const clause=declaration.importClause;
+        if (clause && (clause.name || (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)))) errors.push("consumer React imports must be named");
+      }
       if (!isInward && !isConnectivity && (/^(?:@|~|#)\/|^src\/|^frontend\/src\//.test(node.text) ||
           (/^\/|^[a-z][a-z0-9+.-]*:/i.test(node.text) && !node.text.startsWith("/src/")))) errors.push("unreviewed consumer import alias or root");
       if (/^frontend\/src\/(?:components\/|styles\.css$)/.test(target) && !isInward && !isConnectivity) errors.push("consumer imports retired legacy visual source");
@@ -258,13 +366,18 @@ function inspectSource(ts, file, source) {
   }
   function visit(node) {
     if (migrated && (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))) {
-      if (ts.isIdentifier(node.tagName) && ["button", "input", "select", "textarea", "label", "svg", "path", "img", "canvas", "style"].includes(node.tagName.text)) errors.push("migrated view uses raw visual control or asset");
-      if (node.attributes.properties.some(prop => ts.isJsxAttribute(prop) && ts.isIdentifier(prop.name) && prop.name.text === "className" &&
-          prop.initializer && ts.isStringLiteral(prop.initializer) && /(?:^|\s)(?:panel|panel__header|badge|eyebrow|card-link|empty-state|button|run-row)(?:--[^\s]+)?(?:\s|$)/.test(prop.initializer.text))) errors.push("consumer uses retired visual class");
+      if (ts.isJsxNamespacedName(node.tagName) || (ts.isIdentifier(node.tagName) && /^[a-z]/.test(node.tagName.text) && !STRUCTURAL_TAGS.has(node.tagName.text))) errors.push("migrated view uses unapproved native visual element");
+      if (node.attributes.properties.some(prop => ts.isJsxAttribute(prop) && ts.isIdentifier(prop.name) && prop.name.text === "className" && !inspectClass(ts,file,prop))) errors.push("consumer uses retired or unchecked visual class");
       if (node.attributes.properties.some(prop => ts.isJsxSpreadAttribute(prop) ||
           (ts.isJsxAttribute(prop) && ts.isIdentifier(prop.name) && ["style","dangerouslySetInnerHTML","fill","stroke"].includes(prop.name.text)))) errors.push("migrated view uses inline or unchecked visual props");
     }
     if (isUi && ts.isIdentifier(node) && UI_NO_EFFECT_IDENTIFIERS.has(node.text)) errors.push("UI module references forbidden effect/configuration identifier");
+    if (RUNS_PURE.has(file) && ts.isIdentifier(node) && RUN_EFFECTS.has(node.text)) errors.push("pure run model references known effect/configuration identifier");
+    if (migrated && !isInward && !isConnectivity && ts.isIdentifier(node) && ["require","createElement"].includes(node.text)) errors.push("production consumer uses uninspectable runtime module or element construction");
+    if (migrated && ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression) && node.argumentExpression.text === "createElement") errors.push("production consumer uses computed element construction");
+    if (isViteConfig(file) && (ts.isComputedPropertyName(node) || ts.isSpreadAssignment(node) ||
+        ((ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) &&
+        (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) && ["resolve","alias"].includes(node.name.text)))) errors.push("frontend Vite aliases require reviewed boundary configuration");
     if (ts.isImportDeclaration(node) || (ts.isExportDeclaration(node) && node.moduleSpecifier)) {
       inspectModule(node.moduleSpecifier, node);
     } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
@@ -294,6 +407,11 @@ function inspectSource(ts, file, source) {
       if (isUi) errors.push("UI module uses asset URL construction");
     } else if ((isInward || isConnectivity || isUi) && ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
       errors.push(`${isInward ? "inward" : isConnectivity ? "connectivity" : "UI"} module reads build configuration: ${path.posix.basename(file)}`);
+    } else if (migrated && ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
+      // The sole app startup configuration read is explicit; no import.meta.url or dynamic glob.
+      const parent=node.parent, owner=parent?.parent;
+      if (file !== "frontend/src/main.tsx" || !parent || !ts.isPropertyAccessExpression(parent) || parent.name.text !== "env" ||
+          !owner || !ts.isPropertyAccessExpression(owner) || owner.name.text !== "VITE_API_BASE_URL") errors.push("consumer uses unapproved import.meta capability");
     }
     ts.forEachChild(node, visit);
   }
@@ -309,6 +427,7 @@ function inspectConfig(ts, file, content) {
   const errors = [];
   // Paths and references are relative to the config/baseUrl; protocol URLs are not imports.
   const targets = [];
+  if (file.startsWith("frontend/") && (Object.hasOwn(options,"paths") || Object.hasOwn(options,"baseUrl") || Object.hasOwn(cfg,"extends"))) errors.push("frontend aliases require reviewed boundary configuration");
   if (typeof options.baseUrl === "string") targets.push(options.baseUrl);
   for (const entries of Object.values(options.paths || {})) {
     if (Array.isArray(entries)) {
@@ -331,6 +450,21 @@ function inspectConfig(ts, file, content) {
   return errors;
 }
 
+const HTML_ENTRIES = new Map([
+  ["frontend/index.html","/src/main.tsx"], ["frontend/demo.html","/src/demo/main.tsx"],
+  ...["app-theme","design-system","feed","space-session"].map(name=>["frontend/e2e/harness/"+name+".html","./"+name+".tsx"]),
+]);
+function inspectHtml(file, source) {
+  const entry=HTML_ENTRIES.get(file);
+  const match=/^\s*<!doctype html>\s*<html lang="pt-BR">\s*<head>([\s\S]*?)<\/head>\s*<body>\s*<div id="root"><\/div>\s*<script type="module" src="([^"]+)"><\/script>\s*<\/body>\s*<\/html>\s*$/i.exec(source);
+  if (!entry || !match || match[2] !== entry) return ["frontend HTML must keep the approved root and entry script only"];
+  const residual=match[1]
+    .replace(/<meta charset="utf-8"\s*\/?>/gi,"")
+    .replace(/<meta name="(?:viewport|robots|theme-color)" content="(?:width=device-width,\s*initial-scale=1(?:\.0)?|noindex|#142a4c)"\s*\/?>/gi,"")
+    .replace(/<title>[^<>]*<\/title>/gi,"").trim();
+  return residual ? ["frontend HTML contains unmanaged head content"] : [];
+}
+
 function safePath(file) {
   return "path-digest:" + crypto.createHash("sha256").update(file).digest("hex").slice(0,20);
 }
@@ -339,6 +473,7 @@ function run(ts, root) {
   const names = execFileSync("git", ["ls-files", "-z"], { cwd: root }).toString("utf8").split("\0");
   const relevant = names.filter(file => file.startsWith("frontend/") && /\.(?:css|html)$/.test(file) || (file.startsWith("frontend/") || file.startsWith("design-system/")) &&
     (/\.(?:[cm]?js|jsx|ts|tsx|[cm]ts)$/.test(file) || /(?:^|\/)tsconfig(?:\.[^.]+)?\.json$/.test(file)));
+  const knownTokens = relevant.some(file=>file.endsWith(".css")) ? readPublicTokens(ts, root) : null;
   let count = 0;
   for (const file of relevant) {
     const full = path.resolve(root, file);
@@ -349,8 +484,8 @@ function run(ts, root) {
       continue;
     }
     const text = fs.readFileSync(full, "utf8");
-    const errors = file.endsWith(".css") ? inspectMigratedCss(text)
-      : file.endsWith(".html") ? (/<style\b|\bstyle\s*=|<link\b[^>]*rel\s*=\s*["']?stylesheet/i.test(text) ? ["consumer HTML contains unmanaged style"] : [])
+    const errors = file.endsWith(".css") ? inspectMigratedCss(text, knownTokens)
+      : file.endsWith(".html") ? inspectHtml(file, text)
       : file.endsWith(".json") ? inspectConfig(ts, file, text) : inspectSource(ts, file, text);
     for (const error of errors) {
       console.error("FAIL", safePath(file), error);
@@ -378,7 +513,7 @@ function run(ts, root) {
   return count ? 1 : 0;
 }
 
-module.exports = { crosses, inspectSource, inspectConfig, inspectMigratedCss, missingInwardModules, missingConnectivityModules, run };
+module.exports = { crosses, inspectSource, inspectConfig, inspectMigratedCss, readPublicTokens, inspectHtml, missingInwardModules, missingConnectivityModules, run };
 if (require.main === module) {
   try {
     if (!process.argv[2]) throw new Error("pinned TypeScript compiler path required");
