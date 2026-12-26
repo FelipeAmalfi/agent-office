@@ -290,6 +290,14 @@ class WorkspaceDependencyTest(unittest.TestCase):
         self.assertEqual(set(loop.removeprefix("for lock in ").removesuffix("; do").split()),
                          {"tools/ci/requirements.txt", "backend/uv.lock", "package-lock.json", "frontend/package-lock.json"})
 
+    def test_protected_browser_launchers_use_hoisted_locked_cli(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[2]
+        config = (root / "frontend/e2e-integration/space.config.ts").read_text()
+        launcher = (root / "backend/tests/integration/test_postgres.py").read_text()
+        self.assertIn("node ../node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4174 --strictPort", config)
+        self.assertIn('"../node_modules/@playwright/test/cli.js"', launcher)
+
     def test_external_registry_integrity_remain_required(self):
         root, frontend, design, lock = self.fixture()
         lock["packages"]["node_modules/react"].pop("integrity")
