@@ -16,10 +16,10 @@ from typing import Literal, cast
 
 from psycopg.conninfo import conninfo_to_dict
 
-from app.adapters.postgres_runs import PostgresRunUnitOfWork
-from app.application.durable_runs import DurableRunService
-from app.application.ports.runs import RunPermission, RunTransaction
-from app.domain.run import (
+from app.contexts.runs.adapters.postgres_runs import PostgresRunUnitOfWork
+from app.contexts.runs.application.durable_runs import DurableRunService
+from app.contexts.runs.application.ports.runs import RunPermission, RunTransaction
+from app.contexts.runs.domain.run import (
     MAX_TIME,
     Evidence,
     EvidenceKind,

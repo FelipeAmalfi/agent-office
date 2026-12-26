@@ -6,9 +6,9 @@ from typing import cast
 
 import pytest
 
-from app.application.ports.runs import RunPermission
-from app.application.run_service import RunOperationFailed, RunService, RunUnavailable
-from app.domain.run import (
+from app.contexts.runs.application.ports.runs import RunPermission
+from app.contexts.runs.application.run_service import RunOperationFailed, RunService, RunUnavailable
+from app.contexts.runs.domain.run import (
     Evidence,
     EvidenceKind,
     Run,

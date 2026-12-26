@@ -131,9 +131,12 @@ async def test_run_preflight_no_store_and_old_global_route_absent() -> None:
 
 @pytest.mark.anyio
 async def test_run_response_is_closed_and_error_distinctions_generic() -> None:
-    from app.application.get_run_snapshot import RunSnapshotFailed, RunSnapshotUnavailable
-    from app.application.ports.run_snapshots import RunReadSnapshot
-    from app.domain.run import RunId, RunScope, RunStatus, Workflow
+    from app.contexts.runs.application.get_run_snapshot import (
+        RunSnapshotFailed,
+        RunSnapshotUnavailable,
+    )
+    from app.contexts.runs.application.ports.run_snapshots import RunReadSnapshot
+    from app.contexts.runs.domain.run import RunId, RunScope, RunStatus, Workflow
     from app.shared.kernel.identifiers import SpaceId
 
     scope = RunScope(PRINCIPAL.id, SpaceId.parse(SPACE), RunId.parse(RUN))

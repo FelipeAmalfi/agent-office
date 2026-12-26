@@ -3,9 +3,9 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from app.application.ports.runs import RunPermission, RunUnitOfWork
-from app.application.run_service import RunService, _checked_scope
-from app.domain.run import Evidence, Run, RunScope, WorkerId, Workflow
+from app.contexts.runs.application.ports.runs import RunPermission, RunUnitOfWork
+from app.contexts.runs.application.run_service import RunService, _checked_scope
+from app.contexts.runs.domain.run import Evidence, Run, RunScope, WorkerId, Workflow
 
 
 @dataclass(frozen=True, slots=True)

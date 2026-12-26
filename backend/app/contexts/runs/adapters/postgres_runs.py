@@ -11,9 +11,9 @@ from uuid import UUID
 import psycopg
 from psycopg.conninfo import conninfo_to_dict
 
-from app.application.ports.runs import RunPermission, RunTransaction
-from app.application.run_service import RunOperationFailed, RunUnavailable
-from app.domain.run import (
+from app.contexts.runs.application.ports.runs import RunPermission, RunTransaction
+from app.contexts.runs.application.run_service import RunOperationFailed, RunUnavailable
+from app.contexts.runs.domain.run import (
     MAX_REVISION,
     MAX_TIME,
     Evidence,

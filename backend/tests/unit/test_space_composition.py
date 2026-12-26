@@ -200,7 +200,7 @@ def test_reader_connect_policy_and_ambient_recheck(
 
 
 def test_run_reader_config_is_distinct_complete_and_offline(trusted: dict[str, str]) -> None:
-    from app.adapters.postgres_run_read import PostgresRunReadRepository
+    from app.contexts.runs.adapters.postgres_run_read import PostgresRunReadRepository
     from app.space_composition import load_run_snapshot_service
 
     services = load_space_services(trusted)

@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from app.domain.run import RunScope, RunStatus, Workflow
+from app.contexts.runs.domain.run import RunScope, RunStatus, Workflow
 
 
 @dataclass(frozen=True, slots=True)

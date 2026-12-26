@@ -5,8 +5,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from hashlib import sha256
 
-from app.application.ports.runs import RunAuthorization, RunClock, RunPermission, RunRepository
-from app.domain.run import (
+from app.contexts.runs.application.ports.runs import (
+    RunAuthorization,
+    RunClock,
+    RunPermission,
+    RunRepository,
+)
+from app.contexts.runs.domain.run import (
     MAX_REVISION,
     MAX_TIME,
     Evidence,
