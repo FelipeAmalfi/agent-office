@@ -1,0 +1,55 @@
+# Explicitly inert opt-in lab. Healthchecks mean process liveness, not readiness.
+services:
+  gateway:
+    profiles: [inert]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: [gateway, --port, "8080", --container]
+    ports:
+      - "127.0.0.1::8080"
+    networks: [inert]
+    read_only: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-I", "-B", "-c", "import http.client; c = http.client.HTTPConnection('127.0.0.1', 8080, timeout=2); c.request('GET', '/health'); assert c.getresponse().status == 200; c.close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+  identity:
+    profiles: [inert]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: [identity, --port, "8080", --container]
+    networks: [inert]
+    read_only: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-I", "-B", "-c", "import http.client; c = http.client.HTTPConnection('127.0.0.1', 8080, timeout=2); c.request('GET', '/health'); assert c.getresponse().status == 200; c.close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+  authority:
+    profiles: [inert]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: [authority, --port, "8080", --container]
+    networks: [inert]
+    read_only: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-I", "-B", "-c", "import http.client; c = http.client.HTTPConnection('127.0.0.1', 8080, timeout=2); c.request('GET', '/health'); assert c.getresponse().status == 200; c.close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+networks:
+  inert:
+    internal: true
