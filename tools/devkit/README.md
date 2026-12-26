@@ -72,9 +72,12 @@ preserving the established client layout. This does not assert that a client
 cannot discover nested layouts. Actual install, discovery/activation and model
 evaluation remain separate, untested here. The source hierarchy is not copied
 into client directories. Existing differing content or symlink is refused,
-not overwritten; identical content is preserved. Legacy installed prefixed
-directories are not renamed or removed: any migration is a separately
-reviewed manual/authorized action, avoiding duplicate activation. No user
+not overwritten; identical content is preserved. Legacy installed prefixed entries (including files, directories and dangling
+links) are not renamed or removed. `--apply` refuses if any of the seven
+retired names is present in either client root, before acquisition/staging
+or write; a separate reviewed manual/authorized migration is required.
+`--verify` does not materialize and is not blocked by legacy entries. This
+preflight is for a trusted checkout, not a race-proof filesystem sandbox. No user
 filesystem, account, repo or product package rename.
 
 Evidence and BDD scenarios: [AO-018](evidence/AO-018.md).

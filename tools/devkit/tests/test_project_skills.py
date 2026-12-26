@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import json
+import os
 import pathlib
 import tempfile
 import unittest
@@ -437,6 +438,81 @@ class ProjectSkillAcceptance(unittest.TestCase):
         with mock.patch.object(bootstrap_skills, "BASE", devkit):
             with self.assertRaisesRegex(ProjectLayoutError, "^Invalid project skill lock$"):
                 bootstrap_skills.load_lock()
+
+    def test_h6_apply_refuses_any_legacy_entry_in_either_client_before_acquisition(self):
+        # Given an old branded client entry, when an explicit apply is requested,
+        # then refuse before network, temporary staging or any client write.
+        legacy_names = ("esquie-architecture-guardian", "esquie-bdd-tdd-qa",
+                        "esquie-engineering-loop", "esquie-python-core",
+                        "esquie-fastapi-backend", "esquie-typescript-core",
+                        "esquie-react-vite-frontend")
+        for client in (".agents", ".claude"):
+            dest = self.root / client / "skills"
+            dest.mkdir(parents=True)
+            for name in legacy_names:
+                for kind in ("directory", "file", "dangling-symlink") + (("fifo",) if hasattr(os, "mkfifo") else ()):
+                    with self.subTest(client=client, name=name, kind=kind):
+                        entry = dest / name
+                        if kind == "directory":
+                            entry.mkdir()
+                        elif kind == "file":
+                            entry.write_bytes(b"legacy fixture")
+                        elif kind == "dangling-symlink":
+                            entry.symlink_to(self.root / "absent")
+                        else:
+                            os.mkfifo(entry)
+                        try:
+                            with mock.patch.object(bootstrap_skills, "ROOT", self.root), mock.patch.object(
+                                bootstrap_skills, "BASE", self.root / "tools/devkit"
+                            ), mock.patch("sys.argv", ["bootstrap_skills.py", "--apply"]), mock.patch.object(
+                                bootstrap_skills, "get_archive", side_effect=AssertionError("acquisition reached")
+                            ) as acquire, mock.patch.object(
+                                bootstrap_skills.tempfile, "TemporaryDirectory",
+                                side_effect=AssertionError("staging reached")
+                            ) as stage:
+                                with self.assertRaisesRegex(ValueError, "^Legacy client skill requires reviewed migration$"):
+                                    bootstrap_skills.main()
+                                acquire.assert_not_called()
+                                stage.assert_not_called()
+                            self.assertEqual(set(dest.iterdir()), {entry})
+                        finally:
+                            if kind == "directory":
+                                entry.rmdir()
+                            else:
+                                entry.unlink()
+
+    def test_h6_neutral_only_apply_passes_preflight_and_preserves_planned_content(self):
+        staged = self.root / "staged" / GUARD
+        staged.mkdir(parents=True)
+        (staged / "SKILL.md").write_bytes(b"neutral fixture")
+        for client in (".agents", ".claude"):
+            existing = self.root / client / "skills" / GUARD
+            existing.mkdir(parents=True)
+            (existing / "SKILL.md").write_bytes(b"neutral fixture")
+        bootstrap_skills.preflight_client_destinations(self.root)
+        for client in (".agents", ".claude"):
+            dest = self.root / client / "skills"
+            self.assertIsNone(plan_skill_destination(dest, staged))
+            (dest / GUARD / "SKILL.md").write_bytes(b"different fixture")
+            with self.assertRaisesRegex(ValueError, "^Existing skill differs; preserved$"):
+                plan_skill_destination(dest, staged)
+            self.assertEqual((dest / GUARD / "SKILL.md").read_bytes(), b"different fixture")
+
+    def test_h6_verify_does_not_apply_migration_block(self):
+        # Verify is not a write operation. Acquisition/staging are mocked; no download.
+        entry = self.root / ".claude" / "skills" / "esquie-python-core"
+        entry.mkdir(parents=True)
+        with mock.patch.object(bootstrap_skills, "ROOT", self.root), mock.patch.object(
+            bootstrap_skills, "BASE", self.root / "tools/devkit"
+        ), mock.patch("sys.argv", ["bootstrap_skills.py", "--verify"]), mock.patch.object(
+            bootstrap_skills.tempfile, "TemporaryDirectory",
+            side_effect=RuntimeError("verify reached staging")
+        ) as stage, mock.patch.object(bootstrap_skills, "get_archive") as acquire:
+            with self.assertRaisesRegex(RuntimeError, "^verify reached staging$"):
+                bootstrap_skills.main()
+            stage.assert_called_once()
+            acquire.assert_not_called()
+        self.assertTrue(entry.is_dir())
 
 if __name__ == "__main__":
     unittest.main()

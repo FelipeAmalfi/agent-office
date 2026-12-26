@@ -22,6 +22,41 @@ else:
 BASE = pathlib.Path(__file__).resolve().parent
 ROOT = BASE.parent.parent
 LIMIT = 80 * 1024 * 1024
+# Retired names are rejection-only; never materialized or selected.
+LEGACY_CLIENT_NAMES = (
+    "esquie-architecture-guardian", "esquie-bdd-tdd-qa",
+    "esquie-engineering-loop", "esquie-python-core", "esquie-fastapi-backend",
+    "esquie-typescript-core", "esquie-react-vite-frontend",
+)
+
+
+class LegacyClientSkillError(ValueError):
+    """A separately reviewed migration must precede materialization."""
+
+
+def preflight_client_destinations(root: pathlib.Path) -> None:
+    """Reject legacy entries in either client before acquisition or writes."""
+    for client in (".agents", ".claude"):
+        client_root = root / client
+        dest = client_root / "skills"
+        for directory in (client_root, dest):
+            try:
+                mode = directory.lstat().st_mode
+            except FileNotFoundError:
+                break
+            except OSError:
+                raise LegacyClientSkillError("Invalid client skill destination") from None
+            if not stat.S_ISDIR(mode):
+                raise LegacyClientSkillError("Invalid client skill destination")
+        else:
+            for name in LEGACY_CLIENT_NAMES:
+                try:
+                    (dest / name).lstat()
+                except FileNotFoundError:
+                    continue
+                except OSError:
+                    raise LegacyClientSkillError("Invalid client skill destination") from None
+                raise LegacyClientSkillError("Legacy client skill requires reviewed migration")
 
 def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -133,6 +168,8 @@ def main() -> None:
     if not args.apply and not args.verify:
         print(f"{len(lock['upstream'])} upstream + {len(lock['project'])} project skills; use --verify or --apply.")
         return
+    if args.apply:
+        preflight_client_destinations(ROOT)
     project_data = preflight_project_sources(lock)
     archives = {}
     with tempfile.TemporaryDirectory() as temp:
@@ -170,6 +207,7 @@ def main() -> None:
             print("VERIFIED", name)
         if not args.apply:
             return
+        preflight_client_destinations(ROOT)
         for client in (".agents", ".claude"):
             dest = ROOT / client / "skills"
             for directory in (ROOT / client, dest):
@@ -186,6 +224,9 @@ def main() -> None:
 if __name__ == "__main__":
     try:
         main()
+    except LegacyClientSkillError as exc:
+        print(str(exc), file=sys.stderr)
+        sys.exit(1)
     except ProjectLayoutError:
         print("Invalid project skill lock or source", file=sys.stderr)
         sys.exit(1)
