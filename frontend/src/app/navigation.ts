@@ -16,7 +16,7 @@ export interface NavigationPage {
 export const sections: readonly NavigationSection[] = [
   { id: 'today', label: 'Hoje', icon: 'today', pages: [
     { path: '/', label: 'Mesa de prioridades', description: 'Acompanhe o que precisa da sua atenção.' },
-    { path: '/feed', label: 'Feed', description: 'Resultados e notícias de fontes autorizadas.' },
+    { path: '/feed', label: 'Feed', description: 'Consulte resultados concluídos neste Space. Nenhuma fonte de notícias está conectada.' },
   ] },
   { id: 'office', label: 'Escritório', icon: 'office', pages: [
     { path: '/chat', label: 'Chat', description: 'Rascunhe localmente e consulte o contexto do Space, sem enviar mensagens.' },
