@@ -208,6 +208,10 @@ function inspectMigratedCss(source, knownTokens) {
       if (!remaining) continue;
       errors.push("consumer structural CSS has unsupported value: " + property);
     } else if (VISUAL_CSS.test(property)) {
+      if (/^outline(?:-color|-width|-style)?$/.test(property) && /(?:^|\s)(?:none|transparent|0)(?:\s|$)/i.test(value.trim())) {
+        errors.push("consumer CSS cannot suppress a focus outline");
+        continue;
+      }
       const interpolated = /^clamp\(var\(--ao-ui-[a-z0-9-]+\),\s*\d+(?:\.\d+)?vw,\s*var\(--ao-ui-[a-z0-9-]+\)\)$/.test(value.trim());
       const remaining = stripTokens(value)
         .replace(/\b(?:auto|none|solid|transparent|inherit|currentColor|underline)\b|\b0\b|[\s(),]/gi, "");
@@ -218,9 +222,17 @@ function inspectMigratedCss(source, knownTokens) {
   return errors;
 }
 
+// One role function governs both parsing and every normalized import target (including
+// extensionless files/directories). Test/demo modules cannot become hidden production views.
+function appSourceRole(file) {
+  if (file === "frontend/src/demo") return "demo";
+  if (!file.startsWith("frontend/src/")) return "outside";
+  if (/^frontend\/src\/demo\/(?:fixtures|run-fixtures)(?:\.[cm]?[jt]sx?)?$/.test(file)) return "demo";
+  if (/(?:^|\/)(?:tests?|__tests__|fixtures?|__fixtures__|harness|__mocks__|mocks?)(?:\/|$)|\.(?:test|spec|typecheck|fixtures?|harness|mocks?)(?:\.|$)|(?:^|\/)(?:[^/]+[-.])?(?:fixtures?|harness|mocks?)\.[cm]?[jt]sx?$/.test(file)) return "test";
+  return file.startsWith("frontend/src/demo/") ? "demo" : "application";
+}
 function isAppProduction(file) {
-  return file.startsWith("frontend/src/") && !file.startsWith("frontend/src/test/") &&
-    !/(?:^|\/)(?:__tests__|tests)(?:\/|$)|\.(?:test|spec|typecheck)\.[^.]+$/.test(file);
+  return ["application","demo"].includes(appSourceRole(file));
 }
 function featureName(file) {
   return /^frontend\/src\/features\/([^/]+)(?:\/|$)/.exec(file)?.[1];
@@ -333,10 +345,10 @@ function inspectSource(ts, file, source) {
       const target = resolveConsumerPath(file, node.text);
       const feature = featureName(target);
       if (feature && feature !== featureName(file) && !allowsFacadeImport(ts, target, declaration)) errors.push("consumer bypasses named public feature facade");
-      if ((/^frontend\/src\/demo(?:\/|$)/.test(target) && !file.startsWith("frontend/src/demo/")) ||
-          /^frontend\/(?:src\/(?:tests?|__tests__)(?:\/|$)|e2e(?:-integration)?(?:\/|$))/.test(target) ||
-          /\.(?:test|spec|typecheck)(?:\.|$)/.test(target)) errors.push("application imports a demonstration or test source");
-      if (!isInward && node.text.startsWith(".") && !target.startsWith("frontend/src/")) errors.push("consumer relative import must stay in the scoped source root");
+      const targetRole=appSourceRole(target);
+      if (targetRole === "test" || (targetRole === "demo" && appSourceRole(file) !== "demo") ||
+          /^frontend\/e2e(?:-integration)?(?:\/|$)/.test(target)) errors.push("application imports a demonstration or test source");
+      if (!isInward && (node.text.startsWith(".") || node.text.startsWith("/src/")) && !target.startsWith("frontend/src/")) errors.push("consumer local import must stay in the scoped source root");
       if (!isInward && !node.text.startsWith(".") && !node.text.startsWith("/") &&
           !/^[a-z][a-z0-9+.-]*:/i.test(node.text) && !CONSUMER_PACKAGES.has(node.text)) errors.push("production import requires an approved package or relative facade");
       if (node.text === "react" && declaration && ts.isImportDeclaration(declaration)) {
@@ -373,7 +385,11 @@ function inspectSource(ts, file, source) {
     }
     if (isUi && ts.isIdentifier(node) && UI_NO_EFFECT_IDENTIFIERS.has(node.text)) errors.push("UI module references forbidden effect/configuration identifier");
     if (RUNS_PURE.has(file) && ts.isIdentifier(node) && RUN_EFFECTS.has(node.text)) errors.push("pure run model references known effect/configuration identifier");
-    if (migrated && !isInward && !isConnectivity && ts.isIdentifier(node) && ["require","createElement"].includes(node.text)) errors.push("production consumer uses uninspectable runtime module or element construction");
+    if (RUNS_PURE.has(file) && ((ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) &&
+        node.expression.text === "Math" && node.name.text === "random") ||
+        (ts.isElementAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "Math" &&
+        ts.isStringLiteralLike(node.argumentExpression) && node.argumentExpression.text === "random"))) errors.push("pure run model reads nondeterministic randomness");
+    if (migrated && ts.isIdentifier(node) && ["require","createElement"].includes(node.text)) errors.push("production consumer uses uninspectable runtime module or element construction");
     if (migrated && ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression) && node.argumentExpression.text === "createElement") errors.push("production consumer uses computed element construction");
     if (isViteConfig(file) && (ts.isComputedPropertyName(node) || ts.isSpreadAssignment(node) ||
         ((ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) &&

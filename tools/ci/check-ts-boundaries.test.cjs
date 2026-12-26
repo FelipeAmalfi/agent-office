@@ -48,7 +48,7 @@ for (const source of [
   'import { ConnectedApp } from "../../app/ConnectedApp";',
   'import { readSpace } from "/src/api/space";',
   'const base = import.meta.env.VITE_API_BASE_URL;',
-]) assert.equal(inspectSource(ts, core, source).length, 1, "expected session core failure: " + source);
+]) assert.ok(inspectSource(ts, core, source).length, "expected session core failure: " + source);
 for (const outside of ["features/session/SessionPage.tsx", "app/ConnectedApp.tsx", "features/session/space-session.test.tsx"]) {
   const toApi = outside.startsWith("app/") ? "../api/space" : "../../api/space";
   assert.deepEqual(inspectSource(ts, "frontend/src/" + outside, 'import { useState } from "react"; import { readSpace } from "' + toApi + '";'), []);
@@ -119,7 +119,7 @@ for (const [name, source] of [
   ["hook", 'import { Link } from "react-router-dom";'],
   ["port", 'import type { HealthErrorKind } from "../../api/health";'],
   ["port", 'import type { ReactNode } from "react";'],
-]) assert.equal(inspectSource(ts, connectivity[name], source).length, 1, "expected connectivity failure: " + name + ": " + source);
+]) assert.ok(inspectSource(ts, connectivity[name], source).length, "expected connectivity failure: " + name + ": " + source);
 for (const outside of ["app/App.tsx", "components/EmptyState.tsx", "api/http-health-reader.ts", "features/connectivity/connection.test.tsx"]) {
   assert.deepEqual(inspectSource(ts, "frontend/src/" + outside, 'import { useState } from "react"; import { fetchHealth } from "../api/health";'), []);
 }
@@ -290,3 +290,23 @@ console.log("AO028 reviewed Vite entry and test-source boundary assertions passe
 
 assert.ok(inspectSource(ts,"frontend/src/app/App.tsx",'import { x } from "../../public/visual.js";').length);
 assert.ok(inspectConfig(ts,"frontend/tsconfig.json",'{"extends":"./external.json"}').length);
+
+// Guardian cycle 2: a source excluded from production AST must never be imported by production.
+for (const specifier of [
+  "./__tests__/RawView","./tests/RawView.tsx","/src/features/feed/__tests__/RawView.tsx",
+  "./fixtures/RawView","./harness/RawView","./__mocks__/RawView","./RawView.fixture","./RawView.harness.tsx",
+  "./__tests__","/src/features/feed/tests/RawView.tsx?raw",
+]) assert.ok(inspectSource(ts,view,'import {X} from "'+specifier+'";').length,"Guardian blocked excluded source "+specifier);
+
+for(const file of ["frontend/src/features/connectivity/ConnectionStatus.tsx","frontend/src/features/connectivity/ConnectionMonitor.tsx"]) {
+  assert.ok(inspectSource(ts,file,'import {createElement as h} from "react"; export const X=()=>h("button",{});').length);
+}
+for(const file of ["frontend/src/features/connectivity/ConnectionStatus.tsx","frontend/src/features/connectivity/ConnectionMonitor.tsx","frontend/src/features/session/space-session.ts","frontend/src/features/mission-control/runs.ts"]) {
+  for(const source of ['const load=require; load("../../api/space")','require["resolve"]("../../api/space")']) assert.ok(inspectSource(ts,file,source).length);
+}
+assert.ok(inspectSource(ts,view,'import x from "/src/../demo.html?raw";').length);
+for(const source of ['Math.random();','Math["random"]();']) assert.ok(inspectSource(ts,"frontend/src/features/mission-control/runs.ts",source).length);
+for(const css of [".item:focus-visible {outline:none;}",".item:focus-visible {outline:0;}",".item:focus-visible {outline-color:transparent;}",".item:focus-visible {outline-width:0;}"]) assert.ok(inspectMigratedCss(css).length);
+assert.deepEqual(inspectMigratedCss(".item:focus-visible {outline-color:var(--ao-ui-rail-focus);}"),[]);
+assert.deepEqual(inspectSource(ts,"frontend/src/demo/DemoApp.tsx",'import {demoSessions} from "./fixtures"; import {demoRunsFor} from "./run-fixtures";'),[]);
+console.log("AO028 second independent review source, purity and focus fixtures passed");
