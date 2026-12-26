@@ -1,4 +1,4 @@
-/* Transitional legacy visual rules for the yet-unmigrated B/C features. */
+/* Transitional legacy visual rules for the yet-unmigrated C features. */
 :root {
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: #172a43;
@@ -56,22 +56,6 @@ a:focus-visible, button:focus-visible, h1:focus-visible, input:focus-visible, se
 .panel h3 { font-size: 15px; margin: 18px 0 8px; }
 .run-steps { margin: 0; padding-left: 22px; display: grid; gap: 10px; }
 .run-steps p { margin: 2px 0 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
-.session-notice { max-width: 640px; }
-.session-notice__next { border-top: 1px solid var(--line); padding-top: 14px; margin-bottom: 0; }
-.space-name { overflow-wrap: anywhere; }
-.facts { margin: 18px 0 8px; padding: 14px; background: #f8faff; border-radius: 10px; }
-.facts dt { color: var(--muted); font-size: 12px; font-weight: 650; }
-.facts dd { margin: 2px 0 0; font-size: 18px; font-weight: 750; font-variant-numeric: tabular-nums; }
-.budget-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: 16px; align-items: start; }
-.panel > .budget-amount { color: inherit; margin: 10px 0; font-size: 28px; font-weight: 780; letter-spacing: -.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; margin-top: 14px; }
-.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 650; min-width: 0; }
-.field input, .field select, .field textarea { width: 100%; min-width: 0; min-height: 44px; padding: 9px; border: 1px solid #7d8da3; border-radius: 8px; background: #fff; color: #172a43; font: inherit; font-size: 16px; font-weight: 500; }
-.field input[aria-invalid='true'] { border-color: #a54535; }
-.panel > .field-message { color: #172a43; margin: 12px 0 0; font-weight: 600; }
-.panel > .field-message--error { color: #994131; }
-.panel > .field-help { margin: 6px 0 0; font-size: 13px; }
-.field textarea { min-height: 160px; resize: vertical; line-height: 1.5; overflow-wrap: anywhere; }
 .button--quiet { border: 1px solid #7d8da3; background: #fff; color: #172a43; }
 .button--quiet:hover:enabled { background: #f1f5fc; }
 .button--quiet:disabled { border-color: var(--line); color: var(--muted); cursor: not-allowed; }
@@ -79,11 +63,7 @@ a:focus-visible, button:focus-visible, h1:focus-visible, input:focus-visible, se
 .feed-result { box-shadow: none; background: #f8faff; }
 .feed-result h3 { margin-top: 10px; font-size: 18px; }
 .feed-panel > .card-link { margin-top: 16px; }
-.chat-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.chat-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 12px; align-items: end; margin: 14px 0; }
-.chat-counts dt { color: var(--muted); font-size: 12px; font-weight: 650; }
-.chat-counts dd { margin: 2px 0 0; font-size: 24px; font-weight: 750; font-variant-numeric: tabular-nums; }
 @media (max-width: 1040px) {
-  .budget-grid, .runs-grid, .chat-grid { grid-template-columns: minmax(0, 1fr); }
+  .runs-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }

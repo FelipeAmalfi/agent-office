@@ -1,4 +1,4 @@
-import type { SessionState } from '../features/session/session';
+import type { SessionState } from '../features/session/model';
 
 /** Synthetic states for tests and demo.html only. Never import from application code. */
 export const demoSessions = {

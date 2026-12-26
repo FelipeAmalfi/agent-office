@@ -1,3 +1,5 @@
+import { Badge, Eyebrow, Panel, PanelHeader } from '@agent-office/design-system';
+import './session.css';
 import type { BlockedSessionKind } from './session';
 
 interface NoticeCopy {
@@ -50,14 +52,14 @@ const notices: Record<BlockedSessionKind, NoticeCopy> = {
 export function SessionNotice({ kind }: { readonly kind: BlockedSessionKind }) {
   const notice = notices[kind];
   return (
-    <section className="panel session-notice" aria-labelledby="session-notice-title" aria-live="polite">
-      <div className="panel__header">
-        <p className="eyebrow">SESSÃO</p>
-        <span className={`badge badge--${notice.tone}`}>{notice.badge}</span>
-      </div>
-      <h2 id="session-notice-title">{notice.title}</h2>
-      <p>{notice.detail}</p>
-      <p className="session-notice__next">{notice.next}</p>
-    </section>
+    <Panel className="session-notice" aria-labelledby="session-notice-title" aria-live="polite">
+      <PanelHeader>
+        <Eyebrow>SESSÃO</Eyebrow>
+        <Badge tone={notice.tone}>{notice.badge}</Badge>
+      </PanelHeader>
+      <h2 id="session-notice-title" className="ao-ui-heading">{notice.title}</h2>
+      <p className="ao-ui-description">{notice.detail}</p>
+      <p className="ao-ui-description session-notice__next">{notice.next}</p>
+    </Panel>
   );
 }

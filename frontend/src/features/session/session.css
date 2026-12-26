@@ -1,0 +1,4 @@
+.ao-ui .session-notice { max-width:640px; }
+.ao-ui .session-notice__next { border-top:var(--ao-ui-line-width) solid var(--ao-ui-line); padding-top:var(--ao-ui-space-4); margin-bottom:0; }
+.ao-ui .session-facts { margin:var(--ao-ui-space-4) 0 var(--ao-ui-space-2); padding:var(--ao-ui-space-3); background:var(--ao-ui-surface); border-radius:var(--ao-ui-radius-control); }
+.ao-ui .session-link { margin-top:var(--ao-ui-space-2); }

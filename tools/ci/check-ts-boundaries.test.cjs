@@ -49,7 +49,7 @@ for (const source of [
 for (const outside of ["features/session/SessionPage.tsx", "app/ConnectedApp.tsx", "features/session/space-session.test.tsx"]) {
   assert.deepEqual(inspectSource(ts, "frontend/src/" + outside, 'import React from "react"; import { readSpace } from "../../api/space";'), []);
 }
-assert.equal(missingInwardModules([core]).length, 8);
+assert.equal(missingInwardModules([core]).length, 12);
 assert.ok(missingInwardModules([core]).includes("frontend/src/domain/data-record.ts"));
 // Chains: every module the core may import is inspected too, so the link that leaves is always caught.
 const chain = {
@@ -172,9 +172,26 @@ for (const [file, source] of [
 assert.deepEqual(inspectMigratedCss(".x { color:var(--ao-ui-primary); padding:clamp(var(--ao-ui-space-2),3vw,var(--ao-ui-space-4)); }"), []);
 for (const css of [".x { color:#ffffff; }", ".x { padding:12px; }", ".x { font-size:15px; }", ".x { border:1px solid #fff; }"]) assert.ok(inspectMigratedCss(css).length);
 assert.deepEqual(inspectSource(ts,"frontend/src/app/App.tsx",'import { Home } from "../features/home"; import { BrandMark } from "@agent-office/design-system";'),[]);
-assert.deepEqual(inspectSource(ts,"frontend/src/features/chat/LocalScratch.tsx",'export const X = () => <textarea/>;'),[]);
+assert.ok(inspectSource(ts,"frontend/src/features/chat/LocalScratch.tsx",'export const X = () => <textarea/>;').length);
 console.log("AO026 stage A visual/facade assertions passed (synthetic)");
 for (const source of ['export * from "./Home";','export { Secret } from "./Home";','export { Home } from "./Home"; export { Hidden } from "./hidden";','import { Home } from "./Home"; export { Home };']) {
   assert.ok(inspectSource(ts,"frontend/src/features/home/index.ts",source).length,"expected closed feature facade rejection "+source);
 }
 assert.deepEqual(inspectSource(ts,"frontend/src/features/home/index.ts",'export { Home } from "./Home";'),[]);
+
+for (const [file, source] of [
+ ["frontend/src/features/budget/BudgetPage.tsx", 'import { SessionNotice } from "../session/SessionNotice";'],
+ ["frontend/src/features/session/model.ts", 'export * from "./session";'],
+ ["frontend/src/features/session/port.ts", 'export { parseOutcome } from "./space-reader";'],
+ ["frontend/src/features/session/application.ts", 'export { rejectionOf } from "./rejected-sessions";'],
+ ["frontend/src/app/ConnectedApp.tsx", 'import { createSpaceSession } from "../features/session/space-session";'],
+]) assert.ok(inspectSource(ts,file,source).length,"expected Stage B public boundary rejection "+source);
+for (const source of [
+  'import { createSpaceSession } from "/src/features/session/space-session";',
+  'import { createSpaceSession } from "/src/features/session/space-session.ts?raw";',
+  'const target = "../features/session/space-session"; const x = import(target);',
+  'const x = import.meta.glob("../features/session/*");',
+  'const name = "space-session"; const x = import(\`../session/\${name}.ts\`);',
+  'const x = require("../features/session/" + suffix);',
+]) assert.ok(inspectSource(ts,"frontend/src/app/ConnectedApp.tsx",source).length,"expected Stage B rooted/computed rejection "+source);
+assert.deepEqual(inspectSource(ts,"frontend/src/app/ConnectedApp.tsx",'import { createSpaceSession } from "/src/features/session/application";'),[]);

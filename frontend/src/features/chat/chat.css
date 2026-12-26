@@ -1,0 +1,6 @@
+.ao-ui .chat-grid { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:var(--ao-ui-space-4); align-items:start; }
+.ao-ui .chat-counts { grid-template-columns:repeat(auto-fit,minmax(90px,1fr)); margin:var(--ao-ui-space-4) 0; align-items:end; }
+.ao-ui .chat-status { margin:var(--ao-ui-space-2) 0; }
+.ao-ui .chat-clear { margin-top:var(--ao-ui-space-3); }
+@media (max-width:1040px) { .ao-ui .chat-grid { grid-template-columns:minmax(0,1fr); } }
+.ao-ui .chat-link { margin-top:var(--ao-ui-space-2); }

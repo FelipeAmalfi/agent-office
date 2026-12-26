@@ -1,5 +1,5 @@
-import { SessionNotice } from '../session/SessionNotice';
-import type { SessionState } from '../session/session';
+import { SessionNotice } from '../session';
+import type { SessionState } from '../session/model';
 import { BudgetPreferences } from './BudgetPreferences';
 
 export function BudgetPage({ session }: { readonly session: SessionState }) {

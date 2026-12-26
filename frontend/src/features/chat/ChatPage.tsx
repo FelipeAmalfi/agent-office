@@ -1,6 +1,6 @@
 import { resolveRuns, type RunsState } from '../mission-control/runs';
-import { SessionNotice } from '../session/SessionNotice';
-import type { SessionState } from '../session/session';
+import { SessionNotice } from '../session';
+import type { SessionState } from '../session/model';
 import { LocalScratch } from './LocalScratch';
 import { SpaceContextPanel } from './SpaceContextPanel';
 

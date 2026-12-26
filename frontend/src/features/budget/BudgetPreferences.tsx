@@ -1,3 +1,5 @@
+import { Badge, Eyebrow, Field, FieldMessage, Help, Input, Label, Panel, PanelHeader, Select } from '@agent-office/design-system';
+import './budget.css';
 import { useState } from 'react';
 import { currencies, formatBudget, formatLimitInput, MAX_BUDGET_MINOR, parseLimit } from './money';
 import type { BudgetPreference, Currency, ParsedLimit } from './money';
@@ -25,30 +27,27 @@ export function BudgetPreferences({ budget }: { readonly budget: BudgetPreferenc
 
   return (
     <div className="budget-grid">
-      <section className="panel" aria-labelledby="budget-current-title">
-        <div className="panel__header"><p className="eyebrow">PREFERÊNCIA ATUAL</p></div>
-        <h2 id="budget-current-title">Limite do Space</h2>
+      <Panel aria-labelledby="budget-current-title">
+        <PanelHeader><Eyebrow>PREFERÊNCIA ATUAL</Eyebrow></PanelHeader>
+        <h2 id="budget-current-title" className="ao-ui-heading">Limite do Space</h2>
         <p className="budget-amount">{formatBudget(budget)}</p>
-        <p>{budget.limitMinor === 0 ? 'Nenhum gasto é permitido neste Space.' : 'Preferência registrada. Não representa consumo nem cobrança.'}</p>
-      </section>
-      <section className="panel" aria-labelledby="budget-draft-title">
-        <div className="panel__header"><p className="eyebrow">RASCUNHO</p><span className="badge badge--warn">Não será salvo</span></div>
-        <h2 id="budget-draft-title">Simular outro limite</h2>
+        <p className="ao-ui-description">{budget.limitMinor === 0 ? 'Nenhum gasto é permitido neste Space.' : 'Preferência registrada. Não representa consumo nem cobrança.'}</p>
+      </Panel>
+      <Panel aria-labelledby="budget-draft-title">
+        <PanelHeader><Eyebrow>RASCUNHO</Eyebrow><Badge tone="warn">Não será salvo</Badge></PanelHeader>
+        <h2 id="budget-draft-title" className="ao-ui-heading">Simular outro limite</h2>
         <div className="form-grid">
-          <label className="field">
-            Moeda
-            <select name="budget-currency" autoComplete="off" value={currency} onChange={(event) => { setCurrency(event.target.value as Currency); }}>
+          <Field><Label htmlFor="budget-currency">Moeda</Label>
+            <Select id="budget-currency" name="budget-currency" autoComplete="off" value={currency} onChange={(event) => { setCurrency(event.target.value as Currency); }}>
               {currencies.map((code) => <option key={code} value={code}>{currencyLabels[code]}</option>)}
-            </select>
-          </label>
-          <label className="field">
-            Limite
-            <input name="budget-limit" type="text" inputMode="decimal" autoComplete="off" value={limit} aria-invalid={!parsed.ok} aria-describedby="budget-draft-message budget-draft-help" onChange={(event) => { setLimit(event.target.value); }} />
-          </label>
+            </Select></Field>
+          <Field><Label htmlFor="budget-limit">Limite</Label>
+            <Input id="budget-limit" name="budget-limit" type="text" inputMode="decimal" autoComplete="off" value={limit} aria-invalid={!parsed.ok} aria-describedby="budget-draft-message budget-draft-help" onChange={(event) => { setLimit(event.target.value); }} />
+          </Field>
         </div>
-        <p id="budget-draft-message" className={parsed.ok ? 'field-message' : 'field-message field-message--error'} aria-live="polite">{describeDraft(parsed, currency)}</p>
-        <p id="budget-draft-help" className="field-help">Trocar a moeda não converte o valor. A gravação ainda não está disponível: o rascunho é descartado ao sair desta tela.</p>
-      </section>
+        <FieldMessage invalid={!parsed.ok} id="budget-draft-message" className="budget-message" aria-live="polite">{describeDraft(parsed, currency)}</FieldMessage>
+        <Help id="budget-draft-help" className="budget-help">Trocar a moeda não converte o valor. A gravação ainda não está disponível: o rascunho é descartado ao sair desta tela.</Help>
+      </Panel>
     </div>
   );
 }
