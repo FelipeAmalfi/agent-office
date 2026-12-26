@@ -302,6 +302,11 @@ def assertion_claims(lab: Harness) -> dict[str, object]:
         {"workload": "gateway-b"},
         {"workload_jti": RUN},
         {"workload_exp": NOW + 39},
+        {"workload_iat": NOW - 1},
+        {"workload_iat": True},
+        {"source_iat": NOW + 1},
+        {"source_iat": NOW - 301},
+        {"source_iat": True},
         {"op": "grant.write"},
         {"space": OTHER},
         {"run": RUN},
@@ -336,7 +341,9 @@ def test_p4_signed_assertion_mismatches(lab: Harness, payload_changes: dict[str,
         "principal",
         "workload",
         "workload_jti",
+        "workload_iat",
         "workload_exp",
+        "source_iat",
         "op",
         "space",
         "nonce",
@@ -616,3 +623,82 @@ def test_p7_reissue_after_short_proof_expiry_same_source_still_rejected(lab: Har
     reissued = lab.issuer.issue(access, workload, lab.context)
     # A newly signed short assertion must not defeat the live source nonce window.
     denied(lambda: lab.recipient.verify(reissued, workload, lab.context))
+
+
+def test_p7_first_attempt_after_expiry_observes_clock_before_denial(lab: Harness) -> None:
+    proof = lab.issue()
+    lab.clock.now = NOW + 40
+    denied(lambda: lab.verify(proof))
+    # Even without any previous successful consume, rollback must not resurrect it.
+    lab.clock.now = NOW
+    denied(lambda: lab.verify(proof))
+
+
+@pytest.mark.parametrize("malformed", [False, True, 0, "not-consumed", object()])
+def test_p8_malformed_replay_store_return_denied(
+    lab: Harness, monkeypatch: pytest.MonkeyPatch, malformed: object
+) -> None:
+    proof = lab.issue()
+    with monkeypatch.context() as patch:
+        patch.setattr(ReplayWindow, "consume", lambda *args: malformed)
+        denied(lambda: lab.verify(proof))
+    assert lab.verify(proof).principal == ACTOR_A
+
+
+def test_p7_concurrent_new_observation_never_permits_stale_consume(lab: Harness) -> None:
+    window = ReplayWindow()
+    window.observe(NOW)
+    # Another request (even denied by crypto) can advance the trusted observation.
+    window.observe(NOW + 1)
+    with pytest.raises(ValueError, match="Replay rejected"):
+        window.consume(lab.context.nonce, NOW + 40, NOW)
+    # The rejected stale consume did not burn the nonce.
+    window.consume(lab.context.nonce, NOW + 40, NOW + 1)
+
+
+def test_p8_malformed_observation_is_not_a_success(
+    lab: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    proof = lab.issue()
+    with monkeypatch.context() as patch:
+        patch.setattr(ReplayWindow, "observe", lambda *args: False)
+        denied(lambda: lab.verify(proof))
+    assert lab.verify(proof).principal == ACTOR_A
+
+
+def test_p3_workload_credential_renewal_same_tuple_cannot_substitute(lab: Harness) -> None:
+    proof = lab.issue()
+    lab.clock.now = NOW + 10
+    replacement = lab.workload(iat=NOW + 10, nbf=NOW + 10)
+    denied(lambda: lab.recipient.verify(proof, replacement, lab.context))
+    assert lab.verify(proof).principal == ACTOR_A
+
+
+def test_p4_proof_cannot_predate_authenticated_workload_issuance(lab: Harness) -> None:
+    payload = assertion_claims(lab)
+    older = signed(lab.keys[2], ASSERTION, payload | {"iat": NOW - 10, "nbf": NOW - 10})
+    denied(lambda: lab.verify(older))
+    assert lab.verify(lab.issue()).principal == ACTOR_A
+
+
+def test_p7_expiry_during_verification_never_returns_receipt(lab: Harness) -> None:
+    proof = lab.issue()
+    ticks = iter((NOW, NOW + 40))
+    verifier = replace(lab.recipient, clock=lambda: next(ticks))
+    denied(lambda: verifier.verify(proof, lab.workload(), lab.context))
+    denied(lambda: lab.verify(proof))  # original clock now appears stale
+
+
+@pytest.mark.parametrize(
+    ("operation", "run", "golden"),
+    [
+        ("space.read", None, "88462838ca658ff8976f9e7de3b1cb3bb0474169811182a39f8088756a8cc58c"),
+        ("run.read", RUN, "cd32db700df0a1e682fc9a3f1ff889aff99135e56d24e064219417fc3302790c"),
+    ],
+)
+def test_p2_canonical_intent_fixed_independent_golden(
+    lab: Harness, operation: str, run: str | None, golden: str
+) -> None:
+    ctx = replace(lab.context, operation=operation, run=run)
+    proof = lab.issuer.issue(lab.access(), lab.workload(), ctx)
+    assert lab.verify(proof, ctx).intent == golden

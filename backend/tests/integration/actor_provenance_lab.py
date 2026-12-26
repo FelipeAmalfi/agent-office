@@ -30,7 +30,9 @@ _ASSERTION_FIELDS = frozenset(
         "principal",
         "workload",
         "workload_jti",
+        "workload_iat",
         "workload_exp",
+        "source_iat",
         "source_exp",
         "v",
         "op",
@@ -253,6 +255,7 @@ def _times(claims: dict[str, object], now: int, maximum: int) -> tuple[int, int]
 class _VerifiedSource:
     subject: str = field(repr=False)
     jti: str = field(repr=False)
+    issued: int
     expires: int
 
 
@@ -260,12 +263,12 @@ def _source(token: str, key: RSAPublicKey, profile: Profile, now: int) -> _Verif
     claims = _signed_claims(token, key, profile)
     if set(claims) != _SOURCE_FIELDS:
         raise ValueError("Invalid source claims")
-    _, expires = _times(claims, now, _MAX_SOURCE_TTL)
+    issued, expires = _times(claims, now, _MAX_SOURCE_TTL)
     subject = claims["sub"]
     allowed = ("actor-a", "actor-b") if profile is ACCESS else ("gateway-a", "gateway-b")
     if type(subject) is not str or subject not in allowed:
         raise ValueError("Invalid source identity")
-    return _VerifiedSource(subject, _opaque(claims["jti"]), expires)
+    return _VerifiedSource(subject, _opaque(claims["jti"]), issued, expires)
 
 
 def _principal(binding: AccessBinding | None, subject: str) -> str:
@@ -305,7 +308,9 @@ class DelegationIssuer:
                 "principal": principal,
                 "workload": caller.subject,
                 "workload_jti": caller.jti,
+                "workload_iat": caller.issued,
                 "workload_exp": caller.expires,
+                "source_iat": actor.issued,
                 "source_exp": actor.expires,
                 "intent": context.intent(),
                 "nonce": context.nonce,
@@ -335,16 +340,23 @@ class ReplayWindow:
         self._latest = 0
         self._lock = Lock()
 
+    def observe(self, now: int) -> None:
+        """Track trusted time even when the subsequent credential is denied."""
+        observed = _date(now)
+        with self._lock:
+            if observed < self._latest:
+                raise ValueError("Replay rejected")
+            self._latest = observed
+
     def consume(self, nonce: str, retain_until: int, now: int) -> None:
         canonical = _opaque(nonce)
         deadline = _date(retain_until)
         observed = _date(now)
         with self._lock:
-            if observed < self._latest or not observed < deadline <= observed + _MAX_SOURCE_TTL:
+            if observed != self._latest or not observed < deadline <= observed + _MAX_SOURCE_TTL:
                 raise ValueError("Replay rejected")
-            # A monotonic observation and atomic expiry cleanup prevent an old
-            # accepted proof from becoming valid again after its record expires.
-            self._latest = observed
+            # Require the latest observation, including observations from
+            # rejected or concurrent requests; never use a stale clock sample.
             self._seen = {item: expiry for item, expiry in self._seen.items() if expiry > observed}
             if canonical in self._seen or len(self._seen) >= self._capacity:
                 raise ValueError("Replay rejected")
@@ -358,14 +370,18 @@ def _verified_receipt(
     if set(claims) != required:
         raise ValueError("Invalid assertion claims")
     issued, expires = _times(claims, now, _MAX_TTL)
+    source_iat = _date(claims["source_iat"])
     source_exp = _date(claims["source_exp"])
+    workload_iat = _date(claims["workload_iat"])
     workload_exp = _date(claims["workload_exp"])
     if (
         type(claims["v"]) is not int
         or claims["workload"] != caller.subject
         or _opaque(claims["workload_jti"]) != caller.jti
+        or workload_iat != caller.issued
         or workload_exp != caller.expires
-        or not now < source_exp <= issued + _MAX_SOURCE_TTL
+        or not workload_iat <= issued
+        or not source_iat <= issued <= now < source_exp <= source_iat + _MAX_SOURCE_TTL
         or expires != min(issued + _MAX_TTL, source_exp, workload_exp)
     ):
         raise ValueError("Invalid proof provenance")
@@ -396,21 +412,36 @@ class DelegationVerifier:
     def __post_init__(self) -> None:
         _separate_keys(self.workload_key, self.assertion_key)
 
+    def _observe(self) -> int:
+        now = _date(self.clock())
+        observation: object = self.replay.observe(now)
+        if observation is not None:
+            raise ValueError("Replay unavailable")
+        return now
+
     def verify(self, proof: str, workload: str, expectation: RequestContext) -> DelegationReceipt:
         try:
+            now = self._observe()
             context = _copy_context(expectation)
-            now = _date(self.clock())
             caller = _source(workload, self.workload_key, WORKLOAD, now)
             claims = _signed_claims(proof, self.assertion_key, ASSERTION)
             receipt = _verified_receipt(claims, caller, context, now)
+            # Re-read trustworthy time after verification; crypto/validation may
+            # have crossed the deadline. Observe atomically; consume rejects if
+            # any concurrent observation has since replaced this sample.
+            final_now = self._observe()
+            if final_now < now or final_now >= receipt.expires_at:
+                raise ValueError("Expired proof")
             # Retain until both signed source credentials expire, not merely
             # until the short assertion expires: reissuing the same still-live
             # sources must not resurrect a consumed request nonce.
-            self.replay.consume(
+            acknowledgement: object = self.replay.consume(
                 context.nonce,
                 max(receipt.source_expires_at, receipt.workload_expires_at),
-                now,
+                final_now,
             )
+            if acknowledgement is not None:
+                raise ValueError("Replay unavailable")
             return receipt
         except Exception:
             pass
