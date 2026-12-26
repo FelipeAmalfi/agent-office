@@ -41,6 +41,8 @@ jobs:
         run: uv run --locked ty check
       - name: Unit and integration tests
         run: uv run --locked pytest -m "not postgres"
+      - name: Inert local topology Compose smoke (liveness only)
+        run: uv run --locked python tests/topology/compose_smoke.py
       - name: Real disposable PostgreSQL migration and isolation tests
         run: uv run --locked python scripts/test_postgres.py
       - name: OpenAPI validation
