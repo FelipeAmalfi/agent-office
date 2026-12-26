@@ -1555,3 +1555,250 @@ def test_run_process_crash_advance_reconciles_read_only(
     wait_writer_gone(admin, None)
     assert_crash_state(admin, expected, 1)
     assert service.read(SCOPE_A) == expected
+
+
+@pytest.fixture
+def run_reader_db(
+    run_db: tuple[psycopg.Connection, str],
+) -> Iterator[tuple[psycopg.Connection, str, str, str]]:
+    """Fixture credentials only; exact column grants, no writer inheritance."""
+    admin, writer = run_db
+    secret = secrets.token_urlsafe(32)
+    admin.execute(
+        sql.SQL(
+            "CREATE ROLE ao_test_run_reader LOGIN PASSWORD {} NOSUPERUSER NOCREATEDB "
+            "NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS"
+        ).format(sql.Literal(secret))
+    )
+    try:
+        admin.execute("GRANT USAGE ON SCHEMA agent_office TO ao_test_run_reader")
+        admin.execute(
+            "GRANT SELECT (principal_id, space_id, status) ON agent_office.space_membership "
+            "TO ao_test_run_reader"
+        )
+        admin.execute(
+            "GRANT SELECT (principal_id, space_id, allow_read) ON agent_office.run_grant "
+            "TO ao_test_run_reader"
+        )
+        admin.execute(
+            "GRANT SELECT (principal_id, space_id, run_id, workflow, status, revision) "
+            "ON agent_office.run TO ao_test_run_reader"
+        )
+        yield (
+            admin,
+            writer,
+            make_conninfo(writer, user="ao_test_run_reader", password=secret),
+            secret,
+        )
+    finally:
+        admin.execute("DROP OWNED BY ao_test_run_reader")
+        admin.execute("DROP ROLE ao_test_run_reader")
+
+
+@pytest.mark.anyio
+async def test_real_run_snapshot_scoped_http_and_states(
+    run_reader_db: tuple[psycopg.Connection, str, str, str],
+    tmp_path: Path,
+) -> None:
+    # Given real TLS PG with exact synthetic grants, when the actual ASGI GET reads a
+    # durable run, then the closed view follows authoritative state, not caller claims.
+    admin, writer, _, secret = run_reader_db
+    service = DurableRunService(PostgresRunUnitOfWork(writer))
+    deadline = db_tick(admin) + 90
+    service.create(SCOPE_A, "snapshot-a", Workflow.TWO_SPECIALISTS, deadline)
+    service.create(SCOPE_B, "snapshot-b", Workflow.TWO_SPECIALISTS, deadline)
+    # Same UUID in the same Space under another principal; never select by RunId alone.
+    admin.execute(
+        "INSERT INTO agent_office.space_membership VALUES (%s,%s,'active','member')",
+        (BOB.value, SPACE_A.value),
+    )
+    admin.execute(
+        "INSERT INTO agent_office.run_grant VALUES (%s,%s,true,true,true,true,true)",
+        (BOB.value, SPACE_A.value),
+    )
+    service.create(
+        RunScope(BOB, SPACE_A, RUN_A),
+        "snapshot-other-principal",
+        Workflow.TWO_SPECIALISTS,
+        deadline,
+    )
+    source, key = _space_source(tmp_path)
+    source.update(
+        {
+            "AGENT_OFFICE_RUN_DB_READER": "ao_test_run_reader",
+            "AGENT_OFFICE_RUN_DB_PASSWORD": secret,
+        }
+    )
+    token = _jwt(key, actor_id=BOB.as_text())
+    headers = {"Authorization": f"Bearer {token}"}
+    path = f"/api/v1/spaces/{SPACE_A.as_text()}/runs/{RUN_A.as_text()}"
+    foreign = f"/api/v1/spaces/{SPACE_B.as_text()}/runs/{RUN_A.as_text()}"
+    app = create_app(Settings(allowed_origins=("https://allowed.example.test",)), source=source)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+
+        async def check(expected: str, revision: int, url: str = path) -> None:
+            response = await client.get(url, headers=headers)
+            assert response.status_code == 200
+            assert response.headers["cache-control"] == "no-store"
+            assert response.json() == {
+                "id": url.rsplit("/", 1)[1],
+                "spaceId": SPACE_A.as_text(),
+                "status": expected,
+                "workflowVersion": "synthetic-two-specialists@1",
+                "revision": revision,
+            }
+
+        await check("queued", 0)
+        service.claim(SCOPE_A, WORKER, 0, 60)
+        await check("running", 1)
+        service.advance(SCOPE_A, WORKER, 1, 1, RESEARCH)
+        service.advance(SCOPE_A, WORKER, 1, 2, ANALYSIS)
+        await check("completed", 3)
+        denied = await client.get(foreign, headers=headers)
+        absent = await client.get(
+            f"/api/v1/spaces/{SPACE_A.as_text()}/runs/not-a-run", headers=headers
+        )
+        assert denied.status_code == absent.status_code == 404
+        assert denied.json() == absent.json()
+        assert (await client.get(path + "?actor=synthetic", headers=headers)).status_code == 400
+        assert (await client.get(path)).status_code == 401
+        now = int(time.time())
+        expired = _jwt(key, iat=now - 120, nbf=now - 110, exp=now - 1)
+        invalid = await client.request(
+            "GET",
+            "/api/v1/spaces/bad/runs/invalid?x=1",
+            headers={"Authorization": f"Bearer {expired}"},
+            content=b"synthetic",
+        )
+        assert invalid.status_code == 401 and invalid.headers["www-authenticate"] == "Bearer"
+        duplicate = await client.get(
+            path,
+            headers=[("Authorization", f"Bearer {token}"), ("Authorization", f"Bearer {token}")],
+        )
+        assert duplicate.status_code == 401
+        unconfigured = create_app(
+            Settings(),
+            source={k: v for k, v in source.items() if k != "AGENT_OFFICE_RUN_DB_PASSWORD"},
+        )
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=unconfigured), base_url="http://testserver"
+        ) as without_reader:
+            assert (await without_reader.get(path, headers=headers)).status_code == 503
+            assert (
+                await without_reader.get("/api/v1/spaces/" + SPACE_A.as_text(), headers=headers)
+            ).status_code == 200
+        canceled_scope = RunScope(ALICE, SPACE_A, RUN_B)
+        canceled_path = f"/api/v1/spaces/{SPACE_A.as_text()}/runs/{RUN_B.as_text()}"
+        service.create(canceled_scope, "snapshot-cancel", Workflow.TWO_SPECIALISTS, deadline)
+        service.cancel(canceled_scope, "snapshot-cancel-op", 0)
+        await check("canceled", 1, canceled_path)
+        fail_id = RunId.parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+        fail_scope = RunScope(ALICE, SPACE_A, fail_id)
+        service.create(fail_scope, "snapshot-fail", Workflow.TWO_SPECIALISTS, deadline)
+        service.claim(fail_scope, WORKER, 0, 60)
+        service.fail(fail_scope, WORKER, 1, 1)
+        await check("failed", 2, f"/api/v1/spaces/{SPACE_A.as_text()}/runs/{fail_id.as_text()}")
+        admin.execute(
+            "UPDATE agent_office.run_grant SET allow_read=false "
+            "WHERE principal_id=%s AND space_id=%s",
+            (ALICE.value, SPACE_A.value),
+        )
+        assert (await client.get(path, headers=headers)).json() == denied.json()
+        assert (
+            await client.get("/api/v1/spaces/" + SPACE_A.as_text(), headers=headers)
+        ).status_code == 200
+        admin.execute(
+            "DELETE FROM agent_office.run_grant WHERE principal_id=%s AND space_id=%s",
+            (ALICE.value, SPACE_A.value),
+        )
+        assert (await client.get(path, headers=headers)).json() == denied.json()
+        admin.execute(
+            "INSERT INTO agent_office.run_grant VALUES (%s,%s,true,true,true,true,true)",
+            (ALICE.value, SPACE_A.value),
+        )
+        await check("completed", 3)
+        admin.execute(
+            "UPDATE agent_office.run_grant SET allow_read=true "
+            "WHERE principal_id=%s AND space_id=%s",
+            (ALICE.value, SPACE_A.value),
+        )
+        admin.execute(
+            "UPDATE agent_office.space_membership SET status='revoked' "
+            "WHERE principal_id=%s AND space_id=%s",
+            (ALICE.value, SPACE_A.value),
+        )
+        assert (await client.get(path, headers=headers)).json() == denied.json()
+        admin.execute(
+            "UPDATE agent_office.subject_binding SET active=false WHERE issuer=%s", (ISSUER_A,)
+        )
+        assert (await client.get(path, headers=headers)).status_code == 401
+        assert (await client.get("/health")).json() == {"status": "ok"}
+
+
+def test_run_reader_fixture_has_only_projection_capabilities(
+    run_reader_db: tuple[psycopg.Connection, str, str, str],
+) -> None:
+    admin, writer, reader, _ = run_reader_db
+    DurableRunService(PostgresRunUnitOfWork(writer)).create(
+        SCOPE_A,
+        "snapshot-grant",
+        Workflow.TWO_SPECIALISTS,
+        db_tick(admin) + 60,
+    )
+    with psycopg.connect(reader, autocommit=True) as connection:
+        assert connection.execute("SELECT status,revision FROM agent_office.run").fetchone() == (
+            "queued",
+            0,
+        )
+        assert connection.execute(
+            "SELECT pg_has_role(current_user, 'ao_test_writer', 'MEMBER')"
+        ).fetchone() == (False,)
+        for statement in (
+            "SELECT deadline FROM agent_office.run",
+            "SELECT * FROM agent_office.run_receipt",
+            "SELECT * FROM agent_office.subject_binding",
+            "SELECT allow_create FROM agent_office.run_grant",
+            "UPDATE agent_office.run SET revision=0",
+            "DELETE FROM agent_office.run",
+            "INSERT INTO agent_office.run DEFAULT VALUES",
+            "SELECT status FROM agent_office.run FOR UPDATE",
+            "CREATE TABLE agent_office.forbidden (id integer)",
+            "SELECT agent_office.lock_run_grant(NULL,NULL,'read')",
+        ):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                connection.execute(cast(LiteralString, statement))
+
+
+def test_run_reader_snapshot_revocation_and_tls_failure(
+    run_reader_db: tuple[psycopg.Connection, str, str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.adapters.postgres_run_read import PostgresRunReadRepository
+
+    admin, writer, reader, _ = run_reader_db
+    DurableRunService(PostgresRunUnitOfWork(writer)).create(
+        SCOPE_A,
+        "snapshot-race",
+        Workflow.TWO_SPECIALISTS,
+        db_tick(admin) + 60,
+    )
+    repo = PostgresRunReadRepository(reader)
+    assert repo.read(SCOPE_A) is not None
+    # Two connections: pending revoke does not row-lock/block this SELECT. After commit
+    # a fresh READ COMMITTED statement denies. No claim that prior snapshots are withdrawn.
+    with admin.transaction():
+        admin.execute(
+            "UPDATE agent_office.run_grant SET allow_read=false "
+            "WHERE principal_id=%s AND space_id=%s",
+            (ALICE.value, SPACE_A.value),
+        )
+        assert repo.read(SCOPE_A) is not None
+    assert repo.read(SCOPE_A) is None
+    broken = PostgresRunReadRepository(make_conninfo(reader, host="localhost"))
+    with pytest.raises(PersistenceUnavailable, match="^Persistence unavailable$"):
+        broken.read(SCOPE_A)
+    monkeypatch.setenv("PGHOSTADDR", "192.0.2.1")
+    with pytest.raises(PersistenceUnavailable, match="^Persistence unavailable$"):
+        repo.read(SCOPE_A)

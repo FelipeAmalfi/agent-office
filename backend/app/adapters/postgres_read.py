@@ -38,6 +38,31 @@ WHERE issuer = %s AND subject = %s AND active IS TRUE
 """
 
 
+def fetch_read_only(
+    conninfo: str, query: LiteralString, args: tuple[object, ...]
+) -> tuple[Any, ...] | None:
+    if has_ambient_pg(environ):
+        raise PersistenceUnavailable()
+    try:
+        with (
+            psycopg.connect(
+                conninfo,
+                autocommit=True,
+                row_factory=tuple_row,
+                connect_timeout=3,
+                options=(
+                    "-c statement_timeout=3000 -c lock_timeout=1500 -c search_path=pg_catalog"
+                ),
+            ) as connection,
+            connection.transaction(),
+        ):
+            connection.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED, READ ONLY")
+            return connection.execute(query, args).fetchone()
+    except psycopg.Error:
+        pass
+    raise PersistenceUnavailable() from None
+
+
 @dataclass(frozen=True, slots=True)
 class PostgresReadRepository:
     """Trusted composition config only; never expose or log connection settings.
@@ -49,26 +74,7 @@ class PostgresReadRepository:
     conninfo: str = field(repr=False)
 
     def _fetch_one(self, query: LiteralString, args: tuple[object, ...]) -> tuple[Any, ...] | None:
-        if has_ambient_pg(environ):
-            raise PersistenceUnavailable()
-        try:
-            with (
-                psycopg.connect(
-                    self.conninfo,
-                    autocommit=True,
-                    row_factory=tuple_row,
-                    connect_timeout=3,
-                    options=(
-                        "-c statement_timeout=3000 -c lock_timeout=1500 -c search_path=pg_catalog"
-                    ),
-                ) as connection,
-                connection.transaction(),
-            ):
-                connection.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED, READ ONLY")
-                return connection.execute(query, args).fetchone()
-        except psycopg.Error:
-            pass
-        raise PersistenceUnavailable() from None
+        return fetch_read_only(self.conninfo, query, args)
 
     def find_access_snapshot(
         self, principal_id: PrincipalId, space_id: SpaceId

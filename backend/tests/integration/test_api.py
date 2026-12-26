@@ -34,7 +34,11 @@ async def test_explicit_documentation() -> None:
     ) as client:
         response = await client.get("/openapi.json")
         assert response.status_code == 200
-        assert set(response.json()["paths"]) == {"/health", "/api/v1/spaces/{spaceId}"}
+        assert set(response.json()["paths"]) == {
+            "/health",
+            "/api/v1/spaces/{spaceId}",
+            "/api/v1/spaces/{spaceId}/runs/{runId}",
+        }
 
 
 @pytest.mark.anyio

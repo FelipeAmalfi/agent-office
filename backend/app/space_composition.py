@@ -11,7 +11,7 @@ from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from psycopg import Error as DatabaseError
-from psycopg.conninfo import make_conninfo
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 from app.adapters.jwt_verifier import RS256AccessTokenVerifier
 from app.adapters.postgres_config import (
@@ -23,7 +23,9 @@ from app.adapters.postgres_config import (
     valid_port,
 )
 from app.adapters.postgres_read import PostgresReadRepository
+from app.adapters.postgres_run_read import PostgresRunReadRepository
 from app.application.authenticate import Authenticate
+from app.application.get_run_snapshot import GetRunSnapshot
 from app.application.get_space import GetSpace
 
 _PREFIX = "AGENT_OFFICE_"
@@ -130,5 +132,39 @@ def load_space_services(source: Mapping[str, str] | None = None) -> SpaceService
         DatabaseError,
         x509.ExtensionNotFound,
     ):
+        pass
+    return None
+
+
+def load_run_snapshot_service(
+    services: SpaceServices | None, source: Mapping[str, str] | None = None
+) -> GetRunSnapshot | None:
+    """Optional distinct audited reader; never reuse Space or writer credentials."""
+    values = environ if source is None else source
+    if services is None or has_ambient_pg(values) or has_ambient_pg(environ):
+        return None
+    reader = values.get(_PREFIX + "RUN_DB_READER", "")
+    password = values.get(_PREFIX + "RUN_DB_PASSWORD", "")
+    # Trusted config supplies the actual least-privilege role. A name check alone
+    # is not a proof of SQL grants; no writer credentials are loaded here.
+    known_writer = values.get(_PREFIX + "RUN_DB_WRITER", "")
+    if (
+        type(reader) is not str
+        or not valid_identifier(reader)
+        or type(password) is not str
+        or not valid_password(password)
+        or reader == values.get(_PREFIX + "DB_READER")
+        or reader == known_writer
+    ):
+        return None
+    repo = services.get_space.repository
+    if type(repo) is not PostgresReadRepository:
+        return None
+    try:
+        if conninfo_to_dict(repo.conninfo).get("user") == reader:
+            return None
+        conninfo = make_conninfo(repo.conninfo, user=reader, password=password)
+        return GetRunSnapshot(PostgresRunReadRepository(conninfo))
+    except (DatabaseError, KeyError, TypeError, ValueError):
         pass
     return None

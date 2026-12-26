@@ -193,3 +193,46 @@ def test_reader_connect_policy_and_ambient_recheck(
         with pytest.raises(PersistenceUnavailable, match="^Persistence unavailable$"):
             repo.find_access_snapshot(principal, space)
         connect.assert_not_called()
+
+
+def test_run_reader_config_is_distinct_complete_and_offline(trusted: dict[str, str]) -> None:
+    from app.adapters.postgres_run_read import PostgresRunReadRepository
+    from app.space_composition import load_run_snapshot_service
+
+    services = load_space_services(trusted)
+    assert services is not None
+    valid = {
+        **trusted,
+        "AGENT_OFFICE_RUN_DB_READER": "ao_run_reader",
+        "AGENT_OFFICE_RUN_DB_PASSWORD": "synthetic run reader",
+    }
+    with patch("psycopg.connect", side_effect=AssertionError("unexpected connection")) as connect:
+        for alternative in (
+            trusted,
+            {**trusted, "AGENT_OFFICE_RUN_DB_READER": "ao_run_reader"},
+            {**valid, "AGENT_OFFICE_RUN_DB_READER": trusted["AGENT_OFFICE_DB_READER"]},
+            {**valid, "AGENT_OFFICE_RUN_DB_WRITER": "ao_run_reader"},
+            {**valid, "AGENT_OFFICE_RUN_DB_PASSWORD": ""},
+            {**valid, "AGENT_OFFICE_RUN_DB_READER": "invalid role"},
+            {**valid, "PGSERVICE": "synthetic"},
+            # Service credentials must be checked, not solely caller-provided source.
+            {
+                **valid,
+                "AGENT_OFFICE_DB_READER": "other",
+                "AGENT_OFFICE_RUN_DB_READER": trusted["AGENT_OFFICE_DB_READER"],
+            },
+        ):
+            assert load_run_snapshot_service(services, alternative) is None
+        assert load_run_snapshot_service(None, valid) is None
+        run_service = load_run_snapshot_service(services, valid)
+    connect.assert_not_called()
+    assert run_service is not None
+    repository = cast(PostgresRunReadRepository, run_service.reader)
+    fields = conninfo_to_dict(repository.conninfo)
+    expected = conninfo_to_dict(
+        cast(PostgresReadRepository, services.get_space.repository).conninfo
+    )
+    expected.update(user="ao_run_reader", password="synthetic run reader")
+    assert fields == expected
+    assert valid["AGENT_OFFICE_RUN_DB_PASSWORD"] not in repr(repository)
+    assert trusted["AGENT_OFFICE_DB_PASSWORD"] not in repr(repository)
