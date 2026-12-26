@@ -1,12 +1,14 @@
-/** Closed DTOs of `GET /api/v1/spaces/{spaceId}` (contracts/openapi.yaml 0.2.0). */
-export const spaceCurrencies = ['BRL', 'USD'] as const;
-export const MAX_LIMIT_MINOR = 2_147_483_647;
+import type { Currency } from '../domain/budget';
+import { parseSpaceDetails } from '../domain/space';
 
+export { MAX_BUDGET_MINOR as MAX_LIMIT_MINOR } from '../domain/budget';
+
+/** Closed DTO of `GET /api/v1/spaces/{spaceId}` (contracts/openapi.yaml 0.2.0). */
 export interface SpaceResponse {
   readonly id: string;
   readonly displayName: string;
   readonly budget: {
-    readonly currency: (typeof spaceCurrencies)[number];
+    readonly currency: Currency;
     readonly limitMinor: number;
   };
 }
@@ -62,17 +64,10 @@ function isClosedRecord(value: unknown, keys: readonly string[]): value is Recor
 /** Copies only validated fields; anything outside the closed contract yields null. */
 export function parseSpace(value: unknown): SpaceResponse | null {
   if (!isClosedRecord(value, ['id', 'displayName', 'budget'])) return null;
-  const { id, displayName, budget } = value;
-  if (typeof id !== 'string' || !uuid4.test(id) || typeof displayName !== 'string') return null;
-  // JSON Schema counts code points, not UTF-16 units.
-  const nameLength = Array.from(displayName).length;
-  if (nameLength < 1 || nameLength > 120) return null;
-  if (!isClosedRecord(budget, ['currency', 'limitMinor'])) return null;
-  const { limitMinor } = budget;
-  const currency = spaceCurrencies.find((code) => code === budget.currency);
-  if (!currency || typeof limitMinor !== 'number' || !Number.isInteger(limitMinor)) return null;
-  if (limitMinor < 0 || limitMinor > MAX_LIMIT_MINOR) return null;
-  return { id, displayName, budget: { currency, limitMinor } };
+  const { id, budget } = value;
+  if (typeof id !== 'string' || !uuid4.test(id) || !isClosedRecord(budget, ['currency', 'limitMinor'])) return null;
+  const details = parseSpaceDetails(value);
+  return details && { id, ...details };
 }
 
 /** Reads at most MAX_BODY_BYTES of real data, whatever Content-Length claims. Null means rejected. */

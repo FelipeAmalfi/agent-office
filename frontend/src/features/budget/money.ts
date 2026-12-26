@@ -1,16 +1,8 @@
-import { MAX_LIMIT_MINOR, spaceCurrencies } from '../../api/space';
+import { MAX_BUDGET_MINOR } from '../../domain/budget';
+import type { BudgetPreference } from '../../domain/budget';
 
-export const currencies = spaceCurrencies;
-export type Currency = (typeof currencies)[number];
-
-/** Exact integer minor units; zero means no spending allowed, never "unlimited". */
-export interface BudgetPreference {
-  readonly currency: Currency;
-  readonly limitMinor: number;
-}
-
-/** Representation bound from the contract (signed 32-bit), not a recommended limit. */
-export const MAX_BUDGET_MINOR = MAX_LIMIT_MINOR;
+export { currencies, MAX_BUDGET_MINOR } from '../../domain/budget';
+export type { BudgetPreference, Currency } from '../../domain/budget';
 
 export type ParsedLimit =
   | { readonly ok: true; readonly limitMinor: number }

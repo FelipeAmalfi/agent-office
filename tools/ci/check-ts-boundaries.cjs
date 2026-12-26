@@ -13,8 +13,35 @@ function crosses(file, specifier) {
     path.posix.normalize(path.posix.join(path.posix.dirname(file), value)).split("/")[0] === "backend";
 }
 
+// AO-206: inward modules of the Space session and budget. Each may import only the others, so API
+// clients, DTOs, configuration, React and every package stay behind ports. The set is closed: all
+// allowed targets are inspected too, which also rules out indirect dependencies.
+const INWARD_MODULES = [
+  "domain/budget",
+  "domain/space",
+  "features/budget/money",
+  "features/session/rejected-sessions",
+  "features/session/session",
+  "features/session/session-port",
+  "features/session/space-reader",
+  "features/session/space-session",
+].map(name => `frontend/src/${name}.ts`);
+
+function pointsOutward(ts, file, node) {
+  // A computed specifier cannot be checked, so it is refused.
+  if (!node || !ts.isStringLiteralLike(node) || !node.text.startsWith(".")) return true;
+  const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), node.text));
+  return !INWARD_MODULES.includes(`${target}.ts`);
+}
+
+/** A renamed or removed module must fail the gate instead of silently leaving it. */
+function missingInwardModules(names) {
+  return INWARD_MODULES.filter(file => !names.includes(file));
+}
+
 function inspectSource(ts, file, source) {
   const errors = [];
+  const isInward = INWARD_MODULES.includes(file);
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   if (ast.parseDiagnostics.length) errors.push("TypeScript/JavaScript source syntax invalid");
   function inspectLiteral(node) {
@@ -22,23 +49,31 @@ function inspectSource(ts, file, source) {
       errors.push("frontend directly imports or references backend resource");
     }
   }
+  function inspectModule(node) {
+    inspectLiteral(node);
+    if (isInward && pointsOutward(ts, file, node)) {
+      errors.push(`inward module imports outside the core: ${path.posix.basename(file)}`);
+    }
+  }
   function visit(node) {
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-      inspectLiteral(node.moduleSpecifier);
+    if (ts.isImportDeclaration(node) || (ts.isExportDeclaration(node) && node.moduleSpecifier)) {
+      inspectModule(node.moduleSpecifier);
     } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
-      inspectLiteral(node.moduleReference.expression);
+      inspectModule(node.moduleReference.expression);
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
-      inspectLiteral(node.argument.literal);
+      inspectModule(node.argument.literal);
     } else if (ts.isCallExpression(node)) {
       const e = node.expression;
       if (e.kind === ts.SyntaxKind.ImportKeyword ||
           (ts.isIdentifier(e) && e.text === "require") ||
           (ts.isPropertyAccessExpression(e) && ts.isIdentifier(e.expression) &&
            e.expression.text === "require" && e.name.text === "resolve")) {
-        inspectLiteral(node.arguments[0]);
+        inspectModule(node.arguments[0]);
       }
     } else if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "URL") {
       inspectLiteral(node.arguments?.[0]);
+    } else if (isInward && ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
+      errors.push(`inward module reads build configuration: ${path.posix.basename(file)}`);
     }
     ts.forEachChild(node, visit);
   }
@@ -100,12 +135,16 @@ function run(ts, root) {
       count++;
     }
   }
+  if (relevant.length) for (const file of missingInwardModules(relevant)) {
+    console.error("FAIL", `inward module missing: ${path.posix.basename(file)}`);
+    count++;
+  }
   if (!relevant.length) console.log("Frontend AST: NOT APPLICABLE (no tracked JS/TS source or tsconfig)");
   else console.log("Frontend AST inspected", relevant.length, "tracked files");
   return count ? 1 : 0;
 }
 
-module.exports = { crosses, inspectSource, inspectConfig, run };
+module.exports = { crosses, inspectSource, inspectConfig, missingInwardModules, run };
 if (require.main === module) {
   try {
     if (!process.argv[2]) throw new Error("pinned TypeScript compiler path required");

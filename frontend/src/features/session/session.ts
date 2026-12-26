@@ -1,11 +1,9 @@
-import type { BudgetPreference } from '../budget/money';
+import type { SpaceDetails } from '../../domain/space';
 
 /** What the UI needs from one Space the backend already authorized. View model, not a contract type. */
-export interface SpaceView {
+export interface SpaceView extends SpaceDetails {
   /** Opaque, stable presentation identity, unique per Space; never a credential or display name. */
   readonly spaceKey: string;
-  readonly displayName: string;
-  readonly budget: BudgetPreference;
 }
 
 /**

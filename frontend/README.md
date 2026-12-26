@@ -70,6 +70,7 @@ Evidências e limites em [docs/evidence/AO-205](docs/evidence/AO-205/README.md).
 ## Estrutura
 
 - `src/app/`: composição, catálogo de rotas, shell de navegação.
+- `src/domain/`: valores puros usados por telas, sessão e clientes de API; não importa nada.
 - `src/features/home/`: primeira fatia, dashboard/mesa sem dados de domínio.
 - `src/features/session/`: estados de sessão/autorização e Space em uso.
 - `src/features/budget/`: preferência de orçamento, com valores exatos em centavos.
