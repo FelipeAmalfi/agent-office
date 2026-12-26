@@ -3,7 +3,6 @@
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from ipaddress import ip_address
 from os import environ
 from pathlib import Path
 
@@ -15,6 +14,14 @@ from psycopg import Error as DatabaseError
 from psycopg.conninfo import make_conninfo
 
 from app.adapters.jwt_verifier import RS256AccessTokenVerifier
+from app.adapters.postgres_config import (
+    has_ambient_pg,
+    tls_profile,
+    valid_host,
+    valid_identifier,
+    valid_password,
+    valid_port,
+)
 from app.adapters.postgres_read import PostgresReadRepository
 from app.application.authenticate import Authenticate
 from app.application.get_space import GetSpace
@@ -33,8 +40,6 @@ _REQUIRED = (
     "DB_PASSWORD",
     "DB_CA_FILE",
 )
-_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
-_DNS = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?")
 _PUBLIC_KEY = re.compile(
     rb"-----BEGIN PUBLIC KEY-----\r?\n[A-Za-z0-9+/=\r\n]+-----END PUBLIC KEY-----\r?\n?"
 )
@@ -57,22 +62,8 @@ def _file(value: str, limit: int) -> tuple[Path, bytes]:
     return path, data
 
 
-def _host(value: str) -> str:
-    if "%" in value:
-        raise ValueError("Invalid DB host")
-    try:
-        ip_address(value)
-    except ValueError:
-        if not _DNS.fullmatch(value) or any(
-            not label or len(label) > 63 or label.startswith("-") or label.endswith("-")
-            for label in value.split(".")
-        ):
-            raise ValueError("Invalid DB host") from None
-    return value
-
-
 def _compose(values: Mapping[str, str]) -> SpaceServices:
-    if any(key.startswith("PG") for key in values) or any(key.startswith("PG") for key in environ):
+    if has_ambient_pg(values) or has_ambient_pg(environ):
         raise ValueError("Ambient database configuration forbidden")
     selected = {key: values.get(_PREFIX + key, "") for key in _REQUIRED}
     if any(type(value) is not str or not value for value in selected.values()):
@@ -99,28 +90,29 @@ def _compose(values: Mapping[str, str]) -> SpaceServices:
         for cert in certificates
     ):
         raise ValueError("Invalid trusted CA")
-    host = _host(selected["DB_HOST"])
+    host = selected["DB_HOST"]
+    if not valid_host(host):
+        raise ValueError("Invalid DB host")
     port = selected["DB_PORT"]
-    if not re.fullmatch(r"[0-9]{1,5}", port) or not 1 <= int(port) <= 65535:
+    if not valid_port(port):
         raise ValueError("Invalid DB port")
     name, reader = selected["DB_NAME"], selected["DB_READER"]
-    if not _IDENTIFIER.fullmatch(name) or not _IDENTIFIER.fullmatch(reader):
+    if not valid_identifier(name) or not valid_identifier(reader):
         raise ValueError("Invalid DB identifier")
     secret = selected["DB_PASSWORD"]
-    if len(secret) > 1024 or any(ord(char) < 32 or ord(char) > 126 for char in secret):
+    if not valid_password(secret):
         raise ValueError("Invalid DB credential")
+    # Preserve the existing conninfo option order; the profile is freshly owned.
+    profile = tls_profile()
     conninfo = make_conninfo(
         host=host,
         port=port,
         dbname=name,
         user=reader,
         password=secret,
-        sslmode="verify-full",
+        sslmode=profile.pop("sslmode"),
         sslrootcert=str(ca_path),
-        gssencmode="disable",
-        sslcertmode="disable",
-        require_auth="scram-sha-256",
-        passfile="/dev/null",
+        **profile,
     )
     repo = PostgresReadRepository(conninfo)
     return SpaceServices(Authenticate(verifier, repo), GetSpace(repo))
