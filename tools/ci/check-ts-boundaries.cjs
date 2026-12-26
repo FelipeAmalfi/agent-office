@@ -225,11 +225,17 @@ function inspectMigratedCss(source, knownTokens) {
 // One role function governs both parsing and every normalized import target (including
 // extensionless files/directories). Test/demo modules cannot become hidden production views.
 function appSourceRole(file) {
-  if (file === "frontend/src/demo") return "demo";
-  if (!file.startsWith("frontend/src/")) return "outside";
-  if (/^frontend\/src\/demo\/(?:fixtures|run-fixtures)(?:\.[cm]?[jt]sx?)?$/.test(file)) return "demo";
-  if (/(?:^|\/)(?:tests?|__tests__|fixtures?|__fixtures__|harness|__mocks__|mocks?)(?:\/|$)|\.(?:test|spec|typecheck|fixtures?|harness|mocks?)(?:\.|$)|(?:^|\/)(?:[^/]+[-.])?(?:fixtures?|harness|mocks?)\.[cm]?[jt]sx?$/.test(file)) return "test";
-  return file.startsWith("frontend/src/demo/") ? "demo" : "application";
+  // Vite resolves extensionless source imports. Strip one supported source suffix
+  // symmetrically from producer file paths and normalized consumer targets.
+  const stem = file.replace(/\.[cm]?[jt]sx?$/i, "");
+  if (stem === "frontend/src/demo") return "demo";
+  if (!stem.startsWith("frontend/src/")) return "outside";
+  if (/^frontend\/src\/demo\/(?:fixtures|run-fixtures)$/.test(stem)) return "demo";
+  const segments = stem.slice("frontend/src/".length).split("/");
+  if (segments.some(segment =>
+      /^(?:tests?|__tests__|fixtures?|__fixtures__|harness|__mocks__|mocks?)$/i.test(segment) ||
+      /(?:^|[-.])(?:tests?|spec|typecheck|fixtures?|harness|mocks?)$/i.test(segment))) return "test";
+  return stem.startsWith("frontend/src/demo/") ? "demo" : "application";
 }
 function isAppProduction(file) {
   return ["application","demo"].includes(appSourceRole(file));

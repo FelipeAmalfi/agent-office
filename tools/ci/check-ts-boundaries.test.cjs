@@ -310,3 +310,20 @@ for(const css of [".item:focus-visible {outline:none;}",".item:focus-visible {ou
 assert.deepEqual(inspectMigratedCss(".item:focus-visible {outline-color:var(--ao-ui-rail-focus);}"),[]);
 assert.deepEqual(inspectSource(ts,"frontend/src/demo/DemoApp.tsx",'import {demoSessions} from "./fixtures"; import {demoRunsFor} from "./run-fixtures";'),[]);
 console.log("AO028 second independent review source, purity and focus fixtures passed");
+
+// Guardian cycle 3: extensionless Vite imports must have exactly the file's source role.
+for (const stem of ["Raw-fixtures","feed-harness","demo-mock","Raw.fixture","Raw.test","Raw.spec","Raw.typecheck"]) {
+  for (const extension of ["",".ts",".tsx",".js",".jsx",".mts",".mjs"]) {
+    assert.ok(inspectSource(ts,view,'import {X} from "./'+stem+extension+'";').length,"same producer role "+stem+extension);
+    assert.ok(inspectSource(ts,view,'import {X} from "/src/features/feed/'+stem+extension+'";').length,"same rooted producer role "+stem+extension);
+    if(extension) assert.deepEqual(inspectSource(ts,"frontend/src/features/feed/"+stem+extension,'export const X=()=> React.createElement("button",{});'),[]);
+  }
+}
+
+assert.deepEqual(inspectSource(ts,"frontend/src/features/feed/Future.tsx",'import { X } from "./FutureView";'),[]);
+assert.deepEqual(inspectSource(ts,"frontend/src/features/feed/Future.tsx",'import { X } from "/src/features/feed/FutureView.tsx";'),[]);
+for (const name of ["fixtures","fixtures.ts","run-fixtures","run-fixtures.ts"]) {
+  assert.deepEqual(inspectSource(ts,"frontend/src/demo/DemoApp.tsx",'import { X } from "./'+name+'";'),[]);
+  assert.ok(inspectSource(ts,"frontend/src/app/App.tsx",'import { X } from "../demo/'+name+'";').length);
+}
+console.log("AO028 same source role with explicit/extensionless Vite imports passed");
