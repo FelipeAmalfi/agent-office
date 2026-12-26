@@ -14,7 +14,7 @@ invalidam o parecer anterior e exigem reavaliação do diff e testes relevantes.
 
 | Critério | Peso | O que verificar |
 |---|---:|---|
-| Arquitetura e dependências | 25 | Hexagonal: dependências para dentro, domínio framework-free, ports/adapters/DTO mapping; DDD: contexto, linguagem, aggregate/VO/invariantes e transações proporcionais à regra; lock e origem |
+| Arquitetura e dependências | 25 | Hexagonal: dependências para dentro, domínio framework-free, ports/adapters/DTO mapping; DDD: contexto, linguagem, aggregate/VO/invariantes e transações proporcionais à regra; SOLID: SRP/OCP/LSP/ISP/DIP conforme ADR-0018, contratos e testes de substituição quando relevantes; lock e origem |
 | Spec e contrato | 20 | Critérios Given/When/Then rastreados a requisito e teste, comportamento, compatibilidade de interfaces, ausência de escopo inventado |
 | Segurança | 20 | Menor privilégio, isolamento, validação, ausência de segredos e efeitos externos indevidos |
 | Testes e confiabilidade | 20 | Evidência reproduzível por cenário e SHA, positivos/negativos/transições, RED significativo → GREEN/refactor/rerun ou N/A justificado, falhas/invariantes, camada e comportamento no entrypoint real |
@@ -26,7 +26,7 @@ O resultado é a média ponderada dos critérios aplicáveis. Se um critério
 não for aplicável à fatia, registre N/A e justificativa; redistribua o peso
 proporcionalmente entre os restantes (divida pela soma dos pesos aplicáveis).
 Critério relevante sem evidência não é N/A: marque a lacuna e não simule
-aprovação. Um score não substitui análise de severidade. [ADR-0018](adr/0018-hexagonal-ddd-clean-code.md) é obrigatório proporcionalmente ao recorte. Verificar path/linha, negativos/invariantes e exceções ADR aprovadas antes do código. Violação objetiva ou aceite faltante impede PASS; não penalizar CRUD/UI simples por ausência de aggregate artificial nem substituir evidência por preferência cosmética. Pesos permanecem iguais.
+aprovação. Um score não substitui análise de severidade. [ADR-0018](adr/0018-hexagonal-ddd-clean-code.md) é obrigatório proporcionalmente ao recorte. Verificar path/linha, negativos/invariantes e exceções ADR aprovadas antes do código. Violação objetiva ou aceite faltante impede PASS; não penalizar CRUD/UI simples por ausência de aggregate artificial nem substituir evidência por preferência cosmética. SOLID: documente path/linha, contrato/teste e risco de cada violação relevante; REWORK, sem forçar interfaces ou abstrações triviais. Enquanto a pausa global de features do ADR-0018 estiver ativa, novo trabalho de feature não atende o aceite. Pesos permanecem iguais.
 
 ## Veredito
 

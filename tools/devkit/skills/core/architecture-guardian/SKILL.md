@@ -13,7 +13,7 @@ Use the approved project spec, ADRs, contracts and accepted behavior catalog as 
 - In Agent Office, see `docs/architecture.md`, `docs/quality.md`, `docs/behavior-catalog.md`, `docs/git-flow.md` and the relevant ADR/contract.
 
 ## Mandatory project method (ADR-0018)
-Hexagonal, DDD and Clean Code are required. Inspect imports and actual call
+Hexagonal, DDD, Clean Code and SOLID are required. Inspect imports and actual call
 dependencies: framework-free domain, application-owned inbound use cases and
 outbound ports, adapters map DTOs/persistence/provider, composition wires only.
 Use bounded-context ownership/ubiquitous language and aggregates/entities/value
@@ -25,4 +25,13 @@ tests, not arbitrary size/coverage metrics or cosmetic preferences. Evidence:
 path/line, scenario, contract, test and risk by exact SHA. Violation or missing
 acceptance blocks PASS; genuine deviation needs localized ADR, risk/mitigation,
 owner and human decision before code. Do not declare full strategic DDD from file layout.
-In Agent Office check `docs/adr/0018-hexagonal-ddd-clean-code.md` and current audit.
+Check SOLID explicitly: SRP cohesive responsibility/reason to change;
+OCP extend real behavior through approved ports/composition, not speculative
+abstractions; LSP implementations preserve contracts, nullability, errors,
+cancellation and invariants, with applicable substitution tests; ISP focused
+consumer contracts; DIP inward abstractions owned by domain/application.
+No artificial interfaces for trivial code. Cite path/line, contract, test
+and risk; REWORK for relevant proven violations. In Agent Office check
+`docs/adr/0018-hexagonal-ddd-clean-code.md` and current audit. All new
+features are paused until architecture refactors are approved, merged
+into develop, resolution verified and the maintainer confirms resumption.

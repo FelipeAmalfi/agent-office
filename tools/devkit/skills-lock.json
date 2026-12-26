@@ -304,7 +304,7 @@
       "name": "architecture-guardian",
       "path": "core/architecture-guardian",
       "sha256": {
-        "SKILL.md": "2c71d66d8d163eda43ea85033d922f11cf6cc505753a3d35efc4c4a773f397d9"
+        "SKILL.md": "f456cdde21f4a822ee148d88dbc343e3e9975b818963f769907431a85fbdccd9"
       }
     },
     {
@@ -318,7 +318,7 @@
       "name": "engineering-loop",
       "path": "core/engineering-loop",
       "sha256": {
-        "SKILL.md": "a3e7ec50877286ae44ec211c19a0fb569e81f2273173aff1015bf72be1441dcd"
+        "SKILL.md": "af60fcf9ff95931752763be0dd23546c86aadfdc2e19614313dbac691c2eb9b7"
       }
     },
     {

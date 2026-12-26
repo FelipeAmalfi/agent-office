@@ -20,4 +20,11 @@ cohesion, typed safe errors and behavioral tests. No arbitrary length metrics,
 cosmetic refactors or invented layers on CRUD/UI. Keeper of architecture
 reviews pre-code, QA prepares negative fixtures, Judge checks evidence; necessary
 deviation is a scoped ADR with human approval before implementation, not an
-author exception. See `docs/adr/0018-hexagonal-ddd-clean-code.md`.
+author exception. Apply SOLID per ADR: SRP cohesive responsibility; OCP approved extension
+through ports/composition; LSP contract-preserving substitutions (including
+error, cancellation and invariant tests); ISP focused consumer contracts;
+DIP inward abstractions. No speculative or trivial interfaces. Relevant
+violations require evidence and REWORK. See `docs/adr/0018-hexagonal-ddd-clean-code.md`.
+Agent Office's global feature pause permits only architecture audit/refactors
+and indispensable gate corrections until approved changes are merged into
+develop, resolution verified and the maintainer confirms resumption.

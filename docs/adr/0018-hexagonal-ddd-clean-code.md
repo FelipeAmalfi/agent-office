@@ -81,6 +81,29 @@ config local conforme skill; em TypeScript strict e convenções aprovadas.
 Simplicidade não dispensa autorização, invariantes, transação, evidência, nem
 permite segredos/dados privados/causas brutas em logs/erros.
 
+### SOLID — revisão obrigatória, proporcional à responsabilidade
+
+- **SRP (Single Responsibility Principle):** separar responsabilidades coesas e
+  razões de mudança distintas (regra, I/O, apresentação, transação). Não dividir
+  funções/classes apenas por tamanho.
+- **OCP (Open/Closed Principle):** extensão real por portas e composição
+  aprovadas, preservando comportamento contratado; não inventar pontos de
+  extensão antecipadamente.
+- **LSP (Liskov Substitution Principle):** implementações substituíveis
+  preservam contrato, precondições, resultados/nullability, erros,
+  cancelamento e invariantes. Testar substituição nos contratos relevantes,
+  inclusive fake vs adapter, sem tratar fake como prova de integração real.
+- **ISP (Interface Segregation Principle):** contratos focados no consumidor;
+  não obrigar um caso de uso a depender de operações que não usa.
+- **DIP (Dependency Inversion Principle):** abstrações de domínio/aplicação
+  pertencem ao núcleo consumidor; implementações externas dependem delas e
+  são ligadas na composição. Sem interfaces artificiais para código trivial.
+
+Guardian e Judge apontam violações relevantes por path/linha, cenário,
+contrato e teste; REWORK se violação objetiva, conforme regra de exceção
+abaixo. SOLID não significa arquitetura cerimonial, não substitui DDD,
+segurança ou qualidade, e não é certificado por linter ou nomes de pastas.
+
 ### Verificação e exceções
 
 Product/QA preparam BDD positivos/negativos, transições/invariantes e limites;
@@ -95,6 +118,9 @@ mitigação/teste e decisão explícita do mantenedor, nunca pelo autor sozinho.
 ## Consequências
 
 [Auditoria inicial](../architecture-conformance.md) e refactors separados
-rastreiam gaps; antes de features dependentes, QA/Guardian definem regressões
-e preservam contrato/segurança. Este ADR não altera app, workflow, dependência,
+rastreiam gaps. Por decisão do mantenedor, **todas as novas features ficam
+pausadas**, mesmo sem dependência direta, até auditoria/refactors de arquitetura
+aprovados e integrados em develop. QA/Guardian definem regressões, preservam
+contrato/segurança e verificam a resolução no head integrado; somente após
+confirmação humana e merge comprovado, o coordenador retoma a fila de features. Este ADR não altera app, workflow, dependência,
 instalação, permissão, deploy ou efeito externo.

@@ -32,7 +32,10 @@ ou deploy. AO-205 [#24](https://github.com/FelipeAmalfi/agent-office/pull/24)
 | Guard frontend interno | [check-ts-boundaries.cjs](https://github.com/FelipeAmalfi/agent-office/blob/399e702bdfcf9cff8197176721e21111e6c6c2ef/tools/ci/check-ts-boundaries.cjs#L8) é cross-app, não prova dependência interna feature→adapter. | Após refactor da porta, critérios internos proporcionais e fixtures positivas/negativas TDD, não massa de diretórios ou bloqueio cosmético. |
 | DDD estratégico em evolução | Módulos e invariantes de Run/Spaces existem; mapa de ownership conceitual não certifica fronteiras estratégicas formais e todas stories futuras. | Product/Guardian refine cada contexto e contratos de travessia com exemplos e invariantes reais; não impor DDD a UI/CRUD simples. |
 
-Backlog mantém esses refactors separados e priorização humana. QA/Guardian
-devem garantir que features dependentes não aprofundem lacunas, sem reescrever
-o legado indiscriminadamente. O novo padrão exige evidências e review; nenhuma
+Backlog mantém esses refactors separados e priorização humana. Decisão posterior
+à data de corte: SOLID explicitamente incluído no ADR-0018 e **pausa global
+de todas as novas features**, inclusive independentes, até correções aprovadas
+integradas em develop, regressões e resolução verificadas e retomada humana.
+A auditoria histórica não prova conformidade SOLID integral. QA/Guardian
+preservam os contratos sem reescrever o legado indiscriminadamente. O novo padrão exige evidências e review; nenhuma
 correção de runtime, linter, guard existente ou workflow neste PR.
