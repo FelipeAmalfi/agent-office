@@ -2,6 +2,8 @@
 import hashlib
 import json
 import os
+import socket
+from pathlib import Path
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -62,7 +64,32 @@ def connect(secret, *, bad_host=False, bad_ca=False):
     }
     if bad_host:
         kwargs["hostaddr"] = "127.0.0.1"  # Negative TLS hostname test, no DNS.
-    return psycopg.connect(**kwargs)
+    try:
+        psycopg.conninfo.make_conninfo(**{k:v for k,v in kwargs.items() if k not in {"autocommit","prepare_threshold","row_factory"}})
+    except psycopg.Error:
+        if secret["user"]=="lab_admin":
+            print("STOP connect: options",flush=True)
+        raise
+    try:
+        return psycopg.connect(**kwargs)
+    except psycopg.Error as exc:
+        if secret["user"]=="lab_admin":
+            detail=str(exc).lower()
+            category="other"
+            for code, indicators in (
+                ("options",("invalid connection option","invalid value for connection option","unsupported connection option")),
+                ("password",("password authentication failed","no password supplied")),
+                ("auth",("authentication method","server did not complete authentication","authentication required","require_auth","server did not use authentication","expected scram")),
+                ("hba",("no pg_hba.conf entry",)),
+                ("ca",("certificate verify failed","root certificate file","certificate does not match","hostname mismatch","certificate validation")),
+                ("tcp",("connection refused","network is unreachable","could not connect to server")),
+                ("timeout",("timeout expired","connection timeout")),
+            ):
+                if any(item in detail for item in indicators):
+                    category=code
+                    break
+            print("STOP connect: "+category,flush=True)
+        raise
 
 
 class StrictSerializer(JsonPlusSerializer):
@@ -93,9 +120,24 @@ def saver(conn):
 
 def setup(config):
     print("STAGE setup connect start",flush=True)
+    print("LIBPQ_VERSION "+str(psycopg.pq.version()),flush=True)
+    if not Path("/lab-certs/ca.crt").is_file() or not os.access("/lab-certs/ca.crt",os.R_OK):
+        print("STOP connect: ca",flush=True)
+        raise Denied()
+    try:
+        with socket.create_connection(("127.0.0.1",5432),timeout=3):
+            pass
+    except OSError:
+        print("STOP connect: tcp",flush=True)
+        raise Denied()
+    print("STAGE setup TCP reachable",flush=True)
     with connect(config["admin"]) as conn:
         assert conn.execute("SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()").fetchone()["ssl"]
         print("STAGE setup TLS connected",flush=True)
+        rules=conn.execute("SELECT type,auth_method,error FROM pg_hba_file_rules").fetchall()
+        assert rules and all(row["error"] is None and row["auth_method"]=="scram-sha-256" for row in rules)
+        assert any(row["type"]=="host" for row in rules)
+        print("STAGE setup HBA SCRAM verified",flush=True)
         conn.execute("CREATE ROLE lab_migration NOLOGIN NOSUPERUSER")
         for role in ("worker", "controller"):
             secret = config[role]

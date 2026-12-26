@@ -1,5 +1,7 @@
 """Disposable runner harness; no host network during execution, no deployment."""
 import json
+import math
+import statistics
 import os
 import secrets
 import shutil
@@ -86,47 +88,88 @@ DIAGNOSTICS={
     "STAGE setup fixture tables created","STAGE setup grants complete",
     "STOP entry: operational","STOP entry: privilege","STOP entry: syntax","STOP entry: schema",
     "STOP entry: type","STOP entry: denied","STOP entry: assertion","STOP entry: import",
+    "STAGE setup TCP reachable","STAGE setup HBA SCRAM verified",
+    "STOP connect: options","STOP connect: tcp","STOP connect: ca","STOP connect: auth",
+    "STOP connect: password","STOP connect: timeout","STOP connect: hba","STOP connect: other",
 }
 
 
+SETUP_MARKERS={"PASS isolated setup/migration owner and fixture roles"}
+ACCEPTANCE_MARKERS={
+    "PASS L1/L2/L4: scoped checkpoint, owned crash, new process, 2 attempts/1 logical effect",
+    "PASS L3: before node checkpoint and lost response after durable completion",
+    "PASS L5: explicit approval, fenced revocation, cancel, budget, deadline",
+    "PASS L6: runtime role/verified TLS/negative connection checks",
+}
+
+
+def validated_metrics(value):
+    def num(x):
+        if type(x) not in (int,float) or not math.isfinite(x) or x<0:
+            raise ValueError("Unexpected metric")
+        return x
+    if set(value)!={"warm","cold_first_pause_ms","cold_recovery_ms","rss_kib","database_bytes","configured_model_calls","external_effects"}:
+        raise ValueError("Unexpected metrics keys")
+    result={k:num(v) for k,v in value.items() if k!="warm"}
+    for field in ("configured_model_calls","external_effects"):
+        if type(result[field]) is not int or result[field]!=0:
+            raise ValueError("Expected zero configured calls/effects")
+    for field in ("cold_first_pause_ms","cold_recovery_ms","rss_kib","database_bytes"):
+        if result[field]<=0:
+            raise ValueError("Expected positive measured value")
+    if set(value["warm"])!={"baseline","langgraph"}:
+        raise ValueError("Wrong engines")
+    result["warm"]={}
+    for name,row in value["warm"].items():
+        if set(row)!={"ms","median_ms","range_ms"} or len(row["ms"])!=3 or len(row["range_ms"])!=2:
+            raise ValueError("Wrong sample count")
+        times=[num(x) for x in row["ms"]]
+        median=num(row["median_ms"])
+        span=[num(x) for x in row["range_ms"]]
+        if any(t<=0 for t in times) or median!=statistics.median(times) or span!=[min(times),max(times)]:
+            raise ValueError("Inconsistent samples")
+        result["warm"][name]={"ms":times,"median_ms":median,"range_ms":span}
+    return result
+
+
 def clean_output(output, mode):
+    if mode not in {"setup","acceptance"}:
+        return False
+    expected=SETUP_MARKERS if mode=="setup" else ACCEPTANCE_MARKERS
+    all_markers=SETUP_MARKERS|ACCEPTANCE_MARKERS
     observed=set()
-    metrics=False
-    # Only fixed expected phases and numeric result document; never print raw failure output.
+    metrics=None
+    invalid=False
     for line in output.splitlines():
         if line in DIAGNOSTICS:
             print(line,flush=True)
-        elif line.startswith("PASS "):
-            if line in (
-                "PASS isolated setup/migration owner and fixture roles",
-                "PASS L1/L2/L4: scoped checkpoint, owned crash, new process, 2 attempts/1 logical effect",
-                "PASS L3: before node checkpoint and lost response after durable completion",
-                "PASS L5: explicit approval, fenced revocation, cancel, budget, deadline",
-                "PASS L6: runtime role/verified TLS/negative connection checks",
-            ):
-                observed.add(line)
-                print(line, flush=True)
+        elif line.startswith("LIBPQ_VERSION "):
+            value=line.removeprefix("LIBPQ_VERSION ")
+            if value.isascii() and value.isdecimal() and 170000<=int(value)<=999999:
+                print("LIBPQ_VERSION "+str(int(value)),flush=True)
+        elif line in all_markers:
+            if line not in expected or line in observed:
+                invalid=True
+                continue
+            observed.add(line)
+            print(line,flush=True)
         elif line.startswith("{"):
             try:
                 value=json.loads(line)
             except ValueError:
                 continue
-            if set(value)=={"warm","cold_first_pause_ms","cold_recovery_ms","rss_kib","database_bytes","configured_model_calls","external_effects"}:
-                # Round-trip only numeric measurements and allowlisted fixed keys.
-                def num(x):
-                    if type(x) not in (int,float) or x < 0:
-                        raise ValueError("Unexpected metric")
-                    return x
-                assert set(value["warm"]) == {"baseline","langgraph"}
-                result = {k:num(v) for k,v in value.items() if k!="warm"}
-                result["warm"]={}
-                for name,row in value["warm"].items():
-                    assert set(row)=={"ms","median_ms","range_ms"} and len(row["ms"])==3 and len(row["range_ms"])==2
-                    result["warm"][name]={"ms":[num(x) for x in row["ms"]],"median_ms":num(row["median_ms"]),"range_ms":[num(x) for x in row["range_ms"]]}
-                print(json.dumps(result,allow_nan=False),flush=True)
-                metrics=True
-    expected=1 if mode=='setup' else 4
-    return len(observed)==expected and (mode=='setup' or metrics)
+            if isinstance(value,dict) and "warm" in value:
+                if mode!="acceptance" or metrics is not None:
+                    invalid=True
+                    continue
+                try:
+                    metrics=validated_metrics(value)
+                except (ValueError,TypeError,KeyError,OverflowError):
+                    invalid=True
+    complete=not invalid and observed==expected and (mode=="setup" or metrics is not None)
+    if complete and metrics is not None:
+        print(json.dumps(metrics,allow_nan=False),flush=True)
+    return complete
 
 
 def main():
@@ -159,6 +202,7 @@ def main():
                 "--mount",f"type=bind,source={secret},target=/run/ao-admin,readonly",
                 "--env","POSTGRES_PASSWORD_FILE=/run/ao-admin","--env","POSTGRES_USER=lab_admin",
                 "--env","POSTGRES_DB=ao_lab","--env","POSTGRES_HOST_AUTH_METHOD=scram-sha-256",
+                "--env","POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 --auth-local=scram-sha-256",
                 PG,"sh","-c",START)
             pg_id=docker(env,"inspect","--format","{{.Id}}",pg_name).stdout.strip()
             assert len(pg_id)==64 and all(c in "0123456789abcdef" for c in pg_id)

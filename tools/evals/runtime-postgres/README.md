@@ -125,3 +125,22 @@ against LangGraph recovery. The diagnostic rework first reproduced 1 failed /
 1 passed pure output regression (fixed diagnostic absent; arbitrary text
 remains suppressed). Added exact allowlisted offline-install, entry and
 migration markers and fixed exception categories, no raw exceptions.
+
+Second attempt `75d59a51f545a55494190ae4cedbf056fcecf649`,
+[51883295825](https://github.com/FelipeAmalfi/agent-office/actions/runs/51883295825/job/160407485444):
+pure diagnostics tests, audit/download, offline install/check, entry isolation
+and imports passed. First setup connection returned operational failure before
+TLS-connected marker. No graph test. Hypothesis (not yet confirmed from the
+previous container): default initdb loopback authentication might precede
+the appended SCRAM rule when Python shares the PostgreSQL loopback namespace.
+Specify official `POSTGRES_INITDB_ARGS` host/local SCRAM and verify actual
+`pg_hba_file_rules` after strict TLS login; continue refusing any downgrade.
+Bounded localhost socket reachability, numeric libpq and fixed connection
+categories distinguish option/auth/CA/timeout failures without echoing
+connection strings or messages.
+
+Proof-verifier rework RED on previous candidate: 5 failures in 7 local tests
+(wrong-mode marker substitutions, duplicate marker and both nonzero configured
+call/effect fields accepted). Require exact unique phase marker sets, zero
+configured calls/effects, and consistent finite three-sample medians/ranges.
+Only output validated numeric metrics after a complete acceptance.
