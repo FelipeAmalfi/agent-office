@@ -77,6 +77,8 @@
   --ao-ui-font-caption:11px;
   --ao-ui-font-nav:10px;
   --ao-ui-font-section:22px;
+  --ao-ui-font-amount:28px;
+  --ao-ui-numeric:tabular-nums;
   --ao-ui-weight-normal:550;
   --ao-ui-weight-medium:650;
   --ao-ui-weight-strong:750;

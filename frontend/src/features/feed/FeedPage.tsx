@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import { EmptyState } from '../../components/EmptyState';
 import { resolveRuns, type RunsState, type RunTask, type RunView } from '../mission-control/runs';
-import { SessionNotice } from '../session/SessionNotice';
-import type { SessionState } from '../session/session';
+import { SessionNotice } from '../session';
+import type { SessionState } from '../session/model';
 
 const taskLabels: Record<RunTask, string> = { research: 'Pesquisa', analysis: 'Análise' };
 

@@ -20,3 +20,9 @@ export function Help({ className = '', ...props }: ComponentPropsWithRef<'p'>) {
 export function ErrorText({ className = '', ...props }: ComponentPropsWithRef<'p'>) {
   return <p {...props} className={`ao-ui-error ${className}`.trim()} />;
 }
+
+/** Stable native polite message: changing validation tone does not replace the live region. */
+type FieldMessageProps = ComponentPropsWithRef<'p'> & { readonly invalid: boolean };
+export function FieldMessage({ invalid, className = '', ...props }: FieldMessageProps) {
+  return <p {...props} className={`ao-ui-${invalid ? 'error' : 'help'} ${className}`.trim()} />;
+}

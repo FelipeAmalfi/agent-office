@@ -1,0 +1,6 @@
+.ao-ui .budget-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.45fr); gap:var(--ao-ui-space-4); align-items:start; }
+.ao-ui .budget-amount { margin:var(--ao-ui-space-3) 0; font-size:var(--ao-ui-font-amount); font-weight:var(--ao-ui-weight-strong); font-variant-numeric:var(--ao-ui-numeric); overflow-wrap:anywhere; }
+.ao-ui .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); gap:var(--ao-ui-space-3); margin-top:var(--ao-ui-space-4); }
+.ao-ui .budget-message { margin:var(--ao-ui-space-3) 0 0; }
+.ao-ui .budget-help { margin:var(--ao-ui-space-2) 0 0; }
+@media (max-width:1040px) { .ao-ui .budget-grid { grid-template-columns:minmax(0,1fr); } }

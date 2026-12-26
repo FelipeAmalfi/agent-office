@@ -14,7 +14,7 @@ import { Home } from '../features/home';
 import { MissionControlPage } from '../features/mission-control';
 import { RUNS_UNAVAILABLE, type RunsState } from '../features/mission-control/runs';
 import { SessionPage } from '../features/session';
-import { SESSION_UNAVAILABLE, type SessionState } from '../features/session/session';
+import { SESSION_UNAVAILABLE, type SessionState } from '../features/session/model';
 
 function PagePlaceholder({ page }: { readonly page: NavigationPage }) {
   return (

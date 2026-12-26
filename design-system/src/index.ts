@@ -5,7 +5,7 @@ export type { BadgeTone } from './primitives';
 export { Icon } from './Icon';
 export type { IconName, IconSize } from './Icon';
 export { BrandMark } from './BrandMark';
-export { Field, Label, Input, Select, Textarea, Help, ErrorText } from './fields';
+export { Field, Label, Input, Select, Textarea, Help, ErrorText, FieldMessage } from './fields';
 export { Feedback, EmptyState } from './feedback';
 export { Stack, Grid, Facts } from './layout';
 export type { Gap } from './layout';

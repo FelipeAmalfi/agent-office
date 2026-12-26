@@ -1,6 +1,6 @@
 import { EmptyState } from '../../components/EmptyState';
-import { SessionNotice } from '../session/SessionNotice';
-import type { SessionState } from '../session/session';
+import { SessionNotice } from '../session';
+import type { SessionState } from '../session/model';
 import { RunsPanel } from './RunsPanel';
 import { resolveRuns, type RunsState } from './runs';
 

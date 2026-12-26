@@ -132,3 +132,36 @@ describe('demo state key', () => {
     for (const value of [null, '', 'admin', 'toString', '__proto__']) expect(parseDemoKey(value)).toBe('unavailable');
   });
 });
+
+describe('AO027 Stage B visual contract', () => {
+  it('uses the Design System for session notices and authorized Space details', () => {
+    const view = renderAt('/sessao', { kind: 'authorization-denied' });
+    expect(screen.getByRole('region', { name: 'Acesso não autorizado' })).toHaveClass('ao-ui-panel');
+    view.unmount();
+    renderAt('/sessao', authorized);
+    expect(screen.getByRole('region', { name: authorized.space.displayName })).toHaveClass('ao-ui-panel');
+    expect(screen.getByRole('link', { name: 'Ver orçamento' })).toHaveClass('ao-ui-link');
+  });
+  it('uses native Design System controls for budget drafts', () => {
+    renderAt('/orcamento', authorized);
+    const input = screen.getByLabelText('Limite');
+    expect(input).toHaveClass('ao-ui-input');
+    expect(screen.getByLabelText('Moeda')).toHaveClass('ao-ui-select');
+    const message = document.getElementById('budget-draft-message');
+    fireEvent.change(input, { target: { value: '10.50' } });
+    expect(input).toBeInvalid();
+    expect(document.getElementById('budget-draft-message')).toBe(message);
+    expect(message).toHaveClass('ao-ui-error');
+  });
+  it('uses the native Design System scratch field and preserves clear focus', () => {
+    renderAt('/chat');
+    const input = screen.getByLabelText('Texto do rascunho');
+    expect(input).toHaveClass('ao-ui-textarea');
+    fireEvent.change(input, { target: { value: 'linha 1\nlinha 2' } });
+    const button = screen.getByRole('button', { name: 'Limpar rascunho' });
+    expect(button).toHaveClass('ao-ui-button');
+    fireEvent.click(button);
+    expect(input).toHaveValue('');
+    expect(input).toHaveFocus();
+  });
+});

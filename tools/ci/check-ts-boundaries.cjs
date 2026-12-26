@@ -18,11 +18,15 @@ function crosses(file, specifier) {
 // allowed targets are inspected too, which also rules out indirect dependencies.
 const INWARD_MODULES = [
   "domain/budget",
+  "domain/budget-format",
   "domain/data-record",
   "domain/space",
   "features/budget/money",
   "features/session/rejected-sessions",
   "features/session/session",
+  "features/session/model",
+  "features/session/port",
+  "features/session/application",
   "features/session/session-port",
   "features/session/space-reader",
   "features/session/space-session",
@@ -94,30 +98,46 @@ const MIGRATED_VISUAL = new Set([
   "frontend/src/features/home/Home.tsx",
   "frontend/src/features/connectivity/ConnectionStatus.tsx",
   "frontend/src/features/connectivity/ConnectionMonitor.tsx",
+  ...["session/SessionNotice","session/SessionPage","budget/BudgetPage","budget/BudgetPreferences","chat/ChatPage","chat/LocalScratch","chat/SpaceContextPanel"].map(name => "frontend/src/features/"+name+".tsx"),
 ]);
 const FEATURE_FACADES = new Map([
   ["home","Home"],["connectivity","ConnectionMonitor"],["budget","BudgetPage"],
   ["chat","ChatPage"],["feed","FeedPage"],["mission-control","MissionControlPage"],["session","SessionPage"],
 ].map(([feature,entry]) => ["frontend/src/features/"+feature+"/index.ts",entry]));
 const HEALTH_FACADE = "frontend/src/features/connectivity/port.ts";
+const SESSION_ROOT = "frontend/src/features/session/";
+const SESSION_PUBLIC = new Map([
+  ["index", [["./SessionPage", false, ["SessionPage"]], ["./SessionNotice", false, ["SessionNotice"]]]],
+  ["model", [["./session", true, ["SessionState","SpaceView","BlockedSessionKind"]], ["./session", false, ["SESSION_UNAVAILABLE"]]]],
+  ["port", [["./session-port", true, ["SessionPort","SpaceContext"]], ["./space-reader", true, ["SpaceReader","SpaceReadRequest","SpaceReadOutcome"]]]],
+  ["application", [["./space-session", false, ["createSpaceSession"]], ["./space-session", true, ["SpaceSession"]]]],
+].map(([name, exports]) => [SESSION_ROOT+name+".ts", exports]));
 function closedFacade(ts, ast, file) {
   const name = FEATURE_FACADES.get(file);
-  if (!name && file !== HEALTH_FACADE) return true;
-  if (ast.statements.length !== 1) return false;
-  const declaration = ast.statements[0];
-  if (!ts.isExportDeclaration(declaration) || !declaration.moduleSpecifier ||
-      !ts.isStringLiteral(declaration.moduleSpecifier) || !declaration.exportClause ||
-      !ts.isNamedExports(declaration.exportClause)) return false;
-  const elements = declaration.exportClause.elements;
-  const expected = name ? [name] : ["HealthReader","HealthOutcome"];
-  return declaration.moduleSpecifier.text === (name ? "./"+name : "./health-reader") &&
-    declaration.isTypeOnly === !name && elements.length === expected.length &&
-    elements.every(element => !element.propertyName && !element.isTypeOnly && expected.includes(element.name.text)) &&
-    new Set(elements.map(element=>element.name.text)).size === expected.length;
+  const expected = SESSION_PUBLIC.get(file) ?? (name ? [["./"+name,false,[name]]] :
+    file === HEALTH_FACADE ? [["./health-reader",true,["HealthReader","HealthOutcome"]]] : null);
+  if (!expected) return true;
+  if (ast.statements.length !== expected.length) return false;
+  const matched = new Set();
+  for (const declaration of ast.statements) {
+    if (!ts.isExportDeclaration(declaration) || !declaration.moduleSpecifier ||
+        !ts.isStringLiteral(declaration.moduleSpecifier) || !declaration.exportClause ||
+        !ts.isNamedExports(declaration.exportClause)) return false;
+    const elements = declaration.exportClause.elements;
+    const source = declaration.moduleSpecifier.text;
+    const i = expected.findIndex(([target,typeOnly,names]) => source === target &&
+      declaration.isTypeOnly === typeOnly && elements.length === names.length &&
+      elements.every(element => !element.propertyName && !element.isTypeOnly && names.includes(element.name.text)) &&
+      new Set(elements.map(element=>element.name.text)).size === names.length);
+    if (i < 0 || matched.has(i)) return false;
+    matched.add(i);
+  }
+  return true;
 }
 const MIGRATED_CSS = new Set([
   "frontend/src/app/shell.css", "frontend/src/features/home/home.css",
   "frontend/src/features/connectivity/connection.css",
+  ...["session/session","budget/budget","chat/chat"].map(name => "frontend/src/features/"+name+".css"),
 ]);
 function inspectMigratedCss(source) {
   const errors = [];
@@ -149,12 +169,20 @@ function inspectSource(ts, file, source) {
   }
   function inspectModule(node) {
     inspectLiteral(node);
+    if (file.startsWith("frontend/src/") && !file.startsWith(SESSION_ROOT) &&
+        !file.startsWith("frontend/src/test/") && !/\.(?:test|spec)\.[^.]+$/.test(file)
+        && node && ts.isStringLiteralLike(node)) {
+      const spec = node.text.replaceAll("\\", "/");
+      const target = spec.startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(file), spec)) : spec;
+      if (target.startsWith(SESSION_ROOT) &&
+          !SESSION_PUBLIC.has(target.endsWith(".ts") ? target : target+".ts")) errors.push("consumer bypasses public session facade");
+    }
     if (migrated && node && ts.isStringLiteralLike(node)) {
       const value = node.text.replaceAll("\\", "/");
       const target = value.startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(file), value)) : value;
       if (/frontend\/src\/components\/(?:Icon|EmptyState)(?:\.[a-z]+)?$/.test(target)) errors.push("migrated view imports legacy visual primitive");
       if (file === "frontend/src/app/App.tsx" && /^frontend\/src\/features\/[^/]+\/.+/.test(target)
-          && !/frontend\/src\/features\/(?:mission-control\/runs|session\/session)(?:\.ts)?$/.test(target)) errors.push("App must import feature screen facade");
+          && !/frontend\/src\/features\/(?:mission-control\/runs|session\/model)(?:\.ts)?$/.test(target)) errors.push("App must import feature screen facade");
     }
     if (file.startsWith("frontend/") && node && ts.isStringLiteralLike(node)) {
       const specifier = node.text.replaceAll("\\", "/");
@@ -261,7 +289,7 @@ function run(ts, root) {
     console.error("FAIL", `inward module missing: ${path.posix.basename(file)}`);
     count++;
   }
-  if (relevant.length) for (const file of [...MIGRATED_VISUAL, ...MIGRATED_CSS, ...FEATURE_FACADES.keys()]) if (!relevant.includes(file)) {
+  if (relevant.length) for (const file of [...MIGRATED_VISUAL, ...MIGRATED_CSS, ...FEATURE_FACADES.keys(), ...SESSION_PUBLIC.keys()]) if (!relevant.includes(file)) {
     console.error("FAIL", safePath(file), "registered migrated view or facade missing");
     count++;
   }

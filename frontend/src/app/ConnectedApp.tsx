@@ -1,8 +1,8 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { App } from './App';
 import { createHttpSpaceReader } from '../api/http-space-reader';
-import type { SessionPort } from '../features/session/session-port';
-import { createSpaceSession } from '../features/session/space-session';
+import type { SessionPort } from '../features/session/port';
+import { createSpaceSession } from '../features/session/application';
 
 interface ConnectedAppProps {
   readonly apiBaseUrl: string;
