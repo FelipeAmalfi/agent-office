@@ -8,8 +8,12 @@ from dataclasses import dataclass, field
 import jwt
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 
-from app.application.ports.authentication import InvalidCredential
-from app.domain.federated_identity import FederatedSubject, validate_identifier, validate_issuer
+from app.contexts.identity.application.ports.authentication import InvalidCredential
+from app.contexts.identity.domain.federated_identity import (
+    FederatedSubject,
+    validate_identifier,
+    validate_issuer,
+)
 
 MAX_TOKEN_LENGTH = 8192
 MAX_LIFETIME_SECONDS = 15 * 60

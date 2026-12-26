@@ -1,25 +1,9 @@
-"""Identity and membership values; the HTTP auth boundary is not wired."""
+"""Space membership values; access policy belongs to the scoped resource."""
 
 from dataclasses import dataclass, field
 from enum import StrEnum
 
 from app.shared.kernel.identifiers import PrincipalId, SpaceId
-
-
-@dataclass(frozen=True, slots=True)
-class Principal:
-    """Identity from a trusted authentication boundary (not yet wired to HTTP).
-
-    Constructing this value does not authenticate anyone. Future transports must
-    derive it from verified credentials, never from an actor ID supplied by callers.
-    """
-
-    id: PrincipalId = field(repr=False)
-
-    def __post_init__(self) -> None:
-        if type(self.id) is not PrincipalId:
-            raise ValueError("Invalid principal identity")
-        object.__setattr__(self, "id", PrincipalId(self.id.value))
 
 
 class MembershipRole(StrEnum):

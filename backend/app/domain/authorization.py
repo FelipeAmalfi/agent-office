@@ -1,6 +1,7 @@
 """Deny-by-default policy for reading exactly one Space."""
 
-from app.domain.identity import MembershipRole, MembershipStatus, Principal, SpaceMembership
+from app.contexts.identity.domain.principal import Principal
+from app.domain.membership import MembershipRole, MembershipStatus, SpaceMembership
 from app.shared.kernel.identifiers import SpaceId
 
 

@@ -25,16 +25,17 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
-from app.adapters.postgres_read import PostgresReadRepository
 from app.adapters.postgres_runs import PostgresRunUnitOfWork
+from app.adapters.postgres_space_read import PostgresSpaceReadRepository
 from app.application.durable_runs import DurableRunService
 from app.application.get_space import GetSpace, SpaceUnavailable
 from app.application.ports.runs import RunPermission
 from app.application.run_service import RunOperationFailed, RunService, RunUnavailable
 from app.config import Settings
+from app.contexts.identity.adapters.postgres_subject_binding import PostgresSubjectBindingRepository
+from app.contexts.identity.domain.federated_identity import FederatedSubject
+from app.contexts.identity.domain.principal import Principal
 from app.domain.budget import MAX_BUDGET_MINOR, BudgetPreference, Currency
-from app.domain.federated_identity import FederatedSubject
-from app.domain.identity import Principal
 from app.domain.run import (
     Evidence,
     EvidenceKind,
@@ -113,7 +114,7 @@ def migrate(connection: psycopg.Connection, direction: Literal["up", "down"]) ->
 @pytest.fixture
 def db(
     connections: tuple[psycopg.Connection, str],
-) -> Iterator[tuple[psycopg.Connection, PostgresReadRepository]]:
+) -> Iterator[tuple[psycopg.Connection, PostgresSpaceReadRepository]]:
     admin, conninfo = connections
     migrate(admin, "up")
     try:
@@ -137,7 +138,7 @@ def db(
             "(%s, %s, %s, true), (%s, %s, %s, true)",
             (ISSUER_A, SUBJECT, ALICE.value, ISSUER_B, SUBJECT, BOB.value),
         )
-        yield admin, PostgresReadRepository(conninfo)
+        yield admin, PostgresSpaceReadRepository(conninfo)
     finally:
         migrate(admin, "down")
         assert admin.execute("SELECT to_regnamespace('agent_office') IS NULL").fetchone() == (True,)
@@ -154,7 +155,9 @@ def test_migration_roundtrip(connections: tuple[psycopg.Connection, str]) -> Non
         assert admin.execute("SELECT to_regnamespace('agent_office') IS NULL").fetchone() == (True,)
 
 
-def test_scoped_snapshot_and_budget(db: tuple[psycopg.Connection, PostgresReadRepository]) -> None:
+def test_scoped_snapshot_and_budget(
+    db: tuple[psycopg.Connection, PostgresSpaceReadRepository],
+) -> None:
     _, repo = db
     assert GetSpace(repo).execute(Principal(ALICE), SPACE_A).budget == BudgetPreference(
         Currency.BRL, 0
@@ -169,7 +172,7 @@ def test_scoped_snapshot_and_budget(db: tuple[psycopg.Connection, PostgresReadRe
 
 
 def test_revocation_transaction_visibility(
-    db: tuple[psycopg.Connection, PostgresReadRepository],
+    db: tuple[psycopg.Connection, PostgresSpaceReadRepository],
 ) -> None:
     admin, repo = db
     with admin.transaction():
@@ -191,9 +194,10 @@ def test_revocation_transaction_visibility(
 
 
 def test_binding_exact_pair_and_revocation(
-    db: tuple[psycopg.Connection, PostgresReadRepository],
+    db: tuple[psycopg.Connection, PostgresSpaceReadRepository],
 ) -> None:
-    admin, repo = db
+    admin, space_repo = db
+    repo = PostgresSubjectBindingRepository(space_repo.conninfo)
     alice = repo.find_binding(FederatedSubject(ISSUER_A, SUBJECT))
     bob = repo.find_binding(FederatedSubject(ISSUER_B, SUBJECT))
     assert alice is not None and alice.principal_id == ALICE
@@ -262,7 +266,7 @@ def test_binding_exact_pair_and_revocation(
     ],
 )
 def test_schema_rejects_invalid_rows(
-    db: tuple[psycopg.Connection, PostgresReadRepository],
+    db: tuple[psycopg.Connection, PostgresSpaceReadRepository],
     statement: LiteralString,
     args: tuple[object, ...],
     error: type[psycopg.Error],
@@ -273,7 +277,7 @@ def test_schema_rejects_invalid_rows(
 
 
 def test_read_role_cannot_write_and_operational_failure_sanitized(
-    db: tuple[psycopg.Connection, PostgresReadRepository],
+    db: tuple[psycopg.Connection, PostgresSpaceReadRepository],
 ) -> None:
     admin, repo = db
     with psycopg.connect(repo.conninfo, autocommit=True) as reader:
@@ -333,7 +337,7 @@ def _jwt(key: rsa.RSAPrivateKey, **overrides: object) -> str:
 
 
 def test_real_uvicorn_tls_space_flow(
-    db: tuple[psycopg.Connection, PostgresReadRepository],
+    db: tuple[psycopg.Connection, PostgresSpaceReadRepository],
     tmp_path: Path,
 ) -> None:
     admin, _ = db
@@ -459,7 +463,7 @@ def test_real_uvicorn_tls_space_flow(
 @pytest.mark.anyio
 @pytest.mark.parametrize("case", ["wrong-ca", "wrong-host"])
 async def test_tls_validation_failure_is_generic(
-    db: tuple[psycopg.Connection, PostgresReadRepository],
+    db: tuple[psycopg.Connection, PostgresSpaceReadRepository],
     tmp_path: Path,
     case: str,
 ) -> None:
@@ -491,7 +495,7 @@ async def test_tls_validation_failure_is_generic(
 
 @pytest.mark.browser
 def test_real_browser_space_flow(
-    db: tuple[psycopg.Connection, PostgresReadRepository],
+    db: tuple[psycopg.Connection, PostgresSpaceReadRepository],
     tmp_path: Path,
 ) -> None:
     """Real browser, app factory, Uvicorn and TLS DB; no production identity provider."""
@@ -671,7 +675,7 @@ def run_schema(admin: psycopg.Connection) -> Generator[bool]:
 
 
 def test_run_storage_migration_exposes_durable_scoped_state(
-    db: tuple[psycopg.Connection, PostgresReadRepository],
+    db: tuple[psycopg.Connection, PostgresSpaceReadRepository],
 ) -> None:
     """Observe actual DB capabilities after the available migrations, not import/setup failure."""
     admin, _ = db
@@ -705,7 +709,7 @@ def db_tick(admin: psycopg.Connection) -> int:
 
 @pytest.fixture
 def run_db(
-    db: tuple[psycopg.Connection, PostgresReadRepository],
+    db: tuple[psycopg.Connection, PostgresSpaceReadRepository],
 ) -> Iterator[tuple[psycopg.Connection, str]]:
     admin, reader = db
     writer_secret = secrets.token_urlsafe(32)

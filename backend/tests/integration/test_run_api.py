@@ -6,9 +6,12 @@ from unittest.mock import Mock
 import httpx
 import pytest
 
-from app.application.authenticate import AuthenticationDenied, AuthenticationUnavailable
 from app.config import Settings
-from app.domain.identity import Principal
+from app.contexts.identity.application.authenticate import (
+    AuthenticationDenied,
+    AuthenticationUnavailable,
+)
+from app.contexts.identity.domain.principal import Principal
 from app.main import create_app
 from app.shared.kernel.identifiers import PrincipalId
 

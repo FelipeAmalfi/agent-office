@@ -30,6 +30,53 @@ _KERNEL = "app.shared.kernel.identifiers"
 _POSTGRES_CONFIG = "app.shared.infrastructure.postgres.config"
 _POSTGRES_READ = "app.shared.infrastructure.postgres.read_transaction"
 _PROTECTED_HTTP = "app.shared.http.protected"
+# Identity's public value and entrypoint are explicit, not package-level exports.
+_IDENTITY_PRINCIPAL = "app.contexts.identity.domain.principal"
+_IDENTITY_FEDERATION = "app.contexts.identity.domain.federated_identity"
+_IDENTITY_AUTHENTICATE = "app.contexts.identity.application.authenticate"
+_IDENTITY_PORTS = "app.contexts.identity.application.ports.authentication"
+_IDENTITY_JWT = "app.contexts.identity.adapters.jwt_verifier"
+_IDENTITY_BINDING = "app.contexts.identity.adapters.postgres_subject_binding"
+_CONTEXT_ROLES = {
+    "contexts/__init__.py": "context_namespace",
+    "contexts/identity/__init__.py": "context_namespace",
+    "contexts/identity/domain/__init__.py": "context_namespace",
+    "contexts/identity/domain/principal.py": "identity_domain",
+    "contexts/identity/domain/federated_identity.py": "identity_domain",
+    "contexts/identity/application/__init__.py": "context_namespace",
+    "contexts/identity/application/authenticate.py": "identity_application",
+    "contexts/identity/application/ports/__init__.py": "context_namespace",
+    "contexts/identity/application/ports/authentication.py": "identity_ports",
+    "contexts/identity/adapters/__init__.py": "context_namespace",
+    "contexts/identity/adapters/jwt_verifier.py": "identity_jwt_adapter",
+    "contexts/identity/adapters/postgres_subject_binding.py": "identity_binding_adapter",
+}
+_CONTEXT_EDGES = {
+    "domain": frozenset({_IDENTITY_PRINCIPAL}),
+    "application": frozenset({_IDENTITY_PRINCIPAL}),
+    "api": frozenset({_IDENTITY_AUTHENTICATE}),
+    "space_composition.py": frozenset({_IDENTITY_AUTHENTICATE, _IDENTITY_JWT, _IDENTITY_BINDING}),
+    "identity_domain": frozenset({_IDENTITY_PRINCIPAL, _IDENTITY_FEDERATION}),
+    "identity_application": frozenset({_IDENTITY_PRINCIPAL, _IDENTITY_FEDERATION, _IDENTITY_PORTS}),
+    "identity_ports": frozenset({_IDENTITY_FEDERATION}),
+    "identity_jwt_adapter": frozenset({_IDENTITY_FEDERATION, _IDENTITY_PORTS}),
+    "identity_binding_adapter": frozenset({_IDENTITY_FEDERATION, _IDENTITY_PORTS}),
+}
+
+# External consumers import named public symbols, not module objects or its internal imports.
+_CONTEXT_PUBLIC_SYMBOLS = {
+    "domain": {_IDENTITY_PRINCIPAL: frozenset({"Principal"})},
+    "application": {_IDENTITY_PRINCIPAL: frozenset({"Principal"})},
+    "api": {
+        _IDENTITY_AUTHENTICATE: frozenset({"AuthenticationDenied", "AuthenticationUnavailable"})
+    },
+    "space_composition.py": {
+        _IDENTITY_AUTHENTICATE: frozenset({"Authenticate"}),
+        _IDENTITY_JWT: frozenset({"RS256AccessTokenVerifier"}),
+        _IDENTITY_BINDING: frozenset({"PostgresSubjectBindingRepository"}),
+    },
+}
+
 _SHARED_EDGES = {
     "domain": frozenset({_KERNEL}),
     "application": frozenset({_KERNEL}),
@@ -37,6 +84,9 @@ _SHARED_EDGES = {
     "api": frozenset({_KERNEL, _PROTECTED_HTTP}),
     "space_composition.py": frozenset({_POSTGRES_CONFIG}),
     "shared_postgres_read": frozenset({_POSTGRES_CONFIG}),
+    "identity_domain": frozenset({_KERNEL}),
+    "identity_ports": frozenset({_KERNEL}),
+    "identity_binding_adapter": frozenset({_KERNEL, _POSTGRES_READ}),
 }
 
 _PACKAGE_EDGES = {
@@ -61,6 +111,7 @@ _EXTERNAL = {
     "api": _HTTP_LIBRARIES,
     "shared_http": _HTTP_LIBRARIES,
     "shared_postgres_read": frozenset({"psycopg"}),
+    "identity_jwt_adapter": frozenset({"cryptography", "jwt"}),
     "adapters": _ADAPTER_LIBRARIES,
     "main.py": _HTTP_LIBRARIES | _ADAPTER_LIBRARIES,
     "space_composition.py": _HTTP_LIBRARIES | _ADAPTER_LIBRARIES,
@@ -77,6 +128,8 @@ def _source_role(source: Path) -> str:
     parts = source.parts
     if source.as_posix() in _SHARED_ROLES:
         return _SHARED_ROLES[source.as_posix()]
+    if source.as_posix() in _CONTEXT_ROLES:
+        return _CONTEXT_ROLES[source.as_posix()]
     if len(parts) == 1 and parts[0] in _ROOT_MODULES:
         return parts[0]
     if len(parts) >= 2 and parts[0] in _LAYER_PACKAGES:
@@ -95,10 +148,12 @@ def _allowed(role: str, module: str) -> bool:
         return False  # bare app can hide attributes/imports without a boundary
     if parts[1] == "shared":
         return module in _SHARED_EDGES.get(role, ())
+    if parts[1] == "contexts":
+        return module in _CONTEXT_EDGES.get(role, ())
     return parts[1] in _PACKAGE_EDGES.get(role, ()) or module in _ROOT_EDGES.get(role, ())
 
 
-def _import_targets(tree: ast.AST, source: Path) -> list[tuple[int, str]]:
+def _import_targets(tree: ast.AST, source: Path, role: str) -> list[tuple[int, str]]:
     # Both a normal module and package __init__ resolve relative to containing package.
     package = ".".join(("app", *source.parent.parts))
     result: list[tuple[int, str]] = []
@@ -110,6 +165,8 @@ def _import_targets(tree: ast.AST, source: Path) -> list[tuple[int, str]]:
         ):
             _reject(source, "Dynamic import shortcut", node.lineno)
         if isinstance(node, ast.Import):
+            if any(alias.name in _CONTEXT_PUBLIC_SYMBOLS.get(role, {}) for alias in node.names):
+                _reject(source, "Import explicit context public symbol", node.lineno)
             result.extend((node.lineno, alias.name) for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
             if any(alias.name == "*" for alias in node.names):
@@ -120,6 +177,11 @@ def _import_targets(tree: ast.AST, source: Path) -> list[tuple[int, str]]:
                     module = resolve_name("." * node.level + module, package)
                 except ImportError:
                     _reject(source, "Invalid relative import", node.lineno)
+            public_symbols = _CONTEXT_PUBLIC_SYMBOLS.get(role, {}).get(module)
+            if public_symbols is not None and any(
+                alias.name not in public_symbols for alias in node.names
+            ):
+                _reject(source, "Forbidden context symbol import", node.lineno)
             if module == "app":
                 # 'from app import adapters as x' imports an explicit app namespace.
                 result.extend((node.lineno, f"app.{alias.name}") for alias in node.names)
@@ -138,7 +200,7 @@ def assert_layer(path: Path, root: Path) -> None:
         tree = ast.parse(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, SyntaxError):
         _reject(source, "Unreadable or invalid Python source")
-    for line, module in _import_targets(tree, source):
+    for line, module in _import_targets(tree, source, role):
         if not _allowed(role, module):
             _reject(source, f"Forbidden static dependency: {module[:100]}", line)
 
@@ -149,6 +211,7 @@ def assert_tree(root: Path) -> None:
     required = [root / name for name in _ROOT_MODULES]
     required.extend(root / layer / "__init__.py" for layer in _LAYER_PACKAGES)
     required.extend(root / shared for shared in _SHARED_ROLES)
+    required.extend(root / context for context in _CONTEXT_ROLES)
     for path in sorted(required):
         if path.is_symlink() or path.parent.is_symlink() or not path.is_file():
             _reject(path.relative_to(root), "Missing or unsafe required Python source")
@@ -261,7 +324,7 @@ def test_boundary_tree_checks_every_classified_module(tmp_path: Path) -> None:
         (package / "__init__.py").write_text("", encoding="utf-8")
     for name in ("__init__.py", "config.py", "main.py", "space_composition.py"):
         (tmp_path / name).write_text("", encoding="utf-8")
-    for path in _SHARED_ROLES:
+    for path in (*_SHARED_ROLES, *_CONTEXT_ROLES):
         shared = tmp_path / path
         shared.parent.mkdir(parents=True, exist_ok=True)
         shared.write_text("", encoding="utf-8")
@@ -373,6 +436,152 @@ def test_invalid_shared_foundation_edges(tmp_path: Path, source_path: str, state
 def test_dynamic_import_shortcuts_are_rejected(tmp_path: Path, statement: str) -> None:
     source = tmp_path / "domain" / "example.py"
     source.parent.mkdir()
+    source.write_text(statement, encoding="utf-8")
+    with pytest.raises(AssertionError):
+        assert_layer(source, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("source_path", "statement"),
+    [
+        ("contexts/__init__.py", '"""Contexts."""'),
+        (
+            "contexts/identity/domain/principal.py",
+            "from app.shared.kernel.identifiers import PrincipalId",
+        ),
+        (
+            "contexts/identity/application/authenticate.py",
+            "from ..domain.principal import Principal",
+        ),
+        (
+            "contexts/identity/application/ports/authentication.py",
+            "from app.contexts.identity.domain.federated_identity import FederatedSubject",
+        ),
+        (
+            "contexts/identity/adapters/jwt_verifier.py",
+            "import jwt\nfrom ..application.ports.authentication import InvalidCredential",
+        ),
+        (
+            "contexts/identity/adapters/postgres_subject_binding.py",
+            "from app.shared.infrastructure.postgres.read_transaction import fetch_read_only",
+        ),
+        ("domain/authorization.py", "from app.contexts.identity.domain.principal import Principal"),
+        (
+            "application/get_run_snapshot.py",
+            "from ..contexts.identity.domain.principal import Principal",
+        ),
+        (
+            "api/runs.py",
+            "from app.contexts.identity.application.authenticate import AuthenticationDenied",
+        ),
+        (
+            "space_composition.py",
+            "from app.contexts.identity.adapters.postgres_subject_binding "
+            "import PostgresSubjectBindingRepository",
+        ),
+    ],
+)
+def test_valid_identity_context_edges(tmp_path: Path, source_path: str, statement: str) -> None:
+    source = tmp_path / source_path
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text(statement, encoding="utf-8")
+    assert_layer(source, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("source_path", "statement"),
+    [
+        ("contexts/__init__.py", "from app.contexts.identity.domain.principal import Principal"),
+        ("contexts/identity/__init__.py", "from .application.authenticate import Authenticate"),
+        (
+            "contexts/identity/domain/principal.py",
+            "from app.domain.membership import SpaceMembership",
+        ),
+        (
+            "contexts/identity/domain/principal.py",
+            "from ..application.authenticate import Authenticate",
+        ),
+        ("contexts/identity/domain/federated_identity.py", "import jwt"),
+        (
+            "contexts/identity/application/authenticate.py",
+            "from ..adapters.jwt_verifier import RS256AccessTokenVerifier",
+        ),
+        (
+            "contexts/identity/application/authenticate.py",
+            "from app.application.get_space import GetSpace",
+        ),
+        ("contexts/identity/adapters/jwt_verifier.py", "from app.api.spaces import router"),
+        (
+            "contexts/identity/adapters/jwt_verifier.py",
+            "from .postgres_subject_binding import PostgresSubjectBindingRepository",
+        ),
+        (
+            "contexts/identity/adapters/postgres_subject_binding.py",
+            "from app.shared.http.protected import bearer_token",
+        ),
+        ("contexts/identity/adapters/postgres_subject_binding.py", "import jwt"),
+        ("contexts/identity/extra.py", "import os"),
+        (
+            "application/get_space.py",
+            "from app.contexts.identity.application.ports.authentication import SubjectBinding",
+        ),
+        (
+            "api/runs.py",
+            "from app.contexts.identity.domain.federated_identity import FederatedSubject",
+        ),
+        (
+            "adapters/postgres_runs.py",
+            "from app.contexts.identity.adapters.jwt_verifier import RS256AccessTokenVerifier",
+        ),
+        (
+            "domain/authorization.py",
+            "from app.contexts.identity.application.authenticate import Authenticate",
+        ),
+        ("api/spaces.py", "from app.contexts import identity"),
+        ("domain/authorization.py", "from ..contexts.identity.domain import principal"),
+        (
+            "application/get_space.py",
+            "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n"
+            "    from app.contexts.identity.adapters import jwt_verifier",
+        ),
+        (
+            "space_composition.py",
+            "from app.contexts.identity.application.ports.authentication import SubjectBinding",
+        ),
+    ],
+)
+def test_invalid_identity_context_edges(tmp_path: Path, source_path: str, statement: str) -> None:
+    source = tmp_path / source_path
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text(statement, encoding="utf-8")
+    with pytest.raises(AssertionError):
+        assert_layer(source, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("source_path", "statement"),
+    [
+        (
+            "api/spaces.py",
+            "from app.contexts.identity.application.authenticate import SubjectBinding",
+        ),
+        ("api/spaces.py", "import app.contexts.identity.application.authenticate as auth"),
+        (
+            "application/get_space.py",
+            "from app.contexts.identity.domain.principal import PrincipalId",
+        ),
+        ("domain/authorization.py", "import app.contexts.identity.domain.principal as model"),
+        (
+            "space_composition.py",
+            "from app.contexts.identity.adapters.postgres_subject_binding import FederatedSubject",
+        ),
+    ],
+)
+def test_context_import_cannot_bypass_public_symbols(
+    tmp_path: Path, source_path: str, statement: str
+) -> None:
+    source = tmp_path / source_path
+    source.parent.mkdir(parents=True, exist_ok=True)
     source.write_text(statement, encoding="utf-8")
     with pytest.raises(AssertionError):
         assert_layer(source, tmp_path)

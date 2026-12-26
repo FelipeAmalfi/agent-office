@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 
 from app.application.ports.run_snapshots import RunReadSnapshot, RunSnapshotReader
-from app.domain.identity import Principal
+from app.contexts.identity.domain.principal import Principal
 from app.domain.run import MAX_REVISION, RunId, RunScope, RunStatus, Workflow, bounded, copy_scope
 from app.shared.kernel.identifiers import SpaceId
 
