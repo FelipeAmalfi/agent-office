@@ -74,3 +74,12 @@ it('AO026 decorative status dot keeps the visible text as the sole status meanin
   expect(screen.getByText('API respondeu')).toBeVisible();
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
+
+it('AO028 list, tile facts, and subtle article preserve native semantics', async () => {
+  const { ItemList } = await import('./index');
+  render(<Panel as="article" appearance="subtle" aria-label="Resultado"><Facts layout="tiles" items={[{label:'Itens',value:0}]} /><ItemList aria-label="Lista"><li>Item</li></ItemList><ItemList ordered aria-label="Evidências"><li>Primeiro</li><li>Segundo</li></ItemList></Panel>);
+  expect(screen.getByRole('article',{name:'Resultado'})).toHaveClass('ao-ui-panel--subtle');
+  expect(screen.getByText('0').closest('dl')).toHaveClass('ao-ui-facts--tiles');
+  expect(screen.getByRole('list',{name:'Lista'}).tagName).toBe('UL');
+  expect(screen.getByRole('list',{name:'Evidências'}).tagName).toBe('OL');
+});

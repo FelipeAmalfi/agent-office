@@ -1,6 +1,6 @@
 import { Eyebrow, Facts, Panel, PanelHeader } from '@agent-office/design-system';
 import { Link } from 'react-router-dom';
-import { isTerminal, type RunsState } from '../mission-control/runs';
+import { isTerminal, type RunsState } from '../mission-control/model';
 
 function RunsSummary({ runs }: { readonly runs: RunsState }) {
   switch (runs.kind) {

@@ -16,7 +16,7 @@
   --ao-ui-font:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
   --ao-ui-font-body:15px; --ao-ui-font-small:13px; --ao-ui-font-title:18px;
   color:var(--ao-ui-on-background); background:var(--ao-ui-canvas);
-  font:var(--ao-ui-font-body)/1.5 var(--ao-ui-font); overflow-wrap:anywhere;
+  font:var(--ao-ui-font-body)/1.5 var(--ao-ui-font); font-synthesis:none; overflow-wrap:anywhere;
 }
 .ao-ui *, .ao-ui *::before, .ao-ui *::after { box-sizing:border-box; }
 .ao-ui .ao-ui-panel { background:var(--ao-ui-surface); color:var(--ao-ui-on-surface); border:1px solid var(--ao-ui-line); padding:var(--ao-ui-space-5); border-radius:var(--ao-ui-radius-panel); box-shadow:var(--ao-ui-shadow); min-width:0; }
@@ -103,3 +103,15 @@
   --ao-ui-line-nav:1.25; --ao-ui-line-caption:1.4; --ao-ui-line-heading:1.16;
   --ao-ui-tracking-caption:.12em; --ao-ui-tracking-section:-.04em; --ao-ui-tracking-heading:-.045em;
 }
+
+/* Reusable list, selection and secondary surface patterns. */
+.ao-ui .ao-ui-panel--subtle { background:var(--ao-ui-surface-variant); box-shadow:none; }
+.ao-ui .ao-ui-facts--tiles { grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr)); }
+.ao-ui .ao-ui-facts--tiles dd { font-size:var(--ao-ui-font-title); }
+.ao-ui .ao-ui-list { display:grid; gap:var(--ao-ui-space-2); list-style:none; padding:0; margin:0; min-width:0; }
+.ao-ui .ao-ui-list > li { min-width:0; }
+.ao-ui .ao-ui-list--ordered { list-style:decimal; padding-inline-start:var(--ao-ui-space-6); gap:var(--ao-ui-space-3); }
+.ao-ui .ao-ui-list--ordered p { margin:var(--ao-ui-space-1) 0 0; }
+.ao-ui .ao-ui-button--selection { width:100%; min-width:0; justify-content:space-between; flex-wrap:wrap; text-align:start; border-color:var(--ao-ui-control-line); background:var(--ao-ui-surface); color:var(--ao-ui-ink); }
+.ao-ui .ao-ui-button--selection:hover:enabled { background:var(--ao-ui-surface-variant); }
+.ao-ui .ao-ui-button--selection[aria-pressed="true"]:enabled { background:var(--ao-ui-primary-container); color:var(--ao-ui-on-primary-container); border-color:var(--ao-ui-focus); box-shadow:inset var(--ao-ui-nav-indicator) 0 0 var(--ao-ui-focus); }

@@ -1,0 +1,4 @@
+.ao-ui .run-summary { margin-bottom:var(--ao-ui-space-4); }
+.ao-ui .runs-grid { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:var(--ao-ui-space-4); align-items:start; }
+.ao-ui .run-facts { margin:var(--ao-ui-space-3) 0; }
+@media (max-width:1040px) { .ao-ui .runs-grid { grid-template-columns:minmax(0,1fr); } }

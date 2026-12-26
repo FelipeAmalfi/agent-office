@@ -1,9 +1,11 @@
 "use strict";
 const assert = require("node:assert/strict");
-const { inspectSource, inspectConfig, missingInwardModules, missingConnectivityModules, inspectMigratedCss } = require("./check-ts-boundaries.cjs");
+const { inspectSource, inspectConfig, missingInwardModules, missingConnectivityModules, inspectMigratedCss: inspectCss, readPublicTokens, inspectHtml } = require("./check-ts-boundaries.cjs");
 const ts = require(require("node:path").resolve(process.argv[2]));
+const tokenIndex = readPublicTokens(ts, require("node:path").resolve(__dirname,"../.."));
+const inspectMigratedCss = source=>inspectCss(source,tokenIndex);
 const file = "frontend/src/app.tsx";
-assert.equal(inspectSource(ts, file, 'import React from "react"; import "./feature";').length, 0);
+assert.equal(inspectSource(ts, file, 'import { useState } from "react"; import "./feature";').length, 0);
 assert.equal(inspectSource(ts, file, '// import x from "../../backend/app";\nconst label = "backend/api";').length, 0);
 assert.equal(inspectSource(ts, file, 'const p = new URL("https://example.com/backend/api");').length, 0);
 for (const source of [
@@ -17,7 +19,8 @@ for (const source of [
   'type X = import("../../backend/app").X;',
   'import x from "@backend/app";',
 ]) assert.ok(inspectSource(ts, file, source).length, "expected cross-boundary failure");
-assert.equal(inspectConfig(ts, "frontend/tsconfig.json", '{"compilerOptions":{"paths":{"@/*":["./src/*"]}}}').length, 0);
+assert.equal(inspectConfig(ts, "frontend/tsconfig.json", '{"compilerOptions":{"strict":true}}').length, 0);
+assert.ok(inspectConfig(ts, "frontend/tsconfig.json", '{"compilerOptions":{"paths":{"@/*":["./src/*"]}}}').length);
 assert.ok(inspectConfig(ts, "frontend/tsconfig.json", '{"references":[{"path":"../backend"}]}').length);
 assert.ok(inspectConfig(ts, "frontend/tsconfig.json", '{"compilerOptions":{"paths":{"@bad/*":["../backend/*"]}}}').length);
 // AO-206: the session and budget core reaches the outside only through its own ports.
@@ -45,16 +48,17 @@ for (const source of [
   'import { ConnectedApp } from "../../app/ConnectedApp";',
   'import { readSpace } from "/src/api/space";',
   'const base = import.meta.env.VITE_API_BASE_URL;',
-]) assert.equal(inspectSource(ts, core, source).length, 1, "expected session core failure: " + source);
+]) assert.ok(inspectSource(ts, core, source).length, "expected session core failure: " + source);
 for (const outside of ["features/session/SessionPage.tsx", "app/ConnectedApp.tsx", "features/session/space-session.test.tsx"]) {
-  assert.deepEqual(inspectSource(ts, "frontend/src/" + outside, 'import React from "react"; import { readSpace } from "../../api/space";'), []);
+  const toApi = outside.startsWith("app/") ? "../api/space" : "../../api/space";
+  assert.deepEqual(inspectSource(ts, "frontend/src/" + outside, 'import { useState } from "react"; import { readSpace } from "' + toApi + '";'), []);
 }
-assert.equal(missingInwardModules([core]).length, 12);
+assert.equal(missingInwardModules([core]).length, 14);
 assert.ok(missingInwardModules([core]).includes("frontend/src/domain/data-record.ts"));
 // Chains: every module the core may import is inspected too, so the link that leaves is always caught.
 const chain = {
   "features/session/space-session.ts": 'import type { SessionState } from "./session";',
-  "features/session/session.ts": 'import type { BudgetPreference } from "../budget/money";',
+  "features/session/session.ts": 'import type { BudgetPreference } from "../../domain/budget";',
   "features/budget/money.ts": 'export type { BudgetPreference } from "../../domain/budget";',
   "domain/budget.ts": 'import { ownData } from "./data-record"; export interface BudgetPreference { readonly limitMinor: number }',
   "domain/data-record.ts": 'export const ownData = Object.getOwnPropertyDescriptor;',
@@ -89,7 +93,7 @@ const connectivity = {
 for (const [name, source] of [
   ["port", 'export interface HealthReader { readonly read: (signal: AbortSignal) => Promise<unknown> }'],
   ["hook", 'import { useEffect, useState } from "react"; import type { HealthReader } from "./health-reader";'],
-  ["monitor", 'import { ConnectionStatus } from "../../components/ConnectionStatus"; import { useConnection } from "./useConnection";'],
+  ["monitor", 'import { ConnectionStatus } from "./ConnectionStatus"; import { useConnection } from "./useConnection";'],
   ["view", 'import { useId } from "react"; import { Icon } from "@agent-office/design-system"; import type { Connection } from "./useConnection";'],
   ["view", '// import { fetchHealth } from "../../api/health";\nconst label = "../../api/health";'],
 ]) assert.deepEqual(inspectSource(ts, connectivity[name], source), [], "expected allowed connectivity import: " + name + ": " + source);
@@ -115,9 +119,9 @@ for (const [name, source] of [
   ["hook", 'import { Link } from "react-router-dom";'],
   ["port", 'import type { HealthErrorKind } from "../../api/health";'],
   ["port", 'import type { ReactNode } from "react";'],
-]) assert.equal(inspectSource(ts, connectivity[name], source).length, 1, "expected connectivity failure: " + name + ": " + source);
+]) assert.ok(inspectSource(ts, connectivity[name], source).length, "expected connectivity failure: " + name + ": " + source);
 for (const outside of ["app/App.tsx", "components/EmptyState.tsx", "api/http-health-reader.ts", "features/connectivity/connection.test.tsx"]) {
-  assert.deepEqual(inspectSource(ts, "frontend/src/" + outside, 'import React from "react"; import { fetchHealth } from "../api/health";'), []);
+  assert.deepEqual(inspectSource(ts, "frontend/src/" + outside, 'import { useState } from "react"; import { fetchHealth } from "../api/health";'), []);
 }
 assert.deepEqual(missingConnectivityModules(Object.values(connectivity)), []);
 assert.deepEqual(missingConnectivityModules([connectivity.port, connectivity.facade, connectivity.hook, connectivity.monitor]), [connectivity.view]);
@@ -195,3 +199,131 @@ for (const source of [
   'const x = require("../features/session/" + suffix);',
 ]) assert.ok(inspectSource(ts,"frontend/src/app/ConnectedApp.tsx",source).length,"expected Stage B rooted/computed rejection "+source);
 assert.deepEqual(inspectSource(ts,"frontend/src/app/ConnectedApp.tsx",'import { createSpaceSession } from "/src/features/session/application";'),[]);
+
+// AO028: every new frontend source is subject to the final boundary.
+for (const [file, source] of [
+  ["frontend/src/features/future/Novel.tsx", 'export const X = () => <button/>;'],
+  ["frontend/src/features/future/Novel.tsx", 'export const X = (props) => <section {...props}/>;'],
+  ["frontend/src/features/feed/FeedPage.tsx", 'import { resolveRuns } from "../mission-control/runs";'],
+  ["frontend/src/features/feed/FeedPage.tsx", 'import { RunsState } from "/src/features/mission-control/runs.ts?raw";'],
+  ["frontend/src/features/chat/LocalScratch.tsx", 'import { FeedPage } from "../feed/FeedPage";'],
+  ["frontend/src/demo/DemoApp.tsx", 'import { Button } from "@agent-office/design-system/src/Button";'],
+]) assert.ok(inspectSource(ts,file,source).length,"expected AO028 final source rejection "+source);
+for (const css of ['.x { border-radius: 13px; }', '.x { --local:#fff; color:var(--local); }', '.x { fill:#fff; }', '.x { filter:blur(2px); }', '.x { background-image:linear-gradient(#fff,#eee); }', '@import url(https://example.invalid/legacy.css);']) {
+  assert.ok(inspectMigratedCss(css).length,'expected AO028 final CSS rejection '+css);
+}
+for (const source of [
+  'import * as model from "../mission-control/model";',
+  'import { Hidden } from "../mission-control/model";',
+  'import { RunsState } from "../mission-control/model";',
+  'const name = "../mission-control/runs"; const p = import(name);',
+  'const p = import.meta.glob("../mission-control/*");',
+  'import { resolveRuns } from "/@fs/private/frontend/src/features/mission-control/runs.ts";',
+  'import { resolveRuns } from "@/features/mission-control/runs";',
+  'export const X = () => <div className="panel"/>;',
+  'const X = React.createElement("button");',
+]) assert.ok(inspectSource(ts,"frontend/src/features/feed/FeedPage.tsx",source).length);
+assert.deepEqual(inspectSource(ts,"frontend/src/features/feed/FeedPage.tsx",
+  'import { resolveRuns, type RunsState } from "/src/features/mission-control/model";'),[]);
+assert.ok(inspectSource(ts,"frontend/src/features/mission-control/model.ts",'export * from "./runs";').length);
+assert.ok(inspectSource(ts,"frontend/src/features/mission-control/runs.ts",'import { Button } from "@agent-office/design-system";').length);
+assert.ok(inspectSource(ts,"frontend/src/features/session/session.ts",'import type { BudgetPreference } from "../budget/money";').length);
+assert.ok(inspectSource(ts,"frontend/src/features/connectivity/ConnectionStatus.tsx",'import { FeedPage } from "../feed/FeedPage";').length);
+assert.deepEqual(inspectMigratedCss("html:has(.demo-banner) { scroll-padding-top:160px; } .x { grid-template-columns:repeat(auto-fit,minmax(90px,1fr)); align-items:flex-end; text-align:right; }"),[]);
+console.log("AO028 final source/CSS/facade assertions passed (synthetic)");
+
+assert.ok(inspectSource(ts,"frontend/src/features/mission-control/runs.ts",'import { MAX_BUDGET_MINOR } from "../../domain/budget";').length);
+
+// Independent Guardian regression: custom-property digits must not escape the visual rule.
+for (const css of [
+  '.x { --ao-ui-space-2: 400px; padding:var(--ao-ui-space-2); }',
+  '.x { --local1: #fff; }',
+  '.x { --local_var: 2; }',
+  '.x { --ao-ui-2: ; }',
+]) assert.ok(inspectMigratedCss(css).length,'Guardian RED custom variable '+css);
+assert.ok(inspectSource(ts,"frontend/src/features/feed/FeedPage.tsx",'import { resolveRuns } from "officeAlias";').length);
+assert.ok(inspectConfig(ts,"frontend/tsconfig.json",'{"compilerOptions":{"paths":{"officeAlias":["./src/features/mission-control/runs"]}}}').length);
+assert.ok(inspectSource(ts,"frontend/vite.config.ts",'export default {resolve:{alias:{officeAlias:"/src/features/mission-control/runs"}}}').length);
+assert.ok(inspectSource(ts,"frontend/src/features/feed/FeedPage.tsx",'const load=import.meta["glob"]("../mission-control/*");').length);
+assert.ok(inspectSource(ts,"frontend/src/features/feed/FeedPage.tsx",'const load=require["resolve"]("../mission-control/runs");').length);
+assert.ok(inspectSource(ts,"frontend/src/features/feed/FeedPage.tsx",'import { createElement as ce } from "react";').length);
+assert.ok(inspectSource(ts,"frontend/src/features/feed/FeedPage.tsx",'import { demoReadyA } from "../../demo/run-fixtures";').length);
+assert.ok(inspectSource(ts,"frontend/src/features/mission-control/runs.ts",'fetch("https://example.invalid");').length);
+console.log("AO028 Guardian rework assertions passed (synthetic)");
+
+// Remaining independent Judge/QA fixtures, actual candidate bypasses recorded before this fix.
+const view="frontend/src/features/feed/FeedPage.tsx";
+for (const source of [
+  'import {createElement as h} from "react";export const X=()=>h("button",{style:{color:"red"}});',
+  'import {jsx as h} from "react/jsx-runtime";export const X=()=>h("button",{});',
+  'import React from "react";export const X=()=>React["createElement"]("button",{});',
+  'import * as R from "react";export const X=()=>R.createElement("button",{});',
+  'export const X=()=> <details><summary>Details</summary></details>;',
+  'export const X=()=> <><progress/><meter/></>;',
+  'export const X=()=> <section className={"panel"}/>;',
+  'export const X=()=> <div className={"pa"+"nel"}/>;',
+  'export const X=()=> <div className={unchecked}/>;',
+  'const asset=new URL("../../../../design-system/src/brand/app.svg",import.meta.url);',
+  'const asset=new URL("../mission-control/runs.ts",import.meta.url);',
+]) assert.ok(inspectSource(ts,view,source).length,"expected QA/Judge closure "+source);
+assert.ok(inspectMigratedCss('.x { color:var(--ao-ui-color-typo); }').length);
+assert.deepEqual(inspectMigratedCss('.x { color:var(--ao-ui-on-warning-container); padding:var(--ao-ui-space-2); }'),[]);
+assert.ok(inspectSource(ts,"frontend/src/app/App.tsx",'import { demoReadyA } from "../demo/run-fixtures";').length);
+assert.deepEqual(inspectSource(ts,"frontend/src/demo/DemoApp.tsx",'const url=new URL(window.location.href); import { App } from "../app/App";'),[]);
+for(const source of ['fetch("https://example.invalid");','localStorage.getItem("x");','document.title="foo";']) assert.ok(inspectSource(ts,"frontend/src/features/mission-control/runs.ts",source).length);
+assert.deepEqual(inspectSource(ts,"frontend/src/main.tsx",'const base=import.meta.env.VITE_API_BASE_URL;'),[]);
+const actualHtml=require("node:fs").readFileSync(require("node:path").resolve(__dirname,"../../frontend/index.html"),"utf8");
+assert.deepEqual(inspectHtml("frontend/index.html",actualHtml),[]);
+for(const injection of ['<button>raw</button>','<details><summary>raw</summary></details>','<script>window.x=1</script>','<div style="color:red">x</div>']) {
+  assert.ok(inspectHtml("frontend/index.html",actualHtml.replace('<div id="root"></div>','<div id="root"></div>'+injection)).length);
+}
+assert.ok(inspectHtml("frontend/index.html",actualHtml.replace('/src/main.tsx','/src/demo/main.tsx')).length);
+assert.ok(inspectHtml("frontend/public/rogue.html",actualHtml).length);
+console.log("AO028 independent review rework source, CSS and HTML assertions passed");
+
+const actualVite=require("node:fs").readFileSync(require("node:path").resolve(__dirname,"../../frontend/vite.config.ts"),"utf8");
+assert.deepEqual(inspectSource(ts,"frontend/vite.config.ts",actualVite),[]);
+assert.ok(inspectSource(ts,"frontend/vite.config.ts",actualVite.replace("plugins: [react()]","plugins: [react(), aliasPlugin()]")).length);
+assert.ok(inspectSource(ts,"frontend/vite.config.ts",actualVite.replace("plugins: [react()]",'plugins: [react()], ["resolve"]:{alias:{react:"./secret"}}')).length);
+assert.ok(inspectSource(ts,"frontend/src/app/App.tsx",'import { f } from "../__tests__/fixture";').length);
+console.log("AO028 reviewed Vite entry and test-source boundary assertions passed");
+
+assert.ok(inspectSource(ts,"frontend/src/app/App.tsx",'import { x } from "../../public/visual.js";').length);
+assert.ok(inspectConfig(ts,"frontend/tsconfig.json",'{"extends":"./external.json"}').length);
+
+// Guardian cycle 2: a source excluded from production AST must never be imported by production.
+for (const specifier of [
+  "./__tests__/RawView","./tests/RawView.tsx","/src/features/feed/__tests__/RawView.tsx",
+  "./fixtures/RawView","./harness/RawView","./__mocks__/RawView","./RawView.fixture","./RawView.harness.tsx",
+  "./__tests__","/src/features/feed/tests/RawView.tsx?raw",
+]) assert.ok(inspectSource(ts,view,'import {X} from "'+specifier+'";').length,"Guardian blocked excluded source "+specifier);
+
+for(const file of ["frontend/src/features/connectivity/ConnectionStatus.tsx","frontend/src/features/connectivity/ConnectionMonitor.tsx"]) {
+  assert.ok(inspectSource(ts,file,'import {createElement as h} from "react"; export const X=()=>h("button",{});').length);
+}
+for(const file of ["frontend/src/features/connectivity/ConnectionStatus.tsx","frontend/src/features/connectivity/ConnectionMonitor.tsx","frontend/src/features/session/space-session.ts","frontend/src/features/mission-control/runs.ts"]) {
+  for(const source of ['const load=require; load("../../api/space")','require["resolve"]("../../api/space")']) assert.ok(inspectSource(ts,file,source).length);
+}
+assert.ok(inspectSource(ts,view,'import x from "/src/../demo.html?raw";').length);
+for(const source of ['Math.random();','Math["random"]();']) assert.ok(inspectSource(ts,"frontend/src/features/mission-control/runs.ts",source).length);
+for(const css of [".item:focus-visible {outline:none;}",".item:focus-visible {outline:0;}",".item:focus-visible {outline-color:transparent;}",".item:focus-visible {outline-width:0;}"]) assert.ok(inspectMigratedCss(css).length);
+assert.deepEqual(inspectMigratedCss(".item:focus-visible {outline-color:var(--ao-ui-rail-focus);}"),[]);
+assert.deepEqual(inspectSource(ts,"frontend/src/demo/DemoApp.tsx",'import {demoSessions} from "./fixtures"; import {demoRunsFor} from "./run-fixtures";'),[]);
+console.log("AO028 second independent review source, purity and focus fixtures passed");
+
+// Guardian cycle 3: extensionless Vite imports must have exactly the file's source role.
+for (const stem of ["Raw-fixtures","feed-harness","demo-mock","Raw.fixture","Raw.test","Raw.spec","Raw.typecheck"]) {
+  for (const extension of ["",".ts",".tsx",".js",".jsx",".mts",".mjs"]) {
+    assert.ok(inspectSource(ts,view,'import {X} from "./'+stem+extension+'";').length,"same producer role "+stem+extension);
+    assert.ok(inspectSource(ts,view,'import {X} from "/src/features/feed/'+stem+extension+'";').length,"same rooted producer role "+stem+extension);
+    if(extension) assert.deepEqual(inspectSource(ts,"frontend/src/features/feed/"+stem+extension,'export const X=()=> React.createElement("button",{});'),[]);
+  }
+}
+
+assert.deepEqual(inspectSource(ts,"frontend/src/features/feed/Future.tsx",'import { X } from "./FutureView";'),[]);
+assert.deepEqual(inspectSource(ts,"frontend/src/features/feed/Future.tsx",'import { X } from "/src/features/feed/FutureView.tsx";'),[]);
+for (const name of ["fixtures","fixtures.ts","run-fixtures","run-fixtures.ts"]) {
+  assert.deepEqual(inspectSource(ts,"frontend/src/demo/DemoApp.tsx",'import { X } from "./'+name+'";'),[]);
+  assert.ok(inspectSource(ts,"frontend/src/app/App.tsx",'import { X } from "../demo/'+name+'";').length);
+}
+console.log("AO028 same source role with explicit/extensionless Vite imports passed");

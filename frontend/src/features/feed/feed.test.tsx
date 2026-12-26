@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../app/App';
 import { demoSessions } from '../../demo/fixtures';
 import { demoReadyA, demoReadyB } from '../../demo/run-fixtures';
-import { resolveRuns, type RunView, type RunsState } from '../mission-control/runs';
+import { resolveRuns, type RunView, type RunsState } from '../mission-control/model';
 import type { SessionState } from '../session/session';
 
-vi.mock('../mission-control/runs', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../mission-control/runs')>();
+vi.mock('../mission-control/model', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../mission-control/model')>();
   return { ...actual, resolveRuns: vi.fn(actual.resolveRuns) };
 });
 const spaceA = demoSessions.authorized.session;

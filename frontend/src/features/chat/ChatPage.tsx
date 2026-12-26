@@ -1,4 +1,4 @@
-import { resolveRuns, type RunsState } from '../mission-control/runs';
+import { resolveRuns, type RunsState } from '../mission-control/model';
 import { SessionNotice } from '../session';
 import type { SessionState } from '../session/model';
 import { LocalScratch } from './LocalScratch';

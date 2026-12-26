@@ -6,12 +6,12 @@ import { ConnectedApp } from '../../app/ConnectedApp';
 import { demoSessions } from '../../demo/fixtures';
 import { demoReadyA, demoReadyB } from '../../demo/run-fixtures';
 import { API, contextFor, fakePort, jsonResponse, SPACE_A, SPACE_B, spaceBody } from '../../test/space-fixtures';
-import { resolveRuns, type RunsState } from '../mission-control/runs';
+import { resolveRuns, type RunsState } from '../mission-control/model';
 import type { SessionState } from '../session/session';
 import { countCharacters } from './draft';
 
-vi.mock('../mission-control/runs', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../mission-control/runs')>();
+vi.mock('../mission-control/model', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../mission-control/model')>();
   return { ...actual, resolveRuns: vi.fn(actual.resolveRuns) };
 });
 

@@ -3,7 +3,7 @@ import type { Root } from 'react-dom/client';
 import { HashRouter } from 'react-router-dom';
 import { ConnectedApp } from '../../src/app/ConnectedApp';
 import type { SpaceContext } from '../../src/features/session/session-port';
-import '../../src/styles.css';
+import '../../src/document.css';
 
 /** Test-only page on the dev server, never a build input. The spec injects every value. */
 export interface SpaceHarness {
