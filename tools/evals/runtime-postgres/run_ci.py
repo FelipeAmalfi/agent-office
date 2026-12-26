@@ -95,6 +95,10 @@ DIAGNOSTICS={
 
 
 SETUP_MARKERS={"PASS isolated setup/migration owner and fixture roles"}
+SETUP_REQUIRED_STAGES={
+    "STAGE setup TLS connected","STAGE setup HBA SCRAM verified",
+    "STAGE setup checkpoint migration complete",
+}
 ACCEPTANCE_MARKERS={
     "PASS L1/L2/L4: scoped checkpoint, owned crash, new process, 2 attempts/1 logical effect",
     "PASS L3: before node checkpoint and lost response after durable completion",
@@ -132,16 +136,32 @@ def validated_metrics(value):
     return result
 
 
+def unique_object(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON key")
+        result[key]=value
+    return result
+
+
 def clean_output(output, mode):
     if mode not in {"setup","acceptance"}:
         return False
     expected=SETUP_MARKERS if mode=="setup" else ACCEPTANCE_MARKERS
     all_markers=SETUP_MARKERS|ACCEPTANCE_MARKERS
     observed=set()
+    setup_stages=set()
     metrics=None
     invalid=False
     for line in output.splitlines():
         if line in DIAGNOSTICS:
+            if line.startswith("STOP "):
+                invalid=True
+            if line in SETUP_REQUIRED_STAGES:
+                if mode!="setup" or line in setup_stages:
+                    invalid=True
+                setup_stages.add(line)
             print(line,flush=True)
         elif line.startswith("LIBPQ_VERSION "):
             value=line.removeprefix("LIBPQ_VERSION ")
@@ -153,20 +173,23 @@ def clean_output(output, mode):
                 continue
             observed.add(line)
             print(line,flush=True)
+        elif line.startswith(("PASS ","STOP ")):
+            # Unknown proof/stop claims invalidate the phase without printing raw text.
+            invalid=True
         elif line.startswith("{"):
-            try:
-                value=json.loads(line)
-            except ValueError:
+            if mode!="acceptance" or metrics is not None:
+                invalid=True
                 continue
-            if isinstance(value,dict) and "warm" in value:
-                if mode!="acceptance" or metrics is not None:
-                    invalid=True
-                    continue
-                try:
-                    metrics=validated_metrics(value)
-                except (ValueError,TypeError,KeyError,OverflowError):
-                    invalid=True
-    complete=not invalid and observed==expected and (mode=="setup" or metrics is not None)
+            try:
+                value=json.loads(line,object_pairs_hook=unique_object)
+                if not isinstance(value,dict):
+                    raise ValueError("Expected metrics object")
+                metrics=validated_metrics(value)
+            except (ValueError,TypeError,KeyError,OverflowError):
+                invalid=True
+    complete=(not invalid and observed==expected
+              and (mode!="setup" or setup_stages==SETUP_REQUIRED_STAGES)
+              and (mode=="setup" or metrics is not None))
     if complete and metrics is not None:
         print(json.dumps(metrics,allow_nan=False),flush=True)
     return complete

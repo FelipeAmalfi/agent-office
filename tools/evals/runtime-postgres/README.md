@@ -144,3 +144,27 @@ Proof-verifier rework RED on previous candidate: 5 failures in 7 local tests
 call/effect fields accepted). Require exact unique phase marker sets, zero
 configured calls/effects, and consistent finite three-sample medians/ranges.
 Only output validated numeric metrics after a complete acceptance.
+
+### Successful real attempt and final verifier rework
+
+Exact `941e175b890416ca9f56ed5fa11632d380e85b41`,
+[51883676274](https://github.com/FelipeAmalfi/agent-office/actions/runs/51883676274/job/160408747031):
+real lab passed after explicit initdb SCRAM. Logs verify libpq 170012,
+loopback isolation, TLS and HBA SCRAM, roles/migrations, every L1–L6
+acceptance marker, two physical synthesis attempts/one logical effect,
+and owned cleanup. Warm n=3 baseline median 2.159 ms (2.153–4.368);
+LangGraph median 17.107 ms (11.919–41.360); cold first pause 1220.467 ms,
+cold recovery 1144.064 ms; parent RSS 84176 KiB, combined DB 8263347 bytes;
+zero configured model calls/external effects. These describe one fixture,
+not production throughput or resource requirements.
+
+Independent final verification found proof-output integrity gaps. Test-first
+on that verified runtime head: 9 failing subcases across 12 pure tests
+(STOP retained despite completion, duplicated JSON keys overwritten,
+malformed/unknown proof records and missing setup TLS/HBA/migration stages
+accepted). Final rework rejects known and unknown STOP or PASS claims outside
+the expected sets, detects duplicate JSON keys at all nesting levels,
+rejects malformed metric objects, and requires explicit setup proof stages.
+No runtime, isolation, auth, dependency or benchmark change. Fresh exact
+candidate CI must pass; earlier success is historical, not a replacement
+for final verification.

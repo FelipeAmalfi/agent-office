@@ -8,6 +8,7 @@ from run_ci import clean_output
 
 
 SETUP="PASS isolated setup/migration owner and fixture roles"
+SETUP_STAGES=("STAGE setup TLS connected","STAGE setup HBA SCRAM verified","STAGE setup checkpoint migration complete")
 ACCEPTANCE=(
     "PASS L1/L2/L4: scoped checkpoint, owned crash, new process, 2 attempts/1 logical effect",
     "PASS L3: before node checkpoint and lost response after durable completion",
@@ -60,10 +61,40 @@ class RedactedStages(unittest.TestCase):
     def test_exact_acceptance_markers_and_zero_metrics_pass(self):
         self.assert_result("acceptance",[*ACCEPTANCE,metrics()],True)
 
+    def test_known_stop_invalidates_otherwise_complete_phase(self):
+        for mode,lines in [("setup",[*SETUP_STAGES,SETUP,"STOP entry: operational"]),("acceptance",[*ACCEPTANCE,metrics(),"STOP entry: assertion"])]:
+            with self.subTest(mode=mode):
+                self.assert_result(mode,lines,False)
+
+    def test_duplicate_metric_keys_cannot_overwrite_nonzero_or_bad_sample(self):
+        duplicate_count=metrics().replace('"configured_model_calls": 0','"configured_model_calls": 1, "configured_model_calls": 0')
+        duplicate_nested=metrics().replace('"median_ms": 2','"median_ms": 999, "median_ms": 2',1)
+        for label,value in [("count",duplicate_count),("nested",duplicate_nested)]:
+            with self.subTest(label=label):
+                self.assert_result("acceptance",[*ACCEPTANCE,value],False)
+
+    def test_malformed_metric_record_cannot_be_ignored_before_valid_metrics(self):
+        for label,value in [("invalid",'{"warm":'),("unexpected",'{"unexpected":1}')]:
+            with self.subTest(label=label):
+                self.assert_result("acceptance",[*ACCEPTANCE,value,metrics()],False)
+
+    def test_unknown_pass_invalidates_phase_without_echo(self):
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            complete=clean_output("\n".join([*ACCEPTANCE,metrics(),"PASS synthetic-sensitive-marker"]), "acceptance")
+        self.assertFalse(complete)
+        self.assertNotIn("synthetic-sensitive-marker",out.getvalue())
+
+    def test_setup_requires_explicit_tls_hba_and_migration_stage(self):
+        for missing,lines in [("all",[SETUP]),("hba",[SETUP_STAGES[0],SETUP_STAGES[2],SETUP])]:
+            with self.subTest(missing=missing):
+                self.assert_result("setup",lines,False)
+        self.assert_result("setup",[*SETUP_STAGES,SETUP],True)
+
     def test_setup_requires_actual_completion_marker(self):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertFalse(clean_output("PASS fake setup", "setup"))
-            self.assertTrue(clean_output("PASS isolated setup/migration owner and fixture roles", "setup"))
+            self.assertTrue(clean_output("\n".join([*SETUP_STAGES,SETUP]), "setup"))
 
 
 if __name__=="__main__":
