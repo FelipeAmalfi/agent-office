@@ -57,8 +57,12 @@ async def test_space_openapi_matches_canonical_and_only_actual_paths() -> None:
         base_url="http://testserver",
     ) as client:
         actual = (await client.get("/openapi.json")).json()
-    assert actual["info"]["version"] == spec["info"]["version"] == "0.2.0"
-    assert set(actual["paths"]) == {"/health", "/api/v1/spaces/{spaceId}"}
+    assert actual["info"]["version"] == spec["info"]["version"] == "0.3.0"
+    assert set(actual["paths"]) == {
+        "/health",
+        "/api/v1/spaces/{spaceId}",
+        "/api/v1/spaces/{spaceId}/runs/{runId}",
+    }
     live = actual["paths"]["/api/v1/spaces/{spaceId}"]["get"]
     assert live["operationId"] == operation["operationId"] == "getSpace"
     assert live["security"] == operation["security"] == [{"bearerAuth": []}]
@@ -86,3 +90,47 @@ async def test_space_openapi_matches_canonical_and_only_actual_paths() -> None:
         assert set(live_model["required"]) == set(canonical_model["required"])
         for prop, desc in canonical_model["properties"].items():
             assert all(live_model["properties"][prop][key] == value for key, value in desc.items())
+
+
+@pytest.mark.anyio
+async def test_run_openapi_matches_scoped_canonical_closed_projection() -> None:
+    spec = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
+    operation = spec["paths"]["/spaces/{spaceId}/runs/{runId}"]["get"]
+    assert "/runs/{runId}" not in spec["paths"]
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app(Settings(expose_docs=True), source={})),
+        base_url="http://testserver",
+    ) as client:
+        actual = (await client.get("/openapi.json")).json()
+    live = actual["paths"]["/api/v1/spaces/{spaceId}/runs/{runId}"]["get"]
+    assert live["operationId"] == operation["operationId"] == "getRun"
+    assert live["security"] == operation["security"] == [{"bearerAuth": []}]
+    assert live["parameters"] == operation["parameters"]
+    assert (
+        set(live["responses"]) == set(operation["responses"]) == {"200", "400", "401", "404", "503"}
+    )
+    for code, response in live["responses"].items():
+        assert response["headers"]["Cache-Control"] == spec["components"]["headers"]["NoStore"]
+        if code == "401":
+            assert (
+                response["headers"]["WWW-Authenticate"]
+                == operation["responses"][code]["headers"]["WWW-Authenticate"]
+            )
+        if code != "200":
+            assert (
+                response["content"]["application/problem+json"]["schema"]
+                == spec["components"]["schemas"]["RunProblem"]
+            )
+    projection = actual["components"]["schemas"]["RunSnapshotView"]
+    canonical = spec["components"]["schemas"]["RunSnapshotView"]
+    assert projection["additionalProperties"] is False
+    assert set(projection["required"]) == set(canonical["required"])
+    assert set(projection["properties"]) == {
+        "id",
+        "spaceId",
+        "status",
+        "workflowVersion",
+        "revision",
+    }
+    for name, schema in canonical["properties"].items():
+        assert all(projection["properties"][name][key] == value for key, value in schema.items())

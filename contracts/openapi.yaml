@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Agent Office API - planning proposal
-  version: 0.2.0
+  version: 0.3.0
   description: Draft contract only. Not deployed. All IDs and examples are synthetic.
 servers:
   - url: http://localhost:8000/api/v1
@@ -125,22 +125,77 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
-  /runs/{runId}:
-    parameters:
-      - $ref: '#/components/parameters/RunId'
+  /spaces/{spaceId}/runs/{runId}:
     get:
       operationId: getRun
+      summary: Read one Run through verified identity, active membership and explicit Run READ grant
+      description: Auth precedes scope and input validation. One scoped read-only snapshot; no lease, evidence, write, or timestamp.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: spaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
       responses:
         '200':
-          description: Authorized run snapshot
+          description: Authorized Run snapshot
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Run'
+                $ref: '#/components/schemas/RunSnapshotView'
+        '400':
+          description: Invalid request
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RunProblem'
         '401':
-          $ref: '#/components/responses/Unauthorized'
+          description: Authentication required
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            WWW-Authenticate:
+              required: true
+              schema:
+                type: string
+                const: Bearer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RunProblem'
         '404':
-          $ref: '#/components/responses/NotFound'
+          description: Run unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RunProblem'
+        '503':
+          description: Service unavailable
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RunProblem'
   /runs/{runId}/events:
     parameters:
       - $ref: '#/components/parameters/RunId'
@@ -387,6 +442,42 @@ components:
           minimum: 0
           maximum: 2147483647
     SpaceProblem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          const: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+          enum: [400, 401, 404, 503]
+        code:
+          type: string
+    RunSnapshotView:
+      type: object
+      additionalProperties: false
+      required: [id, spaceId, status, workflowVersion, revision]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        spaceId:
+          type: string
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        status:
+          type: string
+          enum: [queued, running, completed, failed, canceled]
+        workflowVersion:
+          type: string
+          const: synthetic-two-specialists@1
+        revision:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+    RunProblem:
       type: object
       additionalProperties: false
       required: [type, title, status, code]

@@ -7,10 +7,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 
 from app.api.health import router as health_router
+from app.api.runs import router as runs_router
 from app.api.spaces import NoSpaceCache
 from app.api.spaces import router as spaces_router
 from app.config import Settings
-from app.space_composition import load_space_services
+from app.space_composition import load_run_snapshot_service, load_space_services
 
 
 def create_app(
@@ -19,7 +20,7 @@ def create_app(
     config = settings if settings is not None else Settings.from_environment(source)
     app = FastAPI(
         title="Agent Office API",
-        version="0.2.0",
+        version="0.3.0",
         debug=False,
         redirect_slashes=False,
         docs_url="/docs" if config.expose_docs else None,
@@ -37,8 +38,10 @@ def create_app(
         )
     app.add_middleware(NoSpaceCache)
     app.state.space_services = load_space_services(source)
+    app.state.run_snapshot_service = load_run_snapshot_service(app.state.space_services, source)
     app.include_router(health_router)
     app.include_router(spaces_router)
+    app.include_router(runs_router)
 
     def openapi() -> dict:
         if app.openapi_schema is None:
