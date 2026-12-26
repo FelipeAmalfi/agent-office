@@ -4,11 +4,11 @@ Fundação executável independente (React + TypeScript + Vite). O primeiro slic
 
 ## Executar isoladamente
 
-Requer Node.js 24 (`.nvmrc` fixa a versão de desenvolvimento) e npm 11+. A partir de `frontend/`:
+Requer Node.js 24 (`.nvmrc` fixa a versão de desenvolvimento) e npm 11+. O workspace JS possui lock único na raiz ([ADR-0020](../docs/adr/0020-design-system-workspace.md)); a partir da raiz:
 
 ```sh
 npm ci --ignore-scripts --no-fund
-npm run dev
+npm run dev --workspace agent-office-frontend
 ```
 
 Abra `http://localhost:5173`. O roteador usa hash (`/#/agentes`, por exemplo), então o build estático pode recarregar uma rota sem reescrita de servidor. A interface funciona sem backend em **Modo local**, sem afirmar que existe conexão ou atividade real.
@@ -18,6 +18,8 @@ Para verificar o backend local, copie `.env.example` para `.env.local` e configu
 Não coloque segredos em `VITE_*`, pois o processo de build incorpora essas variáveis no JavaScript público. Nenhuma chamada direta a LLM, banco ou MCP é feita pelo navegador.
 
 ## Verificações
+
+A partir de frontend/, com o workspace já instalado na raiz. A [biblioteca visual](../design-system/README.md) é testada separadamente; ainda não foi aplicada às telas.
 
 ```sh
 npm run lint

@@ -68,12 +68,33 @@ function missingConnectivityModules(names) {
   return CONNECTIVITY_MODULES.filter(file => !names.includes(file));
 }
 
+// AO-020: a presentation-only dependency direction, not a runtime sandbox.
+const UI_ROOT = "design-system/src/";
+const UI_PACKAGE = "@agent-office/design-system";
+const UI_PUBLIC = new Set([UI_PACKAGE, ...["styles.css", "brand/app.svg", "brand/light.svg", "brand/dark.svg", "brand/lockup.svg"].map(x => UI_PACKAGE + "/" + x)]);
+const UI_NO_EFFECT_IDENTIFIERS = new Set(["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "localStorage", "sessionStorage", "indexedDB", "navigator", "document", "window", "globalThis", "eval", "Function", "process"]);
+function isUiProduction(file) {
+  return file.startsWith(UI_ROOT) &&
+    !/(?:^|\/)(?:tests?|__tests__|fixtures)(?:\/|$)|\.(?:test|spec|typecheck)\.[^.]+$/.test(file);
+}
+function outsideUi(ts, file, node) {
+  if (!node || !ts.isStringLiteralLike(node)) return true;
+  const value = node.text;
+  if (value === "react") return false;
+  if (!/^\.\.?\/[A-Za-z0-9_.\/-]+$/.test(value)) return true;
+  const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), value));
+  if (!target.startsWith(UI_ROOT)) return true;
+  const typed = /\.(?:ts|tsx|css)$/.test(target) ? target : target + ".ts";
+  return !isUiProduction(typed) || /\.(?:test|spec|typecheck)(?:\.|$)/.test(target);
+}
 function inspectSource(ts, file, source) {
   const errors = [];
   const isInward = INWARD_MODULES.includes(file);
   const isConnectivity = CONNECTIVITY_MODULES.includes(file);
+  const isUi = isUiProduction(file);
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   if (ast.parseDiagnostics.length) errors.push("TypeScript/JavaScript source syntax invalid");
+  if (isUi && (ast.referencedFiles.length || ast.typeReferenceDirectives.length || ast.libReferenceDirectives.length)) errors.push("UI module uses reference directive");
   function inspectLiteral(node) {
     if (node && ts.isStringLiteralLike(node) && crosses(file, node.text)) {
       errors.push("frontend directly imports or references backend resource");
@@ -81,6 +102,12 @@ function inspectSource(ts, file, source) {
   }
   function inspectModule(node) {
     inspectLiteral(node);
+    if (file.startsWith("frontend/") && node && ts.isStringLiteralLike(node)) {
+      const specifier = node.text.replaceAll("\\", "/");
+      const relative = specifier.startsWith(".") && path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier)).startsWith("design-system/");
+      if (relative || (specifier.startsWith(UI_PACKAGE + "/") && !UI_PUBLIC.has(specifier))) errors.push("consumer bypasses public design-system exports");
+    }
+    if (isUi && outsideUi(ts, file, node)) errors.push("UI module imports outside presentation layer");
     if (isInward && pointsOutward(ts, file, node)) {
       errors.push(`inward module imports outside the core: ${path.posix.basename(file)}`);
     }
@@ -89,10 +116,12 @@ function inspectSource(ts, file, source) {
     }
   }
   function visit(node) {
+    if (isUi && ts.isIdentifier(node) && UI_NO_EFFECT_IDENTIFIERS.has(node.text)) errors.push("UI module references forbidden effect/configuration identifier");
     if (ts.isImportDeclaration(node) || (ts.isExportDeclaration(node) && node.moduleSpecifier)) {
       inspectModule(node.moduleSpecifier);
     } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
       inspectModule(node.moduleReference.expression);
+      if (isUi) errors.push("UI module uses require import");
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
       inspectModule(node.argument.literal);
     } else if (ts.isCallExpression(node)) {
@@ -102,11 +131,13 @@ function inspectSource(ts, file, source) {
           (ts.isPropertyAccessExpression(e) && ts.isIdentifier(e.expression) &&
            e.expression.text === "require" && e.name.text === "resolve")) {
         inspectModule(node.arguments[0]);
+        if (isUi) errors.push("UI module uses dynamic module loading");
       }
     } else if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "URL") {
       inspectLiteral(node.arguments?.[0]);
-    } else if ((isInward || isConnectivity) && ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
-      errors.push(`${isInward ? "inward" : "connectivity"} module reads build configuration: ${path.posix.basename(file)}`);
+      if (isUi) errors.push("UI module uses asset URL construction");
+    } else if ((isInward || isConnectivity || isUi) && ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
+      errors.push(`${isInward ? "inward" : isConnectivity ? "connectivity" : "UI"} module reads build configuration: ${path.posix.basename(file)}`);
     }
     ts.forEachChild(node, visit);
   }
@@ -150,7 +181,7 @@ function safePath(file) {
 
 function run(ts, root) {
   const names = execFileSync("git", ["ls-files", "-z"], { cwd: root }).toString("utf8").split("\0");
-  const relevant = names.filter(file => file.startsWith("frontend/") &&
+  const relevant = names.filter(file => (file.startsWith("frontend/") || file.startsWith("design-system/")) &&
     (/\.(?:[cm]?js|jsx|ts|tsx|[cm]ts)$/.test(file) || /(?:^|\/)tsconfig(?:\.[^.]+)?\.json$/.test(file)));
   let count = 0;
   for (const file of relevant) {
@@ -177,7 +208,7 @@ function run(ts, root) {
     count++;
   }
   if (!relevant.length) console.log("Frontend AST: NOT APPLICABLE (no tracked JS/TS source or tsconfig)");
-  else console.log("Frontend AST inspected", relevant.length, "tracked files");
+  else console.log("Frontend/design-system AST inspected", relevant.length, "tracked files");
   return count ? 1 : 0;
 }
 

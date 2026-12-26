@@ -243,17 +243,38 @@ def python_boundary(path: str, source: str) -> list[tuple[str, str]]:
     return errors
 
 
+WORKSPACE_CHILDREN = {"frontend": "agent-office-frontend", "design-system": "@agent-office/design-system"}
+WORKSPACE_LINKS = {f"node_modules/{name}": path for path, name in WORKSPACE_CHILDREN.items()}
+NPM_FIELDS = ("name", "version", "dependencies", "devDependencies", "optionalDependencies", "peerDependencies")
+
+
+def workspace_manifest_valid(files: dict[str, str], names: set[str]) -> bool:
+    if not {"package.json", "package-lock.json", *(f"{p}/package.json" for p in WORKSPACE_CHILDREN)} <= names:
+        return False
+    if {"frontend/package-lock.json", "design-system/package-lock.json", "design-system/.npmrc"} & names:
+        return False
+    try:
+        root = load_json(files["package.json"])
+        return (set(root) == {"name", "version", "private", "workspaces"}
+                and root["name"] == "agent-office-workspace" and root["private"] is True
+                and isinstance(root["version"], str) and SEMVER.fullmatch(root["version"]) is not None
+                and root["workspaces"] == list(WORKSPACE_CHILDREN))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return False
+
+
 def architecture_errors(files: dict[str, str], paths: list[str]) -> list[tuple[str, str]]:
     errors = []
+    workspace = workspace_manifest_valid(files, set(paths))
     for path in paths:
         parts = path.split("/")
-        if len(parts) == 1 and parts[-1] in PY_MANIFESTS | JS_MANIFESTS:
+        if len(parts) == 1 and parts[-1] in PY_MANIFESTS | JS_MANIFESTS and not (workspace and path in {"package.json", "package-lock.json"}):
             errors.append((path, "application manifest/lock belongs to its application, not repository root"))
         if len(parts) >= 2:
             if parts[0] == "backend" and parts[-1] in JS_MANIFESTS:
                 errors.append((path, "JS manifest/lock inside backend"))
-            if parts[0] == "frontend" and parts[-1] in PY_MANIFESTS:
-                errors.append((path, "Python manifest/lock inside frontend"))
+            if parts[0] in {"frontend", "design-system"} and parts[-1] in PY_MANIFESTS:
+                errors.append((path, "Python manifest/lock inside JS workspace"))
         if path.startswith("backend/") and path.endswith(".py") and path in files:
             errors.extend(python_boundary(path, files[path]))
     return errors
@@ -414,13 +435,66 @@ def approved_url(value: Any, host: str, prefix: str = "/") -> bool:
         return False
 
 
+def workspace_dependency_errors(files: dict[str, str], names: set[str]) -> list[tuple[str, str]]:
+    lock = "package-lock.json"
+    errors = []
+    if not workspace_manifest_valid(files, names):
+        return [(lock, "workspace root or paired manifests are invalid")]
+    try:
+        root, data = load_json(files["package.json"]), load_json(files[lock])
+        packages = data["packages"]
+        recorded = packages[""]
+        if (data.get("lockfileVersion") != 3 or recorded.get("workspaces") != root["workspaces"]
+                or any(recorded.get(f) != root.get(f) for f in NPM_FIELDS)
+                or set(recorded) - {"name", "version", "workspaces", "private"}):
+            errors.append((lock, "workspace lock root mismatch"))
+        for path, name in WORKSPACE_CHILDREN.items():
+            child = load_json(files[f"{path}/package.json"])
+            entry = packages[path]
+            if (child.get("name") != name or child.get("private") is not True
+                    or not isinstance(child.get("version"), str) or not SEMVER.fullmatch(child["version"])
+                    or any(entry.get(f) != child.get(f) for f in NPM_FIELDS)
+                    or entry.get("link") or entry.get("resolved") or entry.get("integrity")
+                    or child.get("workspaces")):
+                errors.append((lock, "workspace child manifest/lock mismatch"))
+        frontend = load_json(files["frontend/package.json"])
+        design = load_json(files["design-system/package.json"])
+        if (frontend.get("devDependencies", {}).get(WORKSPACE_CHILDREN["design-system"]) != design["version"]
+                or design.get("peerDependencies") != {"react": frontend.get("dependencies", {}).get("react")}
+                or design.get("dependencies") or design.get("optionalDependencies")):
+            errors.append((lock, "workspace internal version or design-system peer/runtime dependency mismatch"))
+        for link, path in WORKSPACE_LINKS.items():
+            entry = packages.get(link)
+            if not isinstance(entry, dict) or set(entry) != {"resolved", "link"} or entry["link"] is not True or entry["resolved"] != path:
+                errors.append((lock, "missing or invalid exact internal workspace link"))
+        for name, pkg in packages.items():
+            if name in {"", *WORKSPACE_CHILDREN, *WORKSPACE_LINKS}:
+                continue
+            if not re.fullmatch(r"(?:node_modules/(?:@[A-Za-z0-9_.-]+/)?[A-Za-z0-9_.-]+)(?:/node_modules/(?:@[A-Za-z0-9_.-]+/)?[A-Za-z0-9_.-]+)*", name) or any(part in {".", ".."} for part in name.split("/")):
+                errors.append((lock, "unexpected workspace lock path"))
+            if pkg.get("link") or not approved_url(pkg.get("resolved"), "registry.npmjs.org"):
+                errors.append((lock, "npm dependency source is not approved registry"))
+            if not isinstance(pkg.get("version"), str) or not SEMVER.fullmatch(pkg["version"]):
+                errors.append((lock, "npm dependency lacks an exact version"))
+            if not re.fullmatch(r"sha(?:256|384|512)-[A-Za-z0-9+/]+={0,2}", pkg.get("integrity", "")):
+                errors.append((lock, "npm dependency lacks integrity pin"))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        errors.append((lock, "workspace manifest or lockfile could not be parsed safely"))
+    return errors
+
+
 def dependency_errors(files: dict[str, str], paths: list[str]) -> tuple[list[tuple[str, str]], list[str]]:
     errors, states = [], []
     names = set(paths)
+    workspace = bool({"package.json", "package-lock.json"} & names) or any(path.startswith("design-system/") for path in names)
     for app, manifest, lock in [
         ("backend", "backend/pyproject.toml", "backend/uv.lock"),
         ("frontend", "frontend/package.json", "frontend/package-lock.json"),
     ]:
+        if app == "frontend" and workspace:
+            errors.extend(workspace_dependency_errors(files, names))
+            states.append("frontend/design-system: workspace lock policy checked; OSV scan required")
+            continue
         if manifest not in names and lock not in names:
             states.append(f"{app}: NOT APPLICABLE (no application manifest or lockfile)")
             continue

@@ -7,7 +7,10 @@ backend/__pycache__/
 backend/.pytest_cache/
 backend/.ruff_cache/
 backend/.mypy_cache/
+node_modules/
 frontend/node_modules/
+design-system/node_modules/
+design-system/coverage/
 frontend/dist/
 frontend/coverage/
 frontend/playwright-report/
