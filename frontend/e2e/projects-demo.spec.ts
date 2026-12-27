@@ -22,6 +22,8 @@ test('AO039 local project catalogue selection, responsive theme and isolation', 
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url);
   await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+  await expect(page.getByText('Prévia local — projetos fictícios; sem acesso real.')).toBeVisible();
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie])).toEqual([0, 0, '']);
   const first = page.getByRole('button', { name: `Selecionar ${horizon} — projeto 1 de 2` });
   const second = page.getByRole('button', { name: `Selecionar ${farol} — projeto 2 de 2` });
   const detail = page.getByRole('region', { name: 'Detalhe do projeto fictício' });
@@ -42,15 +44,27 @@ test('AO039 local project catalogue selection, responsive theme and isolation', 
   const duplicate = page.getByRole('button', { name: `Selecionar ${horizon} — projeto 2 de 2` });
   await duplicate.click();
   await expect(duplicate).toHaveAttribute('aria-pressed', 'true');
+  await expect(detail.getByRole('list').getByText('Revisar glossário')).toBeVisible();
+  await expect(detail.getByRole('list').getByText('Rascunho')).toBeVisible();
+  await expect(detail.getByRole('list').getByText('02/02/2027')).toBeVisible();
+  await expect(detail.getByRole('list').getByText('Não informado')).toHaveCount(0);
+  await expect(detail.getByText('Classificar acervos fictícios por categoria.')).toBeVisible();
+  await expect(detail.getByText('Categorias ilustrativas de outro acervo.')).toBeVisible();
+  await expect(detail.getByText('Organizar os termos da biblioteca fictícia.')).toHaveCount(0);
+  await expect(detail.getByText('Glossário e classificação ilustrativos.')).toHaveCount(0);
+  await scenario.selectOption('no-milestones');
   await expect(detail.getByText('Nenhum marco informado')).toBeVisible();
-  await expect(detail.getByText('Revisar glossário')).toHaveCount(0);
+  await expect(detail.getByText('Não informado')).toBeVisible();
+  await expect(detail.getByRole('list')).toHaveCount(0);
   for (const [value, label] of [
     ['loading', 'Carregando prévia local'],
     ['empty', 'Nenhum projeto fictício'],
     ['unavailable', 'Prévia indisponível'],
   ]) {
     await scenario.selectOption(value);
-    await expect(page.getByText(label, { exact: true })).toBeVisible();
+    if (value === 'loading') await expect(page.getByRole('status')).toHaveText(label);
+    else if (value === 'unavailable') await expect(page.getByRole('alert')).toHaveText(label);
+    else await expect(page.getByRole('heading', { name: label })).toBeVisible();
     await expect(detail).toHaveCount(0);
     await expect(page.getByText(horizon, { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button')).toHaveCount(0);
@@ -63,13 +77,20 @@ test('AO039 local project catalogue selection, responsive theme and isolation', 
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      const catalogueBox = await page.getByRole('region', { name: 'Catálogo de projetos' }).boundingBox();
+      const detailBox = await detail.boundingBox();
+      if (!catalogueBox || !detailBox) throw new Error('Missing project panels');
+      if (width === 390) expect(detailBox.y).toBeGreaterThanOrEqual(catalogueBox.y + catalogueBox.height);
+      else expect(detailBox.x).toBeGreaterThanOrEqual(catalogueBox.x + catalogueBox.width);
     }
   }
   await second.click();
+  expect(page.url()).toBe(url);
   await page.reload();
   await expect(first).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.ao-ui')).toHaveAttribute('data-ao-theme', 'light');
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie])).toEqual([0, 0, '']);
+  expect(page.url()).toBe(url);
   expect(unexpected).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -81,6 +102,7 @@ test('AO039 production excludes invented project catalogue and keeps existing vi
   for (const asset of assets) expect(readFileSync('dist/assets/' + asset, 'utf8')).not.toContain(horizon);
   await page.goto('/?vista=projetos#/projetos');
   await expect(page.getByText(horizon)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Projetos em preparação' })).toBeVisible();
   await expect(page.getByRole('heading', { name: heading })).toHaveCount(0);
   for (const search of ['', '?vista=Projetos', '?vista=projetos&vista=projetos', '?vista=whiteboard&vista=projetos']) {
     await page.goto(origin + '/demo.html' + search + '#/projetos');
