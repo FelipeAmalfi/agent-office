@@ -1,0 +1,21 @@
+{
+  "scratchEyebrow": "SCRATCH",
+  "scratchBadge": "Will not be sent",
+  "scratchTitle": "Local scratch",
+  "scratchNoSpace": "This screen works without login or a Space.",
+  "scratchRetention": "Text is not sent or saved and does not create history. It is discarded when navigating to another Office screen or reloading.",
+  "scratchLabel": "Scratch text",
+  "count": "{count} of {limit} characters",
+  "countBlank": "Empty scratch. {count} of {limit} characters",
+  "scratchRefused": "Limit of 2.000 characters; change not applied. The previous scratch was retained.",
+  "scratchClear": "Clear scratch",
+  "contextEyebrow": "CONTEXT",
+  "contextTitle": "Space context",
+  "contextDescription": "The runs displayed already exist and are not linked to this scratch.",
+  "runsUnavailable": "Runs unavailable: there is no runs source for this Space.",
+  "runsEmpty": "No runs in this Space.",
+  "runsError": "Could not load the runs. This does not mean that the list is empty.",
+  "runsTotal": "Runs in the list",
+  "runsOpen": "Open",
+  "runsFinal": "In final state"
+}
