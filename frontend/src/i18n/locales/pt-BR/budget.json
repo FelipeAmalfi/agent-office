@@ -1,0 +1,19 @@
+{
+  "currentPreference": "PREFERÊNCIA ATUAL",
+  "spaceLimit": "Limite do Space",
+  "noSpending": "Nenhum gasto é permitido neste Space.",
+  "recordedPreference": "Preferência registrada. Não representa consumo nem cobrança.",
+  "draft": "RASCUNHO",
+  "unsaved": "Não será salvo",
+  "simulate": "Simular outro limite",
+  "currency": "Moeda",
+  "limit": "Limite",
+  "real": "Real (BRL)",
+  "dollar": "Dólar americano (USD)",
+  "zero": "Zero bloqueia qualquer gasto. Não significa sem limite.",
+  "draftLimit": "Limite do rascunho: {amount}.",
+  "empty": "Informe um valor. Use 0 para não permitir gastos.",
+  "invalidFormat": "Use apenas números, com vírgula para os centavos. Exemplo: 1.250,50.",
+  "maximum": "O valor máximo é {amount}.",
+  "help": "Trocar a moeda não converte o valor. A gravação ainda não está disponível: o rascunho é descartado ao sair desta tela."
+}

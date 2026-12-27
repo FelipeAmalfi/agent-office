@@ -1,0 +1,19 @@
+{
+  "currentPreference": "CURRENT PREFERENCE",
+  "spaceLimit": "Space limit",
+  "noSpending": "No spending is permitted in this Space.",
+  "recordedPreference": "Recorded preference. This does not represent usage or a charge.",
+  "draft": "DRAFT",
+  "unsaved": "Will not be saved",
+  "simulate": "Try another limit",
+  "currency": "Currency",
+  "limit": "Limit",
+  "real": "Brazilian real (BRL)",
+  "dollar": "US dollar (USD)",
+  "zero": "Zero blocks all spending. It does not mean unlimited.",
+  "draftLimit": "Draft limit: {amount}.",
+  "empty": "Enter an amount. Use 0 to disallow spending.",
+  "invalidFormat": "Use numbers only, with a comma for cents. Example: 1.250,50.",
+  "maximum": "The maximum amount is {amount}.",
+  "help": "Changing currency does not convert the amount. Saving is not available yet: the draft is discarded when leaving this page."
+}
