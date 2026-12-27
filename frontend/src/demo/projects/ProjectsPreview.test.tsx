@@ -121,7 +121,7 @@ const secondMilestone = secondProject.milestones[0];
 
 /** Malformed local test cases deliberately exercise the runtime check, not an external decoder. */
 function fixtureWith(project: ProjectExample, changes: Record<string, unknown>): ProjectExample {
-  return { ...project, ...changes } as unknown as ProjectExample;
+  return { ...project, ...changes };
 }
 
 function withoutNextMilestoneId(project: ProjectExample): ProjectExample {
