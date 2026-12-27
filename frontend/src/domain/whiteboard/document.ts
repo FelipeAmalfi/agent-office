@@ -69,3 +69,21 @@ export function compareWhiteboardContent(before: WhiteboardContent, after: White
   }
   return Object.freeze(changes.map(change => Object.freeze(change)));
 }
+
+export interface WhiteboardOutline {
+  readonly title: string;
+  readonly objective: { readonly kind: 'missing' } | { readonly kind: 'present'; readonly text: string };
+  readonly steps: readonly { readonly id: string; readonly title: string; readonly ordinal: number }[];
+  readonly question: { readonly kind: 'missing' } |
+    { readonly kind: 'present'; readonly id: string; readonly text: string; readonly stepId: string | null };
+}
+
+/** Documentary outline, not a parser, renderer or export. */
+export function projectWhiteboardOutline(_content: WhiteboardContent): WhiteboardOutline {
+  return Object.freeze({
+    title: '',
+    objective: Object.freeze({ kind: 'missing' }),
+    steps: Object.freeze([]),
+    question: Object.freeze({ kind: 'missing' }),
+  });
+}
