@@ -53,8 +53,18 @@ for (const outside of ["features/session/SessionPage.tsx", "app/ConnectedApp.tsx
   const toApi = outside.startsWith("app/") ? "../api/space" : "../../api/space";
   assert.deepEqual(inspectSource(ts, "frontend/src/" + outside, 'import { useState } from "react"; import { readSpace } from "' + toApi + '";'), []);
 }
-assert.equal(missingInwardModules([core]).length, 14);
+assert.equal(missingInwardModules([core]).length, 15);
 assert.ok(missingInwardModules([core]).includes("frontend/src/domain/data-record.ts"));
+const whiteboardCore = "frontend/src/domain/whiteboard/document.ts";
+assert.ok(missingInwardModules([core]).includes(whiteboardCore));
+assert.ok(!missingInwardModules([core, whiteboardCore]).includes(whiteboardCore));
+assert.deepEqual(inspectSource(ts, whiteboardCore, 'export const compareContent = (a, b) => a === b;'), []);
+for (const source of [
+  'import { readSpace } from "../../api/space";',
+  'import { atlas } from "../../demo/planning/planning-example";',
+  'import { useState } from "react";',
+  'export type { PlanningFixture } from "../../demo/planning/planning-example";',
+]) assert.ok(inspectSource(ts, whiteboardCore, source).some(error => error.includes("inward module imports outside the core")), "expected Whiteboard core boundary failure: " + source);
 // Chains: every module the core may import is inspected too, so the link that leaves is always caught.
 const chain = {
   "features/session/space-session.ts": 'import type { SessionState } from "./session";',
