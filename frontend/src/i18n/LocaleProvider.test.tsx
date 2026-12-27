@@ -12,7 +12,7 @@ import { useTranslation } from './locale-context';
 function Probe() {
   const t = useTranslation('home');
   const [count, setCount] = useState(0);
-  return <button type="button" onClick={() => setCount(count + 1)}>{t('priorities')}: {count}</button>;
+  return <button type="button" onClick={() => { setCount(count + 1); }}>{t('priorities')}: {count}</button>;
 }
 
 describe('AO054 locale presentation', () => {

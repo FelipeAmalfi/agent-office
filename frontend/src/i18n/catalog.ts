@@ -7,21 +7,28 @@ import enConnectivity from './locales/en-US/connectivity.json';
 
 export const DEFAULT_LOCALE = 'pt-BR';
 export type Locale = 'pt-BR' | 'en-US';
-export const catalogs = {
-  'pt-BR': { common: ptCommon, home: ptHome, connectivity: ptConnectivity },
-  'en-US': { common: enCommon, home: enHome, connectivity: enConnectivity },
-} as const;
+export const catalogs = Object.freeze({
+  'pt-BR': Object.freeze({ common: Object.freeze(ptCommon), home: Object.freeze(ptHome), connectivity: Object.freeze(ptConnectivity) }),
+  'en-US': Object.freeze({ common: Object.freeze(enCommon), home: Object.freeze(enHome), connectivity: Object.freeze(enConnectivity) }),
+});
 export type Namespace = keyof typeof catalogs['pt-BR'];
 export type MessageKey<N extends Namespace> = keyof typeof catalogs['pt-BR'][N] & string;
 
-export function normalizeLocale(_locale: unknown): Locale {
-  return DEFAULT_LOCALE;
+export function normalizeLocale(locale: unknown): Locale {
+  return locale === 'en-US' ? locale : DEFAULT_LOCALE;
 }
 
-export function resolveMessage(_primary: Readonly<Record<string, string>>, _fallback: Readonly<Record<string, string>>, _key: string): string {
-  return '—';
+function knownMessage(catalog: Readonly<Record<string, string>>, key: string): string | undefined {
+  if (!Object.hasOwn(catalog, key)) return undefined;
+  const value = catalog[key];
+  return typeof value === 'string' && value.trim().length > 0 ? value : undefined;
 }
 
-export function translate<N extends Namespace>(_locale: unknown, _namespace: N, _key: MessageKey<N>): string {
-  return '—';
+/** Resolve static presentation strings, with explicit fallback and no raw-key display. */
+export function resolveMessage(primary: Readonly<Record<string, string>>, fallback: Readonly<Record<string, string>>, key: string): string {
+  return knownMessage(primary, key) ?? knownMessage(fallback, key) ?? '—';
+}
+
+export function translate<N extends Namespace>(locale: unknown, namespace: N, key: MessageKey<N>): string {
+  return resolveMessage(catalogs[normalizeLocale(locale)][namespace], catalogs[DEFAULT_LOCALE][namespace], key);
 }
