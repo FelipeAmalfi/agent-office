@@ -4,6 +4,7 @@ import type { ThemeConfig } from '@agent-office/design-system';
 import { App } from '../app/App';
 import { KnowledgePreview } from './knowledge/KnowledgePreview';
 import { PlanningPreview } from './planning/PlanningPreview';
+import { ProjectsPreview } from './projects/ProjectsPreview';
 import './demo.css';
 import { demoSessions, parseDemoKey } from './fixtures';
 import { demoRunsFor, demoRunsLabels, parseDemoRunsKey } from './run-fixtures';
@@ -23,6 +24,7 @@ export function DemoApp({ theme = LIGHT_THEME }: { readonly theme?: ThemeConfig 
   const view = new URLSearchParams(window.location.search).getAll('vista');
   if (view.length === 1 && view[0] === 'whiteboard') return <PlanningPreview theme={theme} />;
   if (view.length === 1 && view[0] === 'conhecimento') return <KnowledgePreview theme={theme} />;
+  if (view.length === 1 && view[0] === 'projetos') return <ProjectsPreview theme={theme} />;
   return <ExistingDemo theme={theme} />;
 }
 
