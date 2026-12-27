@@ -1,0 +1,17 @@
+{
+  "localLabel": "Modo local",
+  "localDetail": "A URL da API não foi configurada.",
+  "checkingLabel": "Verificando API",
+  "checkingDetail": "Aguardando a resposta de saúde.",
+  "onlineLabel": "API respondeu",
+  "onlineDetail": "Liveness não comprova prontidão, autenticação ou disponibilidade dos recursos do escritório.",
+  "unavailableLabel": "API indisponível",
+  "unavailableDetail": "Não foi possível verificar a API. Confirme a URL e tente novamente.",
+  "timeoutLabel": "Tempo limite da API",
+  "timeoutDetail": "Não houve resposta dentro de cinco segundos.",
+  "responseLabel": "Resposta inválida",
+  "responseDetail": "A API respondeu fora do contrato de saúde esperado.",
+  "configurationLabel": "URL de API inválida",
+  "configurationDetail": "A URL configurada deve usar HTTP ou HTTPS, sem credenciais.",
+  "retryAccessible": "Tentar verificar API novamente"
+}
