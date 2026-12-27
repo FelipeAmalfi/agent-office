@@ -2,6 +2,9 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import { HashRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { DemoApp } from '../DemoApp';
+import { atlas } from './planning-example';
+import type { PlanningFixture } from './planning-example';
+import { projectMarkdownPreview } from './markdown-preview';
 
 function open(search: string) {
   window.history.replaceState(null, '', '/demo.html' + search + '#/whiteboard');
@@ -107,5 +110,88 @@ describe('AO044 deterministic local Markdown specification preview', () => {
     fireEvent.change(scenario, { target: { value: 'populated' } });
     expectMarkdown();
     expect(window.location.href).toBe(initialUrl);
+  });
+});
+
+
+describe('AO044 pure projection identity and absence rules', () => {
+  it('returns identical frozen lines for the same frozen fixture', () => {
+    expect(Object.isFrozen(atlas)).toBe(true);
+    expect(Object.isFrozen(atlas.steps)).toBe(true);
+    expect(atlas.steps.every(Object.isFrozen)).toBe(true);
+    expect(Object.isFrozen(atlas.openQuestion)).toBe(true);
+    const first = projectMarkdownPreview(atlas);
+    expect(first).toEqual({ kind: 'available', lines: expectedMarkdownLines });
+    expect(projectMarkdownPreview(atlas)).toEqual(first);
+    if (first.kind === 'available') expect(Object.isFrozen(first.lines)).toBe(true);
+  });
+
+  it('keeps explicit absence and duplicate labels without inventing identities', () => {
+    const fixture = {
+      ...atlas,
+      description: null,
+      openQuestion: null,
+      steps: [
+        { id: 'example-step-a', title: 'Mesmo título' },
+        { id: 'example-step-b', title: 'Mesmo título' },
+      ],
+    };
+    expect(projectMarkdownPreview(fixture)).toEqual({
+      kind: 'available',
+      lines: [
+        '# Projeto Atlas fictício', 'Fonte ilustrativa: atlas-example', 'Versão de origem: Revisão 3',
+        '## Objetivo', 'Não informado', '## Etapas',
+        '1. example-step-a — Mesmo título', '2. example-step-b — Mesmo título',
+        '## Pendências', 'Nenhuma pendência informada',
+      ],
+    });
+  });
+
+  it('rejects missing, empty or repeated identities, invalid version and broken references without partial result', () => {
+    const [{ id: stepId }] = atlas.steps;
+    const invalid: PlanningFixture[] = [
+      { ...atlas, id: '' },
+      { ...atlas, id: undefined } as unknown as PlanningFixture,
+      { ...atlas, id: 'atlas-example\n' },
+      { ...atlas, version: '' },
+      { ...atlas, version: 'Revisão 0' },
+      { ...atlas, version: 'Revisão 3\n' },
+      { ...atlas, version: 'Sem versão' },
+      { ...atlas, steps: [{ id: '', title: 'Etapa' }] },
+      { ...atlas, steps: [{ title: 'Etapa sem ID' }] } as unknown as PlanningFixture,
+      { ...atlas, steps: [...atlas.steps, { id: stepId, title: 'Outro título' }] },
+      { ...atlas, steps: [{ id: atlas.id, title: 'Colisão de identidade' }] },
+      { ...atlas, openQuestion: { id: '', text: 'Pergunta', stepId: null } },
+      { ...atlas, openQuestion: { id: stepId, text: 'Pergunta', stepId: null } },
+      { ...atlas, openQuestion: { id: 'question-example', text: 'Pergunta', stepId: 'unknown-step' } },
+    ];
+    for (const fixture of invalid) expect(projectMarkdownPreview(fixture)).toEqual({ kind: 'unavailable' });
+    expect(projectMarkdownPreview({ ...atlas, openQuestion: { id: 'question-example', text: 'Pergunta', stepId } }).kind).toBe('available');
+  });
+});
+
+describe('AO044 explicit empty steps and linked fictional question', () => {
+  it('labels an empty step sequence instead of presenting an unexplained gap', () => {
+    expect(projectMarkdownPreview({ ...atlas, steps: [], openQuestion: null })).toEqual({
+      kind: 'available',
+      lines: [
+        '# Projeto Atlas fictício', 'Fonte ilustrativa: atlas-example', 'Versão de origem: Revisão 3',
+        '## Objetivo',
+        'Planejamento de uma biblioteca de livros fictícia: organizar as ideias antes de detalhar o projeto.',
+        '## Etapas', 'Nenhuma etapa informada', '## Pendências', 'Nenhuma pendência informada',
+      ],
+    });
+  });
+
+  it('includes only the existing explicit step ID when a question has a valid reference', () => {
+    const stepId = atlas.steps[1].id;
+    const result = projectMarkdownPreview({
+      ...atlas,
+      openQuestion: { id: 'question-example', text: 'Pergunta fictícia', stepId },
+    });
+    expect(result).toEqual({
+      kind: 'available',
+      lines: [...expectedMarkdownLines.slice(0, -1), '- question-example — Pergunta fictícia (Etapa: atlas-step-requirements)'],
+    });
   });
 });

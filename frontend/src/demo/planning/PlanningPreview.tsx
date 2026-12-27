@@ -6,6 +6,7 @@ import {
 import type { ThemeConfig } from '@agent-office/design-system';
 import { atlas, parsePreviewState } from './planning-example';
 import type { PreviewState } from './planning-example';
+import { projectMarkdownPreview } from './markdown-preview';
 
 function PlanningContent({ state }: { readonly state: PreviewState }) {
   if (state === 'empty') {
@@ -14,33 +15,51 @@ function PlanningContent({ state }: { readonly state: PreviewState }) {
   if (state === 'unavailable') {
     return <Feedback kind="error">Prévia indisponível. Nenhum dado está sendo carregado.</Feedback>;
   }
+  const markdown = projectMarkdownPreview(atlas);
+  if (markdown.kind === 'unavailable') return <Feedback kind="error">Prévia indisponível. Nenhum dado está sendo carregado.</Feedback>;
   return (
-    <Grid>
-      <Panel aria-labelledby="planning-flow-title">
+    <Stack>
+      <Grid>
+        <Panel aria-labelledby="planning-flow-title">
+          <Stack>
+            <PanelHeader>
+              <h2 id="planning-flow-title" className="ao-ui-heading">Fluxo de planejamento</h2>
+              <Badge tone="neutral">Somente leitura</Badge>
+            </PanelHeader>
+            <ItemList ordered aria-label="Fluxo de planejamento">
+              {atlas.steps.map(step => <li key={step.id}><Panel as="div" appearance="subtle">{step.title}</Panel></li>)}
+            </ItemList>
+          </Stack>
+        </Panel>
+        <Stack>
+          <Panel aria-labelledby="planning-description-title">
+            <h2 id="planning-description-title" className="ao-ui-heading">Descrição</h2>
+            <Facts items={[{label: 'Versão de exemplo', value: atlas.version}, {label: 'Objetivo', value: atlas.description ?? 'Não informado'}]} />
+          </Panel>
+          <Panel aria-labelledby="planning-question-title">
+            <PanelHeader>
+              <h2 id="planning-question-title" className="ao-ui-heading">Pendências</h2>
+              <Badge tone="warn">Em aberto</Badge>
+            </PanelHeader>
+            <p>{atlas.openQuestion?.text ?? 'Nenhuma pendência informada'}</p>
+          </Panel>
+        </Stack>
+      </Grid>
+      <Panel aria-labelledby="planning-markdown-title">
         <Stack>
           <PanelHeader>
-            <h2 id="planning-flow-title" className="ao-ui-heading">Fluxo de planejamento</h2>
+            <h2 id="planning-markdown-title" className="ao-ui-heading">Prévia de especificação Markdown</h2>
             <Badge tone="neutral">Somente leitura</Badge>
           </PanelHeader>
-          <ItemList ordered aria-label="Fluxo de planejamento">
-            {atlas.steps.map(step => <li key={step}><Panel as="div" appearance="subtle">{step}</Panel></li>)}
-          </ItemList>
+          <p>Amostra fictícia, não aprovada, somente leitura.</p>
+          <Panel as="div" appearance="subtle">
+            <Stack gap="small">
+              {markdown.lines.map((line, index) => <p key={index}>{line}</p>)}
+            </Stack>
+          </Panel>
         </Stack>
       </Panel>
-      <Stack>
-        <Panel aria-labelledby="planning-description-title">
-          <h2 id="planning-description-title" className="ao-ui-heading">Descrição</h2>
-          <Facts items={[{label: 'Versão de exemplo', value: atlas.version}, {label: 'Objetivo', value: atlas.description}]} />
-        </Panel>
-        <Panel aria-labelledby="planning-question-title">
-          <PanelHeader>
-            <h2 id="planning-question-title" className="ao-ui-heading">Pendências</h2>
-            <Badge tone="warn">Em aberto</Badge>
-          </PanelHeader>
-          <p>{atlas.openQuestion}</p>
-        </Panel>
-      </Stack>
-    </Grid>
+    </Stack>
   );
 }
 

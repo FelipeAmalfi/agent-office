@@ -59,11 +59,26 @@ test('AO035 production build excludes the preview and retains existing Whiteboar
   const assets = readdirSync('dist/assets').filter(file => file.endsWith('.js'));
   expect(assets.length).toBeGreaterThan(0);
   for (const asset of assets) {
-    expect(readFileSync('dist/assets/' + asset, 'utf8')).not.toContain('Projeto Atlas fictício');
+    const contents = readFileSync('dist/assets/' + asset, 'utf8');
+    for (const marker of ['Projeto Atlas fictício', 'atlas-example', 'atlas-step-objective', 'atlas-question-categories', 'Prévia de especificação Markdown']) {
+      expect(contents).not.toContain(marker);
+    }
   }
   await page.goto('/?vista=whiteboard#/whiteboard');
   await expect(page.getByRole('heading', { name: 'Whiteboard em preparação' })).toBeVisible();
   await expect(page.getByText('Prévia local — dados fictícios; sem editar ou executar.')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Prévia de especificação Markdown' })).toHaveCount(0);
+  for (const [view, title] of [
+    ['conhecimento', 'Conhecimento · demonstração'],
+    ['projetos', 'Projetos · demonstração'],
+    ['agentes', 'Agentes · demonstração'],
+    ['aprovacoes', 'Aprovações · demonstração'],
+    ['configuracoes', 'Configurações · demonstração'],
+  ]) {
+    await page.goto(origin + '/demo.html?vista=' + view);
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Prévia de especificação Markdown' })).toHaveCount(0);
+  }
 });
 
 test('AO035 invalid or repeated demo query leaves the original viewer unchanged', async ({ page }) => {
