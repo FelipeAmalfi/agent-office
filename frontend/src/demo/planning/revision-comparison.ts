@@ -1,3 +1,5 @@
+import { compareWhiteboardContent } from '../../domain/whiteboard/document';
+import type { WhiteboardChange } from '../../domain/whiteboard/document';
 import type { PlanningFixture, PlanningQuestion, PlanningStep } from './planning-example';
 
 export type RevisionComparisonResult =
@@ -82,46 +84,34 @@ function parseSnapshot(raw: unknown): Snapshot | null {
   return { revision, fixture: { id, title, version, description, steps, openQuestion } };
 }
 
-function describeText(label: string, previous: string | null, next: string | null): string[] {
-  if (previous === next) return [];
-  return [
-    label + ' anterior: ' + (previous ?? 'Não informado'),
-    label + ' seguinte: ' + (next ?? 'Não informado'),
-  ];
-}
-
-function describeSteps(previous: readonly PlanningStep[], next: readonly PlanningStep[]): string[] {
-  const previousById = new Map(previous.map(step => [step.id, step.title]));
-  const nextById = new Map(next.map(step => [step.id, step.title]));
-  const removed = previous
-    .filter(step => !nextById.has(step.id))
-    .map(step => 'Etapa removida: ' + step.id + ' — ' + step.title);
-  const changed: string[] = [];
-  const added: string[] = [];
-  for (const step of next) {
-    const previousTitle = previousById.get(step.id);
-    if (previousTitle === undefined) added.push('Etapa adicionada: ' + step.id + ' — ' + step.title);
-    else if (previousTitle !== step.title) changed.push('Etapa alterada: ' + step.id + ' — ' + previousTitle + ' → ' + step.title);
-  }
-
-  const previousCommon = previous.filter(step => nextById.has(step.id)).map(step => step.id);
-  const nextCommon = next.filter(step => previousById.has(step.id)).map(step => step.id);
-  const reordered = previousCommon.some((id, index) => id !== nextCommon[index]);
-  const order = reordered ? [
-    'Ordem relativa anterior: ' + previousCommon.join(', '),
-    'Ordem relativa seguinte: ' + nextCommon.join(', '),
-  ] : [];
-  return [...removed, ...changed, ...added, ...order];
-}
-
 function formatQuestion(question: PlanningQuestion | null): string {
   if (question === null) return 'Não informada';
   return question.id + ' — ' + question.text + ' (Etapa: ' + (question.stepId ?? 'Não informada') + ')';
 }
 
-function describeQuestion(previous: PlanningQuestion | null, next: PlanningQuestion | null): string[] {
-  if (previous?.id === next?.id && previous?.text === next?.text && previous?.stepId === next?.stepId) return [];
-  return ['Pendência anterior: ' + formatQuestion(previous), 'Pendência seguinte: ' + formatQuestion(next)];
+function describeChange(change: WhiteboardChange): string[] {
+  switch (change.kind) {
+    case 'title':
+      return ['Título anterior: ' + change.before, 'Título seguinte: ' + change.after];
+    case 'description':
+      return [
+        'Objetivo anterior: ' + (change.before ?? 'Não informado'),
+        'Objetivo seguinte: ' + (change.after ?? 'Não informado'),
+      ];
+    case 'step-removed':
+      return ['Etapa removida: ' + change.id + ' — ' + change.title];
+    case 'step-changed':
+      return ['Etapa alterada: ' + change.id + ' — ' + change.before + ' → ' + change.after];
+    case 'step-added':
+      return ['Etapa adicionada: ' + change.id + ' — ' + change.title];
+    case 'steps-reordered':
+      return [
+        'Ordem relativa anterior: ' + change.before.join(', '),
+        'Ordem relativa seguinte: ' + change.after.join(', '),
+      ];
+    case 'question':
+      return ['Pendência anterior: ' + formatQuestion(change.before), 'Pendência seguinte: ' + formatQuestion(change.after)];
+  }
 }
 
 /** Documentary text only: no edits, operations, patches, authority or I/O. */
@@ -133,12 +123,7 @@ export function comparePlanningRevisions(previous: unknown, next: unknown): Revi
 
   const oldFixture = before.fixture;
   const newFixture = after.fixture;
-  const differences = [
-    ...describeText('Título', oldFixture.title, newFixture.title),
-    ...describeText('Objetivo', oldFixture.description, newFixture.description),
-    ...describeSteps(oldFixture.steps, newFixture.steps),
-    ...describeQuestion(oldFixture.openQuestion, newFixture.openQuestion),
-  ];
+  const differences = compareWhiteboardContent(oldFixture, newFixture).flatMap(describeChange);
   const lines = Object.freeze([
     'Fonte ilustrativa: ' + oldFixture.id,
     'Versão anterior: ' + oldFixture.version,

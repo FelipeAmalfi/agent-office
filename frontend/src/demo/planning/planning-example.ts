@@ -1,22 +1,12 @@
+import type { WhiteboardContent, WhiteboardQuestion, WhiteboardStep } from '../../domain/whiteboard/document';
+
+export type PlanningStep = WhiteboardStep;
+export type PlanningQuestion = WhiteboardQuestion;
+
 /** Read-only, invented planning example. Never used in product routes. */
-export interface PlanningStep {
+export interface PlanningFixture extends WhiteboardContent {
   readonly id: string;
-  readonly title: string;
-}
-
-export interface PlanningQuestion {
-  readonly id: string;
-  readonly text: string;
-  readonly stepId: string | null;
-}
-
-export interface PlanningFixture {
-  readonly id: string;
-  readonly title: string;
   readonly version: string;
-  readonly description: string | null;
-  readonly steps: readonly PlanningStep[];
-  readonly openQuestion: PlanningQuestion | null;
 }
 
 export const atlas: PlanningFixture = Object.freeze({

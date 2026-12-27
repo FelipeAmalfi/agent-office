@@ -21,6 +21,7 @@ const INWARD_MODULES = [
   "domain/budget-format",
   "domain/data-record",
   "domain/space",
+  "domain/whiteboard/document",
   "features/budget/money",
   "features/mission-control/runs",
   "features/mission-control/model",
