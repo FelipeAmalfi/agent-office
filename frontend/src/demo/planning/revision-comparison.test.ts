@@ -225,3 +225,41 @@ describe('AO045 validates both complete snapshots before comparison', () => {
     expect(comparePlanningRevisions(previous, current)).toEqual(unavailable);
   });
 });
+
+describe('AO045 closed Atlas scope regression and characterization', () => {
+  it('C12 rejects two consecutive snapshots of the same unfamiliar source', () => {
+    const previous = { ...atlas, id: 'other-example' };
+    const current = { ...atlasRevision4, id: 'other-example' };
+    expect(comparePlanningRevisions(previous, current)).toEqual(unavailable);
+  });
+
+  it('C13 reports a question text-only change without altering its identity or reference', () => {
+    expectLines(atlas, next({
+      openQuestion: {
+        id: 'atlas-question-categories',
+        text: 'Qual categoria fictícia será escolhida?',
+        stepId: null,
+      },
+    }), [
+      'Pendência anterior: atlas-question-categories — Quais categorias de livros serão incluídas no exemplo? (Etapa: Não informada)',
+      'Pendência seguinte: atlas-question-categories — Qual categoria fictícia será escolhida? (Etapa: Não informada)',
+    ]);
+  });
+
+  it('C14 rejects an accessor without running it and rejects an array hole', () => {
+    let reads = 0;
+    const withAccessor = {
+      ...atlas,
+      get title() {
+        reads++;
+        return atlas.title;
+      },
+    };
+    expect(comparePlanningRevisions(withAccessor, atlasRevision4)).toEqual(unavailable);
+    expect(reads).toBe(0);
+    const sparseSteps = atlas.steps.slice();
+    expect(Reflect.deleteProperty(sparseSteps, '1')).toBe(true);
+    expect(sparseSteps).toHaveLength(3);
+    expect(comparePlanningRevisions(atlas, next({ steps: sparseSteps }))).toEqual(unavailable);
+  });
+});
