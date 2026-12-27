@@ -342,6 +342,27 @@ class MutualTlsTest(unittest.TestCase):
         )
         self.assert_server_refused("w7_expired", expired, "certificate has expired")
 
+    def test_w7_client_requires_the_exact_server_workload(self) -> None:
+        # Trusted CA, valid dates and the right DNS name: only the URI check can refuse these.
+        cases: tuple[tuple[str, list[str]], ...] = (
+            ("w7_wrong_uri", [uri("identity")]),
+            ("w7_no_uri", []),
+            ("w7_two_uris", [uri("authority"), uri("identity")]),
+        )
+        for case, uris in cases:
+            with self.subTest(case=case):
+                material = self.ca.issue(self.root / case, "authority", SERVER, uris=uris)
+                with serving("authority", material) as server:
+                    result = verified_call("authority", server.port, self.gateway)
+                    self.observe(case, "client", result)
+                    self.assertEqual(
+                        result, {"outcome": "refused", "reason": "unexpected server workload"}
+                    )
+                    # The next event belongs to this second caller, which skips server checks:
+                    # the handshake works and the refusing client never sent a request.
+                    self.assertIn(b"200", hostile_call(server.port, self.gateway)[:16])
+                    self.assertEqual(server.event()["event"], "workload_admitted")
+
     def test_w8_older_protocol_and_plaintext_are_refused(self) -> None:
         self.assert_handshake_refused(
             "w8_tls12", self.gateway, "UNSUPPORTED_PROTOCOL", maximum=ssl.TLSVersion.TLSv1_2
@@ -370,21 +391,39 @@ class MutualTlsTest(unittest.TestCase):
             self.assertNotIn(b"synthetic-user", response)
             self.assertEqual(event, {"event": "user_proof_missing", "caller": uri("gateway")})
 
-    def test_w10_missing_material_never_listens(self) -> None:
-        for name in ("ca.pem", "cert.pem", "key.pem"):
-            with self.subTest(missing=name):
-                material = self.ca.issue(self.root / f"no-{name}", "authority", SERVER)
-                (material / name).unlink()
-                result = subprocess.run(
-                    command("serve", "authority", material),
+    def test_w10_missing_material_fails_before_binding(self) -> None:
+        """An occupied port tells both failures apart: reaching bind reports the port instead."""
+        with socket.create_server(("127.0.0.1", 0)) as occupied:
+            port = str(occupied.getsockname()[1])
+
+            def start(material: Path) -> subprocess.CompletedProcess[str]:
+                return subprocess.run(
+                    command("serve", "authority", material, "--port", port),
                     capture_output=True,
                     text=True,
                     timeout=10,
                     check=False,
                 )
-                self.observe(f"w10_missing_{name}", "server", {"exit": result.returncode})
-                self.assertNotEqual(result.returncode, 0)
-                self.assertEqual(result.stdout, "")
+
+            complete = start(self.authority)
+            self.assertNotEqual(complete.returncode, 0)
+            self.assertIn("Address already in use", complete.stderr)
+
+            for name in ("ca.pem", "cert.pem", "key.pem"):
+                with self.subTest(missing=name):
+                    material = self.ca.issue(self.root / f"no-{name}", "authority", SERVER)
+                    (material / name).unlink()
+                    result = start(material)
+                    failure = result.stderr.strip().splitlines()[-1]
+                    self.observe(
+                        f"w10_missing_{name}",
+                        "server",
+                        {"exit": result.returncode, "failure": failure},
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, "")
+                    self.assertTrue(failure.startswith("FileNotFoundError"), failure)
+                    self.assertNotIn("Address already in use", result.stderr)
 
 
 def tearDownModule() -> None:
