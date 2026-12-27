@@ -7,6 +7,7 @@ import { PlanningPreview } from './planning/PlanningPreview';
 import { ProjectsPreview } from './projects/ProjectsPreview';
 import { AgentsPreview } from './agents/AgentsPreview';
 import { ApprovalsPreview } from './approvals/ApprovalsPreview';
+import { SettingsPreview } from './settings/SettingsPreview';
 import './demo.css';
 import { demoSessions, parseDemoKey } from './fixtures';
 import { demoRunsFor, demoRunsLabels, parseDemoRunsKey } from './run-fixtures';
@@ -29,6 +30,7 @@ export function DemoApp({ theme = LIGHT_THEME }: { readonly theme?: ThemeConfig 
   if (view.length === 1 && view[0] === 'projetos') return <ProjectsPreview theme={theme} />;
   if (view.length === 1 && view[0] === 'agentes') return <AgentsPreview theme={theme} />;
   if (view.length === 1 && view[0] === 'aprovacoes') return <ApprovalsPreview theme={theme} />;
+  if (view.length === 1 && view[0] === 'configuracoes') return <SettingsPreview theme={theme} />;
   return <ExistingDemo theme={theme} />;
 }
 
