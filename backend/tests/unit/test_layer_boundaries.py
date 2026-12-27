@@ -67,7 +67,13 @@ _RUN_SNAPSHOT_PORT = "app.contexts.runs.application.ports.run_snapshots"
 _RUN_WRITE_ADAPTER = "app.contexts.runs.adapters.postgres_runs"
 _RUN_READ_ADAPTER = "app.contexts.runs.adapters.postgres_run_read"
 _RUN_ROUTER = "app.contexts.runs.api.runs"
+_PROJECT_DOMAIN = "app.contexts.projects.domain.project"
 _CONTEXT_ROLES = {
+    "contexts/projects/__init__.py": "context_namespace",
+    "contexts/projects/domain/__init__.py": "context_namespace",
+    "contexts/projects/application/__init__.py": "context_namespace",
+    "contexts/projects/domain/project.py": "projects_domain",
+    "contexts/projects/application/project_projection.py": "projects_projection",
     "contexts/__init__.py": "context_namespace",
     "contexts/runs/__init__.py": "context_namespace",
     "contexts/runs/domain/__init__.py": "context_namespace",
@@ -112,6 +118,7 @@ _CONTEXT_ROLES = {
     "contexts/spaces/api/spaces.py": "spaces_api",
 }
 _CONTEXT_EDGES = {
+    "projects_projection": frozenset({_PROJECT_DOMAIN}),
     "runs_service": frozenset({_RUN_DOMAIN, _RUN_PORT}),
     "runs_durable": frozenset({_RUN_DOMAIN, _RUN_PORT, _RUN_SERVICE}),
     "runs_once": frozenset({_RUN_DOMAIN, _RUN_SERVICE}),
@@ -187,6 +194,7 @@ _PUBLIC_SYMBOLS = {
 }
 
 _SHARED_EDGES = {
+    "projects_domain": frozenset({_KERNEL}),
     "runs_domain": frozenset({_KERNEL}),
     "runs_snapshot": frozenset({_KERNEL}),
     "runs_write_adapter": frozenset({_KERNEL, _POSTGRES_CONFIG}),
@@ -1086,3 +1094,70 @@ def test_residual_health_and_composition_boundary_rejects_unreviewed_imports(
     source.write_text(statement, encoding="utf-8")
     with pytest.raises(AssertionError):
         assert_layer(source, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "source_path,statement,allowed",
+    [
+        ("contexts/projects/domain/project.py", "from datetime import date", True),
+        (
+            "contexts/projects/domain/project.py",
+            "from app.shared.kernel.identifiers import _OpaqueId",
+            True,
+        ),
+        (
+            "contexts/projects/application/project_projection.py",
+            "from app.contexts.projects.domain.project import Project",
+            True,
+        ),
+        (
+            "contexts/projects/domain/project.py",
+            "from app.contexts.projects.application.project_projection import project_summary",
+            False,
+        ),
+        (
+            "contexts/projects/domain/project.py",
+            "from app.contexts.runs.domain.run import Run",
+            False,
+        ),
+        (
+            "contexts/projects/domain/project.py",
+            "from app.shared.infrastructure.postgres.config import PostgresConfig",
+            False,
+        ),
+        ("contexts/projects/domain/project.py", "import fastapi", False),
+        (
+            "contexts/projects/application/project_projection.py",
+            "from app.contexts.spaces.domain.space import Space",
+            False,
+        ),
+        (
+            "contexts/projects/application/project_projection.py",
+            "from app.shared.http.protected import router",
+            False,
+        ),
+        ("contexts/projects/application/project_projection.py", "import pydantic", False),
+        (
+            "contexts/projects/__init__.py",
+            "from app.contexts.projects.domain.project import Project",
+            False,
+        ),
+        (
+            "main.py",
+            "from app.contexts.projects.application.project_projection import project_detail",
+            False,
+        ),
+        ("contexts/projects/domain/unclassified.py", "pass", False),
+    ],
+)
+def test_projects_context_edges(
+    tmp_path: Path, source_path: str, statement: str, allowed: bool
+) -> None:
+    source = tmp_path / source_path
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text(statement, encoding="utf-8")
+    if allowed:
+        assert_layer(source, tmp_path)
+    else:
+        with pytest.raises(AssertionError):
+            assert_layer(source, tmp_path)
