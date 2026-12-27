@@ -33,6 +33,13 @@ export function projectMarkdownPreview(fixture: PlanningFixture): MarkdownPrevie
   if (question !== null && (!isID(question.id) || ids.has(question.id) || !isLine(question.text) ||
     (question.stepId !== null && !stepIds.has(question.stepId)))) return { kind: 'unavailable' };
 
+  const stepLines = fixture.steps.length === 0
+    ? ['Nenhuma etapa informada']
+    : fixture.steps.map((step, index) => String(index + 1) + '. ' + step.id + ' — ' + step.title);
+  const questionLine = question === null
+    ? 'Nenhuma pendência informada'
+    : '- ' + question.id + ' — ' + question.text + (question.stepId === null ? '' : ' (Etapa: ' + question.stepId + ')');
+
   return {
     kind: 'available',
     lines: Object.freeze([
@@ -42,9 +49,9 @@ export function projectMarkdownPreview(fixture: PlanningFixture): MarkdownPrevie
       '## Objetivo',
       fixture.description ?? 'Não informado',
       '## Etapas',
-      ...fixture.steps.map((step, index) => String(index + 1) + '. ' + step.id + ' — ' + step.title),
+      ...stepLines,
       '## Pendências',
-      question === null ? 'Nenhuma pendência informada' : '- ' + question.id + ' — ' + question.text,
+      questionLine,
     ]),
   };
 }

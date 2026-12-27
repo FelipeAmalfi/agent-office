@@ -195,3 +195,18 @@ describe('AO044 explicit empty steps and linked fictional question', () => {
     });
   });
 });
+
+describe('AO044 closed fixture text validation', () => {
+  it.each(['', '  \t', 'Linha\nOutra', 'Linha\rOutra', 'Linha\u2028Outra', 'Linha\u2029Outra'])(
+    'rejects blank or multiline title, objective, step title and question text (%j)',
+    value => {
+      const invalid: PlanningFixture[] = [
+        { ...atlas, title: value },
+        { ...atlas, description: value },
+        { ...atlas, steps: [{ id: 'step-example', title: value }] },
+        { ...atlas, openQuestion: { id: 'question-example', text: value, stepId: null } },
+      ];
+      for (const fixture of invalid) expect(projectMarkdownPreview(fixture)).toEqual({ kind: 'unavailable' });
+    },
+  );
+});
