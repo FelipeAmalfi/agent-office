@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Eyebrow, Label, Select, ThemeScope } from '@agent-office/design-system';
 import type { ThemeConfig } from '@agent-office/design-system';
-import { useTranslation } from '../../i18n/locale-context';
+import { useDemoTranslation } from '../i18n/useDemoTranslation';
 
 interface ScenarioOption {
   readonly value: string;
@@ -29,7 +29,7 @@ export function GalleryShell({
   scenarioControlName, scenario, scenarioOptions, onScenarioChange,
   banner, eyebrow, title, description, children,
 }: GalleryShellProps) {
-  const common = useTranslation('common');
+  const common = useDemoTranslation('demoCommon');
   return (
     <ThemeScope theme={selectedTheme}>
       <aside className="demo-banner" aria-label={common('demoMode')}>

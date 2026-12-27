@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { DARK_THEME, LIGHT_THEME } from '@agent-office/design-system';
 import { describe, expect, it, vi } from 'vitest';
-import { GalleryShell } from '../demo/shared/GalleryShell';
-import { KnowledgePreview } from '../demo/knowledge/KnowledgePreview';
-import { LocaleProvider } from './LocaleProvider';
+import { GalleryShell } from '../shared/GalleryShell';
+import { KnowledgePreview } from '../knowledge/KnowledgePreview';
+import { LocaleProvider } from '../../i18n/LocaleProvider';
 
 function knowledge(locale: 'pt-BR' | 'en-US' = 'pt-BR') {
   return <LocaleProvider locale={locale}><KnowledgePreview theme={LIGHT_THEME} /></LocaleProvider>;

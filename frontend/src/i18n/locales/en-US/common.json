@@ -6,10 +6,5 @@
   "runWorkflow": "Workflow",
   "taskResearch": "Research",
   "taskAnalysis": "Analysis",
-  "noRunsInSpace": "No runs in this Space",
-  "demoMode": "Demo mode",
-  "previewScenario": "Preview scenario",
-  "previewTheme": "Preview theme",
-  "lightTheme": "Light",
-  "darkTheme": "Dark"
+  "noRunsInSpace": "No runs in this Space"
 }

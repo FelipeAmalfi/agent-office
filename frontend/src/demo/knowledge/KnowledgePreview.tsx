@@ -4,12 +4,12 @@ import {
   Label, LIGHT_THEME, Panel, PanelHeader, Select, Stack, ThemeScope,
 } from '@agent-office/design-system';
 import type { ThemeConfig } from '@agent-office/design-system';
-import { useTranslation } from '../../i18n/locale-context';
+import { useDemoTranslation } from '../i18n/useDemoTranslation';
 import { aurora, parseKnowledgePreviewState } from './knowledge-example';
 import type { KnowledgePreviewState } from './knowledge-example';
 
 function KnowledgeContent({ state }: { readonly state: KnowledgePreviewState }) {
-  const t = useTranslation('knowledge');
+  const t = useDemoTranslation('knowledge');
   if (state === 'empty') {
     return <EmptyState title={t('emptyTitle')}>{t('emptyDetail')}</EmptyState>;
   }
@@ -57,8 +57,8 @@ function KnowledgeContent({ state }: { readonly state: KnowledgePreviewState }) 
 
 /** Developer-only static catalogue sample. No retrieval, persistence or authorization. */
 export function KnowledgePreview({ theme }: { readonly theme: ThemeConfig }) {
-  const common = useTranslation('common');
-  const t = useTranslation('knowledge');
+  const common = useDemoTranslation('demoCommon');
+  const t = useDemoTranslation('knowledge');
   const [selectedTheme, setSelectedTheme] = useState(theme);
   const [state, setState] = useState<KnowledgePreviewState>('populated');
 
