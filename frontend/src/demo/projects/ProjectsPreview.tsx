@@ -5,12 +5,11 @@ import {
 } from '@agent-office/design-system';
 import type { ThemeConfig } from '@agent-office/design-system';
 import { GalleryShell } from '../shared/GalleryShell';
-import { examplesFor, formatProjectDate, parseProjectsPreviewState, resolveProjectDetail } from './projects-example';
-import type { ProjectExample, ProjectsPreviewState } from './projects-example';
+import { examplesFor, parseProjectsPreviewState, projectCatalogue } from './projects-example';
+import type { ProjectExample, ProjectsPreviewState, ProjectView } from './projects-example';
 
-const notInformed = 'Não informado';
-
-export function ProjectDetail({ project }: { readonly project: ProjectExample }) {
+export function ProjectDetail({ view }: { readonly view: ProjectView }) {
+  const project = view.source;
   return (
     <Panel aria-labelledby="project-detail-title">
       <Stack>
@@ -22,22 +21,22 @@ export function ProjectDetail({ project }: { readonly project: ProjectExample })
         <Facts items={[
           { label: 'Resumo', value: project.summary },
           { label: 'Estado do projeto', value: project.status },
-          { label: 'Próximo marco', value: project.nextMilestone ?? notInformed },
+          { label: 'Próximo marco', value: view.nextMilestoneLabel },
           { label: 'Objetivo', value: project.objective },
           { label: 'Escopo', value: project.scope },
         ]} />
         <h3 className="ao-ui-heading">Marcos do projeto</h3>
-        {project.milestones.length === 0 ? (
+        {view.milestones.length === 0 ? (
           <p>Nenhum marco informado</p>
         ) : (
           <ItemList>
-            {project.milestones.map(milestone => <li key={milestone.id}>
+            {view.milestones.map(milestone => <li key={milestone.id}>
               <Panel as="div" appearance="subtle">
                 <Stack gap="small">
                   <p><strong>{milestone.title}</strong></p>
                   <Facts items={[
                     { label: 'Estado do marco', value: milestone.status },
-                    { label: 'Data ilustrativa', value: formatProjectDate(milestone.date) },
+                    { label: 'Data ilustrativa', value: milestone.dateLabel },
                   ]} />
                 </Stack>
               </Panel>
@@ -54,8 +53,9 @@ export function ProjectContent({ examples, selectedId, onSelect }: {
   readonly selectedId: string | null;
   readonly onSelect: (id: string) => void;
 }) {
-  const selected = resolveProjectDetail(examples, selectedId);
-  if (!selected) return <Feedback kind="error">Prévia indisponível</Feedback>;
+  const catalogue = projectCatalogue(examples);
+  const selected = catalogue?.find(view => view.source.id === selectedId);
+  if (!catalogue || !selected) return <Feedback kind="error">Prévia indisponível</Feedback>;
   return (
     <Grid>
       <Panel aria-labelledby="project-catalog-title">
@@ -64,29 +64,30 @@ export function ProjectContent({ examples, selectedId, onSelect }: {
             <h2 id="project-catalog-title" className="ao-ui-heading">Catálogo de projetos</h2>
             <Badge tone="neutral">Amostra</Badge>
           </PanelHeader>
-          {examples.map((project, index) => (
-            <Panel key={project.id} as="div" appearance="subtle">
+          {catalogue.map((view, index) => {
+            const project = view.source;
+            return <Panel key={project.id} as="div" appearance="subtle">
               <Stack gap="small">
                 <Button
                   variant="selection"
-                  aria-label={`Selecionar ${project.title} — projeto ${String(index + 1)} de ${String(examples.length)}`}
-                  aria-pressed={project.id === selected.id}
+                  aria-label={`Selecionar ${project.title} — projeto ${String(index + 1)} de ${String(catalogue.length)}`}
+                  aria-pressed={project.id === selected.source.id}
                   onClick={() => { onSelect(project.id); }}
                 >
                   <span>{project.title}</span>
-                  <span>{project.id === selected.id ? 'Selecionado' : 'Selecionar'}</span>
+                  <span>{project.id === selected.source.id ? 'Selecionado' : 'Selecionar'}</span>
                 </Button>
                 <p>{project.summary}</p>
                 <Facts items={[
                   { label: 'Estado do projeto', value: <Badge tone="neutral">{project.status}</Badge> },
-                  { label: 'Próximo marco', value: project.nextMilestone ?? notInformed },
+                  { label: 'Próximo marco', value: view.nextMilestoneLabel },
                 ]} />
               </Stack>
-            </Panel>
-          ))}
+            </Panel>;
+          })}
         </Stack>
       </Panel>
-      <ProjectDetail project={selected} />
+      <ProjectDetail view={selected} />
     </Grid>
   );
 }
