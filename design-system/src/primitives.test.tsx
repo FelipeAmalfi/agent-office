@@ -1,12 +1,12 @@
 import { createRef } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { Badge, Eyebrow, Panel, PanelHeader, StatusDot } from './primitives';
-import { Icon } from './Icon';
-import type { IconName } from './Icon';
-import { Field, Label, Input, Select, Textarea, Help, ErrorText } from './fields';
-import { Feedback, EmptyState } from './feedback';
-import { Facts, Grid, Stack } from './layout';
+import { Badge, Eyebrow, Panel, PanelHeader, StatusDot } from './index';
+import { Icon } from './index';
+import type { IconName } from './index';
+import { Field, Label, Input, Select, Textarea, Help, ErrorText } from './index';
+import { Feedback, EmptyState } from './index';
+import { Facts, Grid, Stack } from './index';
 describe('AO-020 G2/G4 — reusable presentation', () => {
   it('Given native panel tags, then consumer controls landmarks, IDs and classes', () => {
     const ref = createRef<HTMLDivElement>();
