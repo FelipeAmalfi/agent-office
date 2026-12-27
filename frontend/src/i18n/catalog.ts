@@ -1,21 +1,23 @@
-import ptSettings from './locales/pt-BR/settings.json';
-import enSettings from './locales/en-US/settings.json';
+import ptSession from './locales/pt-BR/session.json';
+import enSession from './locales/en-US/session.json';
 import ptBudget from './locales/pt-BR/budget.json';
 import enBudget from './locales/en-US/budget.json';
 import ptCommon from './locales/pt-BR/common.json';
 import ptHome from './locales/pt-BR/home.json';
 import ptConnectivity from './locales/pt-BR/connectivity.json';
 import ptFeed from './locales/pt-BR/feed.json';
+import ptChat from './locales/pt-BR/chat.json';
 import enCommon from './locales/en-US/common.json';
 import enHome from './locales/en-US/home.json';
 import enConnectivity from './locales/en-US/connectivity.json';
 import enFeed from './locales/en-US/feed.json';
+import enChat from './locales/en-US/chat.json';
 
 export const DEFAULT_LOCALE = 'pt-BR';
 export type Locale = 'pt-BR' | 'en-US';
 export const catalogs = Object.freeze({
-  'pt-BR': Object.freeze({ common: Object.freeze(ptCommon), home: Object.freeze(ptHome), connectivity: Object.freeze(ptConnectivity), feed: Object.freeze(ptFeed), budget: Object.freeze(ptBudget), settings: Object.freeze(ptSettings) }),
-  'en-US': Object.freeze({ common: Object.freeze(enCommon), home: Object.freeze(enHome), connectivity: Object.freeze(enConnectivity), feed: Object.freeze(enFeed), budget: Object.freeze(enBudget), settings: Object.freeze(enSettings) }),
+  'pt-BR': Object.freeze({ common: Object.freeze(ptCommon), home: Object.freeze(ptHome), connectivity: Object.freeze(ptConnectivity), feed: Object.freeze(ptFeed), chat: Object.freeze(ptChat), budget: Object.freeze(ptBudget), session: Object.freeze(ptSession) }),
+  'en-US': Object.freeze({ common: Object.freeze(enCommon), home: Object.freeze(enHome), connectivity: Object.freeze(enConnectivity), feed: Object.freeze(enFeed), chat: Object.freeze(enChat), budget: Object.freeze(enBudget), session: Object.freeze(enSession) }),
 });
 export type Namespace = keyof typeof catalogs['pt-BR'];
 export type MessageKey<N extends Namespace> = keyof typeof catalogs['pt-BR'][N] & string;

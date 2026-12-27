@@ -10,7 +10,7 @@
   "unavailable": "Preview unavailable",
   "catalogTitle": "Fictional categories",
   "sample": "Sample",
-  "selectAccessible": "Select {title} — category {ordinal} of {total}",
+  "selectAria": "Select {title} — category {ordinal} of {total}",
   "selected": "Selected",
   "select": "Select",
   "loading": "Loading local preview",

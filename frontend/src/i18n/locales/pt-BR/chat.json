@@ -1,0 +1,21 @@
+{
+  "scratchEyebrow": "RASCUNHO",
+  "scratchBadge": "Não será enviado",
+  "scratchTitle": "Rascunho local",
+  "scratchNoSpace": "Esta tela funciona sem login e sem Space.",
+  "scratchRetention": "O texto não é enviado, não é salvo e não gera histórico. Ele é descartado ao navegar para outra tela do Office ou recarregar.",
+  "scratchLabel": "Texto do rascunho",
+  "count": "{count} de {limit} caracteres",
+  "countBlank": "Rascunho vazio. {count} de {limit} caracteres",
+  "scratchRefused": "Limite de 2.000 caracteres; alteração não aplicada. O rascunho anterior foi mantido.",
+  "scratchClear": "Limpar rascunho",
+  "contextEyebrow": "CONTEXTO",
+  "contextTitle": "Contexto do Space",
+  "contextDescription": "As execuções exibidas já existem e não estão ligadas a este rascunho.",
+  "runsUnavailable": "Execuções indisponíveis: não há uma fonte de execuções para este Space.",
+  "runsEmpty": "Nenhuma execução neste Space.",
+  "runsError": "Não foi possível carregar as execuções. Isso não significa que a lista esteja vazia.",
+  "runsTotal": "Execuções na lista",
+  "runsOpen": "Em aberto",
+  "runsFinal": "Em estado final"
+}

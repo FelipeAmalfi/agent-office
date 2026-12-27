@@ -5,13 +5,13 @@ import {
 } from '@agent-office/design-system';
 import type { ThemeConfig } from '@agent-office/design-system';
 import { GalleryShell } from '../shared/GalleryShell';
-import { useTranslation } from '../../i18n/locale-context';
+import { useDemoTranslation } from '../i18n/useDemoTranslation';
 import { formatSettingsSelection } from './settings-copy';
 import { settingsExamplesFor, parseSettingsPreviewState, resolveSettingsDetail } from './settings-example';
 import type { SettingsExample, SettingsPreviewState } from './settings-example';
 
 function SettingsDetail({ example }: { readonly example: SettingsExample }) {
-  const t = useTranslation('settings');
+  const t = useDemoTranslation('settings');
   return (
     <Panel aria-labelledby="settings-detail-title">
       <Stack>
@@ -37,7 +37,7 @@ export function SettingsContent({ examples, selectedId, onSelect }: {
   readonly selectedId: unknown;
   readonly onSelect: (id: string) => void;
 }) {
-  const t = useTranslation('settings');
+  const t = useDemoTranslation('settings');
   const selected = resolveSettingsDetail(examples, selectedId);
   if (!selected) return <Feedback kind="error">{t('unavailable')}</Feedback>;
   return (
@@ -53,7 +53,7 @@ export function SettingsContent({ examples, selectedId, onSelect }: {
               <Stack gap="small">
                 <Button
                   variant="selection"
-                  aria-label={formatSettingsSelection(t('selectAccessible'), { title: example.title, ordinal: index + 1, total: examples.length })}
+                  aria-label={formatSettingsSelection(t('selectAria'), { title: example.title, ordinal: index + 1, total: examples.length })}
                   aria-pressed={example.id === selected.id}
                   onClick={() => { onSelect(example.id); }}
                 >
@@ -80,7 +80,7 @@ function initialSelection(state: SettingsPreviewState): string | null {
 
 /** Developer-only descriptions and local viewing selection. */
 export function SettingsPreview({ theme }: { readonly theme: ThemeConfig }) {
-  const t = useTranslation('settings');
+  const t = useDemoTranslation('settings');
   const [selectedTheme, setSelectedTheme] = useState(theme);
   const [state, setState] = useState<SettingsPreviewState>('populated');
   const [selectedId, setSelectedId] = useState<string | null>(() => initialSelection('populated'));

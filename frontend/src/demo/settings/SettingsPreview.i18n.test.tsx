@@ -56,6 +56,8 @@ describe('AO060 settings preview presentation', () => {
     expect(chosen).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: label(first.title, 1) })).toHaveAttribute('aria-pressed', 'false');
     expect(scenario).toHaveValue('duplicates');
+    expect(scenario).toHaveAccessibleName('Preview scenario');
+    expect(theme).toHaveAccessibleName('Preview theme');
     expect(theme).toHaveValue('dark');
     expect(window.location.href).toBe(url);
     expect(screen.getByText('Descrição de verbetes fictícios.')).toBeVisible();
@@ -65,7 +67,7 @@ describe('AO060 settings preview presentation', () => {
 
   it.each([['loading', 'Loading local preview'], ['empty', 'No fictional categories'], ['unavailable', 'Preview unavailable']])('S04 shows distinct %s state without stale content', (state, message) => {
     render(tree('en-US'));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Cenário da prévia' }), { target: { value: state } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Preview scenario' }), { target: { value: state } });
     expect(screen.getByText(message)).toBeVisible();
     expect(screen.queryByText(first.title)).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
