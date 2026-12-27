@@ -23,7 +23,7 @@ export function Home() {
         <div className="secondary-grid">
           <Panel>
             <PanelHeader><Icon name="operate" size={24} /><Badge>{common('preparing')}</Badge></PanelHeader>
-            <h2 className="ao-ui-heading">{t('runs')}</h2><p className="ao-ui-description">{t('runsDetail')}</p><Link className="ao-ui-link" to="/execucoes">{t('missionControl')} <Icon name="arrow" size={16} /></Link>
+            <h2 className="ao-ui-heading">{t('runs')}</h2><p className="ao-ui-description">{t('runsDetail')}</p><Link className="ao-ui-link" to="/execucoes">{common('missionControl')} <Icon name="arrow" size={16} /></Link>
           </Panel>
           <Panel>
             <PanelHeader><Icon name="build" size={24} /><Badge>{common('preparing')}</Badge></PanelHeader>
