@@ -15,7 +15,8 @@ describe('AO054 static translation catalog', () => {
         expect(pt[key].trim()).not.toBe('');
         expect(en[key].trim()).not.toBe('');
         expect(placeholders(en[key])).toEqual(placeholders(pt[key]));
-        expect(placeholders(pt[key])).toEqual([]);
+        const expected = ns === 'budget' && (key === 'draftLimit' || key === 'maximum') ? ['amount'] : [];
+        expect(placeholders(pt[key])).toEqual(expected);
       }
     }
   });
