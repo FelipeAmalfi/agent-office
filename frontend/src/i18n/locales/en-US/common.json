@@ -1,4 +1,10 @@
 {
   "preparing": "In preparation",
-  "retry": "Try again"
+  "retry": "Try again",
+  "missionControl": "View Mission Control",
+  "runCompleted": "Completed",
+  "runWorkflow": "Workflow",
+  "taskResearch": "Research",
+  "taskAnalysis": "Analysis",
+  "noRunsInSpace": "No runs in this Space"
 }

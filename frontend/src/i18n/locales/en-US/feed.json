@@ -1,0 +1,15 @@
+{
+  "eyebrow": "FEED",
+  "result": "RESULT",
+  "evidence": "Evidence",
+  "unavailableTitle": "Results unavailable",
+  "unavailableDetail": "There is no results source available for this Space.",
+  "emptyDetail": "The run list was read and is empty.",
+  "errorTitle": "Could not load results",
+  "errorDetail": "The read failed. This does not mean that the list is empty.",
+  "noCompletedTitle": "No completed results in this list",
+  "noCompletedDetail": "There are runs, but none have been completed.",
+  "resultsList": "List of completed results",
+  "title": "Run results",
+  "description": "No news source is connected. Only run results from this Space are displayed."
+}

@@ -1,0 +1,15 @@
+{
+  "eyebrow": "FEED",
+  "result": "RESULTADO",
+  "evidence": "Evidências",
+  "unavailableTitle": "Resultados indisponíveis",
+  "unavailableDetail": "Não há uma fonte de resultados disponível para este Space.",
+  "emptyDetail": "A lista de execuções foi lida e está vazia.",
+  "errorTitle": "Não foi possível carregar os resultados",
+  "errorDetail": "A leitura falhou. Isso não significa que a lista esteja vazia.",
+  "noCompletedTitle": "Nenhum resultado concluído nesta lista",
+  "noCompletedDetail": "Há execuções, mas nenhuma foi concluída.",
+  "resultsList": "Lista de resultados concluídos",
+  "title": "Resultados de execuções",
+  "description": "Nenhuma fonte de notícias está conectada. Apenas resultados de execuções deste Space são exibidos."
+}
