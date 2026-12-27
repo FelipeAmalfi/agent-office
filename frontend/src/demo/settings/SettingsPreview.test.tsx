@@ -2,6 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { HashRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { DemoApp } from '../DemoApp';
+import { SettingsContent } from './SettingsPreview';
+import { settingsExamples, duplicateSettingsExamples, resolveSettingsDetail } from './settings-example';
 
 const aurora = 'Categoria Aurora (exemplo)';
 const brisa = 'Categoria Brisa (exemplo)';
@@ -71,6 +73,32 @@ describe('AO042 Settings local read-only preview', () => {
     expect(detail().getByText('Nota de outro acervo inventado.')).toBeVisible();
     expect(detail().queryByText('Descrição de um índice inventado.')).not.toBeInTheDocument();
     expect(detail().queryByText('Nota de uma biblioteca fictícia.')).not.toBeInTheDocument();
+  });
+
+  it('C08 accepts exact local identity and hides all content on invalid or repeated IDs', () => {
+    const first = settingsExamples[0];
+    expect(resolveSettingsDetail(settingsExamples, first.id)).toBe(first);
+    expect(Object.isFrozen(settingsExamples)).toBe(true);
+    expect(Object.isFrozen(duplicateSettingsExamples)).toBe(true);
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(duplicateSettingsExamples.every(Object.isFrozen)).toBe(true);
+    expect(resolveSettingsDetail([{ ...first, id: '' }, first], first.id)).toBeUndefined();
+    expect(resolveSettingsDetail([first, settingsExamples[1], settingsExamples[1]], first.id)).toBeUndefined();
+    const { rerender } = render(<SettingsContent examples={settingsExamples} selectedId={first.id} onSelect={() => undefined} />);
+    expect(detail().getByText(aurora)).toBeVisible();
+    for (const id of [undefined, null, '', 1, {}, 'example-category-A', 'unknown']) {
+      rerender(<SettingsContent examples={settingsExamples} selectedId={id} onSelect={() => undefined} />);
+      expect(screen.getByRole('alert')).toHaveTextContent('Prévia indisponível');
+      expect(screen.queryByText(aurora)).not.toBeInTheDocument();
+      expect(screen.queryByText(brisa)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    }
+    rerender(<SettingsContent examples={[first, { ...first, note: 'Outra nota fictícia.' }]} selectedId={first.id} onSelect={() => undefined} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Prévia indisponível');
+    expect(screen.queryByText(aurora)).not.toBeInTheDocument();
+    expect(screen.queryByText('Outra nota fictícia.')).not.toBeInTheDocument();
+    rerender(<SettingsContent examples={[{ ...first, topic: null, note: null }]} selectedId={first.id} onSelect={() => undefined} />);
+    expect(detail().getAllByText('Não informado')).toHaveLength(2);
   });
 
   it.each([
