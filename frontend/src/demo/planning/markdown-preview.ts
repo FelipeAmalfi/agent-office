@@ -1,3 +1,4 @@
+import { projectWhiteboardOutline } from '../../domain/whiteboard/document';
 import type { PlanningFixture } from './planning-example';
 
 type MarkdownPreviewResult =
@@ -33,21 +34,28 @@ export function projectMarkdownPreview(fixture: PlanningFixture): MarkdownPrevie
   if (question !== null && (!isID(question.id) || ids.has(question.id) || !isLine(question.text) ||
     (question.stepId !== null && !stepIds.has(question.stepId)))) return { kind: 'unavailable' };
 
-  const stepLines = fixture.steps.length === 0
+  const outline = projectWhiteboardOutline({
+    title: fixture.title,
+    description: fixture.description,
+    steps: fixture.steps,
+    openQuestion: question,
+  });
+  const stepLines = outline.steps.length === 0
     ? ['Nenhuma etapa informada']
-    : fixture.steps.map((step, index) => String(index + 1) + '. ' + step.id + ' — ' + step.title);
-  const questionLine = question === null
+    : outline.steps.map(step => String(step.ordinal) + '. ' + step.id + ' — ' + step.title);
+  const pending = outline.question;
+  const questionLine = pending.kind === 'missing'
     ? 'Nenhuma pendência informada'
-    : '- ' + question.id + ' — ' + question.text + (question.stepId === null ? '' : ' (Etapa: ' + question.stepId + ')');
+    : '- ' + pending.id + ' — ' + pending.text + (pending.stepId === null ? '' : ' (Etapa: ' + pending.stepId + ')');
 
   return {
     kind: 'available',
     lines: Object.freeze([
-      '# ' + fixture.title,
+      '# ' + outline.title,
       'Fonte ilustrativa: ' + fixture.id,
       'Versão de origem: ' + fixture.version,
       '## Objetivo',
-      fixture.description ?? 'Não informado',
+      outline.objective.kind === 'missing' ? 'Não informado' : outline.objective.text,
       '## Etapas',
       ...stepLines,
       '## Pendências',
