@@ -23,7 +23,10 @@ test('AO035 preview is read-only, accessible, themed and responsive without API 
   const flow = page.getByRole('list', { name: 'Fluxo de planejamento' });
   await expect(flow.getByRole('listitem')).toHaveText(['Definir objetivo', 'Organizar requisitos', 'Documentar decisões']);
   await expect(page.getByRole('button')).toHaveCount(0);
-  await expect(page.getByText('Revisão 3')).toBeVisible();
+  const description = page.getByRole('region', { name: 'Descrição' });
+  const markdown = page.getByRole('region', { name: 'Prévia de especificação Markdown' });
+  await expect(description.getByText('Revisão 3', { exact: true })).toBeVisible();
+  await expect(markdown.getByText('Versão de origem: Revisão 3', { exact: true })).toBeVisible();
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -34,15 +37,23 @@ test('AO035 preview is read-only, accessible, themed and responsive without API 
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('heading', { name: 'Nenhum fluxo fictício' })).toBeVisible();
   await expect(flow).toHaveCount(0);
+  await expect(description).toHaveCount(0);
+  await expect(markdown).toHaveCount(0);
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('alert')).toContainText('Prévia indisponível');
   await expect(page.getByText('Revisão 3')).toHaveCount(0);
+  await expect(description).toHaveCount(0);
+  await expect(markdown).toHaveCount(0);
   await page.keyboard.press('Home');
   await expect(flow).toBeVisible();
+  await expect(description.getByText('Revisão 3', { exact: true })).toBeVisible();
+  await expect(markdown.getByText('Versão de origem: Revisão 3', { exact: true })).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(theme).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('.ao-ui')).toHaveAttribute('data-ao-theme', 'dark');
+  await expect(description.getByText('Revisão 3', { exact: true })).toBeVisible();
+  await expect(markdown.getByText('Versão de origem: Revisão 3', { exact: true })).toBeVisible();
   await expect(flow.getByRole('listitem')).toHaveText(['Definir objetivo', 'Organizar requisitos', 'Documentar decisões']);
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
