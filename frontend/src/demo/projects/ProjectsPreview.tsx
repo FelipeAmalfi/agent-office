@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import {
-  Badge, Button, DARK_THEME, EmptyState, Eyebrow, Facts, Feedback, Grid, ItemList,
-  Label, LIGHT_THEME, Panel, PanelHeader, Select, Stack, ThemeScope,
+  Badge, Button, DARK_THEME, EmptyState, Facts, Feedback, Grid, ItemList,
+  LIGHT_THEME, Panel, PanelHeader, Stack,
 } from '@agent-office/design-system';
 import type { ThemeConfig } from '@agent-office/design-system';
+import { GalleryShell } from '../shared/GalleryShell';
 import { examplesFor, formatProjectDate, parseProjectsPreviewState, resolveProjectDetail } from './projects-example';
 import type { ProjectExample, ProjectsPreviewState } from './projects-example';
 
@@ -114,38 +115,27 @@ export function ProjectsPreview({ theme }: { readonly theme: ThemeConfig }) {
   }
 
   return (
-    <ThemeScope theme={selectedTheme}>
-      <aside className="demo-banner" aria-label="Modo demonstração">
-        <p><strong>Prévia local — projetos fictícios; sem acesso real.</strong></p>
-        <Label>
-          Cenário da prévia
-          <Select name="projects-state" value={state} onChange={event => { selectScenario(event.target.value); }}>
-            <option value="populated">Projetos de exemplo</option>
-            <option value="duplicates">Títulos coincidentes</option>
-            <option value="no-milestones">Sem marcos</option>
-            <option value="loading">Carregando</option>
-            <option value="empty">Vazio</option>
-            <option value="unavailable">Indisponível</option>
-          </Select>
-        </Label>
-        <Label>
-          Tema da prévia
-          <Select name="projects-theme" value={selectedTheme.mode} onChange={event => {
-            setSelectedTheme(event.target.value === 'dark' ? DARK_THEME : LIGHT_THEME);
-          }}>
-            <option value="light">Claro</option>
-            <option value="dark">Escuro</option>
-          </Select>
-        </Label>
-      </aside>
-      <main className="main-content">
-        <header className="page-heading">
-          <Eyebrow>Projetos · prévia visual</Eyebrow>
-          <h1>Projetos · demonstração</h1>
-          <p>Catálogo estático e detalhe de projetos inventados, sem acesso ou autorização.</p>
-        </header>
-        {content()}
-      </main>
-    </ThemeScope>
+    <GalleryShell
+      selectedTheme={selectedTheme}
+      themeControlName="projects-theme"
+      onThemeChange={value => { setSelectedTheme(value === 'dark' ? DARK_THEME : LIGHT_THEME); }}
+      scenarioControlName="projects-state"
+      scenario={state}
+      scenarioOptions={[
+        { value: 'populated', label: 'Projetos de exemplo' },
+        { value: 'duplicates', label: 'Títulos coincidentes' },
+        { value: 'no-milestones', label: 'Sem marcos' },
+        { value: 'loading', label: 'Carregando' },
+        { value: 'empty', label: 'Vazio' },
+        { value: 'unavailable', label: 'Indisponível' },
+      ]}
+      onScenarioChange={selectScenario}
+      banner="Prévia local — projetos fictícios; sem acesso real."
+      eyebrow="Projetos · prévia visual"
+      title="Projetos · demonstração"
+      description="Catálogo estático e detalhe de projetos inventados, sem acesso ou autorização."
+    >
+      {content()}
+    </GalleryShell>
   );
 }

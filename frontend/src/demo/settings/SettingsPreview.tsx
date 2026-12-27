@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import {
-  Badge, Button, DARK_THEME, EmptyState, Eyebrow, Facts, Feedback, Grid,
-  Label, LIGHT_THEME, Panel, PanelHeader, Select, Stack, ThemeScope,
+  Badge, Button, DARK_THEME, EmptyState, Facts, Feedback, Grid,
+  LIGHT_THEME, Panel, PanelHeader, Stack,
 } from '@agent-office/design-system';
 import type { ThemeConfig } from '@agent-office/design-system';
+import { GalleryShell } from '../shared/GalleryShell';
 import { settingsExamplesFor, parseSettingsPreviewState, resolveSettingsDetail } from './settings-example';
 import type { SettingsExample, SettingsPreviewState } from './settings-example';
 
@@ -95,37 +96,26 @@ export function SettingsPreview({ theme }: { readonly theme: ThemeConfig }) {
   }
 
   return (
-    <ThemeScope theme={selectedTheme}>
-      <aside className="demo-banner" aria-label="Modo demonstração">
-        <p><strong>Prévia local — categorias fictícias; sem alteração de configurações reais.</strong></p>
-        <Label>
-          Cenário da prévia
-          <Select name="settings-state" value={state} onChange={event => { selectScenario(event.target.value); }}>
-            <option value="populated">Categorias de exemplo</option>
-            <option value="duplicates">Títulos coincidentes</option>
-            <option value="loading">Carregando</option>
-            <option value="empty">Vazio</option>
-            <option value="unavailable">Indisponível</option>
-          </Select>
-        </Label>
-        <Label>
-          Tema da prévia
-          <Select name="settings-theme" value={selectedTheme.mode} onChange={event => {
-            setSelectedTheme(event.target.value === 'dark' ? DARK_THEME : LIGHT_THEME);
-          }}>
-            <option value="light">Claro</option>
-            <option value="dark">Escuro</option>
-          </Select>
-        </Label>
-      </aside>
-      <main className="main-content">
-        <header className="page-heading">
-          <Eyebrow>Configurações · prévia visual</Eyebrow>
-          <h1>Configurações · demonstração</h1>
-          <p>Catálogo estático de categorias inventadas, exclusivamente para leitura local.</p>
-        </header>
-        {content()}
-      </main>
-    </ThemeScope>
+    <GalleryShell
+      selectedTheme={selectedTheme}
+      themeControlName="settings-theme"
+      onThemeChange={value => { setSelectedTheme(value === 'dark' ? DARK_THEME : LIGHT_THEME); }}
+      scenarioControlName="settings-state"
+      scenario={state}
+      scenarioOptions={[
+        { value: 'populated', label: 'Categorias de exemplo' },
+        { value: 'duplicates', label: 'Títulos coincidentes' },
+        { value: 'loading', label: 'Carregando' },
+        { value: 'empty', label: 'Vazio' },
+        { value: 'unavailable', label: 'Indisponível' },
+      ]}
+      onScenarioChange={selectScenario}
+      banner="Prévia local — categorias fictícias; sem alteração de configurações reais."
+      eyebrow="Configurações · prévia visual"
+      title="Configurações · demonstração"
+      description="Catálogo estático de categorias inventadas, exclusivamente para leitura local."
+    >
+      {content()}
+    </GalleryShell>
   );
 }
