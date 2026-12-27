@@ -78,12 +78,24 @@ export interface WhiteboardOutline {
     { readonly kind: 'present'; readonly id: string; readonly text: string; readonly stepId: string | null };
 }
 
-/** Documentary outline, not a parser, renderer or export. */
-export function projectWhiteboardOutline(_content: WhiteboardContent): WhiteboardOutline {
+/** Documentary outline of validated content; not a parser, renderer or export. */
+export function projectWhiteboardOutline(content: WhiteboardContent): WhiteboardOutline {
+  const objective: WhiteboardOutline['objective'] = content.description === null
+    ? { kind: 'missing' }
+    : { kind: 'present', text: content.description };
+  const steps = content.steps.map((step, index) => Object.freeze({
+    id: step.id,
+    title: step.title,
+    ordinal: index + 1,
+  }));
+  const pending = content.openQuestion;
+  const question: WhiteboardOutline['question'] = pending === null
+    ? { kind: 'missing' }
+    : { kind: 'present', id: pending.id, text: pending.text, stepId: pending.stepId };
   return Object.freeze({
-    title: '',
-    objective: Object.freeze({ kind: 'missing' }),
-    steps: Object.freeze([]),
-    question: Object.freeze({ kind: 'missing' }),
+    title: content.title,
+    objective: Object.freeze(objective),
+    steps: Object.freeze(steps),
+    question: Object.freeze(question),
   });
 }
