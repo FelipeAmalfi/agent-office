@@ -73,3 +73,18 @@ def project_detail(project: Project) -> ProjectDetail:
     return ProjectDetail(
         _summary(snapshot, milestones), snapshot.objective, snapshot.scope, milestones
     )
+
+
+def project_catalog(projects: tuple[Project, ...]) -> tuple[ProjectSummary, ...]:
+    """Project caller-ordered metadata without an external catalog or selection."""
+    if type(projects) is not tuple:
+        raise ValueError("Invalid project metadata")
+    summaries: list[ProjectSummary] = []
+    identities: set[str] = set()
+    for project in projects:
+        summary = project_summary(project)
+        if summary.id in identities:
+            raise ValueError("Invalid project metadata")
+        identities.add(summary.id)
+        summaries.append(summary)
+    return tuple(summaries)

@@ -5,7 +5,11 @@ from typing import cast
 
 import pytest
 
-from app.contexts.projects.application.project_projection import project_detail, project_summary
+from app.contexts.projects.application.project_projection import (
+    project_catalog,
+    project_detail,
+    project_summary,
+)
 from app.contexts.projects.domain.project import Milestone, MilestoneId, Project, ProjectId
 
 PID = ProjectId.parse("11111111-1111-4111-8111-111111111111")
@@ -87,3 +91,74 @@ def test_projection_rejects_non_project() -> None:
     for projection in (project_summary, project_detail):
         with pytest.raises(ValueError, match="^Invalid project metadata$"):
             projection(cast(Project, object()))
+
+
+P2 = ProjectId.parse("44444444-4444-4444-8444-444444444444")
+
+
+def test_catalog_empty_is_an_explicit_empty_tuple() -> None:
+    assert project_catalog(()) == ()
+
+
+def test_catalog_preserves_caller_order_and_distinct_identical_titles() -> None:
+    older = Project(PID, "Atlas", "Livre", summary="Primeiro")
+    newer = Project(P2, "Atlas", "A revisar", summary="Segundo")
+    catalog = project_catalog((newer, older))
+    assert catalog == (project_summary(newer), project_summary(older))
+    assert tuple(item.id for item in catalog) == (P2.as_text(), PID.as_text())
+
+
+@pytest.mark.parametrize("adjacent", [True, False])
+def test_catalog_rejects_duplicate_identity_even_with_distinct_titles(adjacent: bool) -> None:
+    first = Project(PID, "Primeiro", "Livre")
+    duplicate = Project(ProjectId.parse(PID.as_text()), "Outro", "Em revisão")
+    other = Project(P2, "Segundo", "Livre")
+    projects = (first, duplicate, other) if adjacent else (first, other, duplicate)
+    with pytest.raises(ValueError, match="^Invalid project metadata$"):
+        project_catalog(projects)
+
+
+@pytest.mark.parametrize("invalid", [None, [], [Project(PID, "Atlas", "Livre")]])
+def test_catalog_requires_an_exact_tuple(invalid: object) -> None:
+    with pytest.raises(ValueError, match="^Invalid project metadata$"):
+        project_catalog(cast(tuple[Project, ...], invalid))
+
+
+def test_catalog_rejects_an_invalid_element_after_valid_without_partial_output() -> None:
+    projects = (Project(PID, "Atlas", "Livre"), cast(Project, object()))
+    with pytest.raises(ValueError, match="^Invalid project metadata$"):
+        project_catalog(projects)
+
+
+def test_catalog_preserves_next_and_milestone_scope_without_inference() -> None:
+    marker_a = Milestone(MID1, "Marco", "A revisar", "2028-02-29")
+    marker_b = Milestone(MID1, "Mesmo ID local", "Livre", None)
+    first = Project(PID, "Atlas", "Planejamento", milestones=(marker_a,), next_milestone_id=MID1)
+    second = Project(P2, "Atlas", "Livre", milestones=(marker_b,))
+    result = project_catalog((first, second))
+    assert result == (project_summary(first), project_summary(second))
+    assert result[0].next_milestone == project_detail(first).milestones[0]
+    assert result[1].next_milestone is None
+    assert tuple(item.status for item in result) == ("Planejamento", "Livre")
+
+
+def test_catalog_repeated_projection_is_immutable_and_does_not_mutate_inputs() -> None:
+    first = Project(PID, "Atlas", "Livre")
+    second = Project(P2, "Atlas", "Em espera")
+    projects = (second, first)
+    catalog = project_catalog(projects)
+    assert type(catalog) is tuple
+    assert catalog == project_catalog(projects)
+    assert projects == (second, first)
+    assert tuple(item.title for item in projects) == ("Atlas", "Atlas")
+    field = "title"
+    with pytest.raises(FrozenInstanceError):
+        setattr(catalog[0], field, "Alteração")
+
+
+def test_catalog_validates_project_snapshot_before_returning_any_summary() -> None:
+    first = Project(PID, "Atlas", "Livre")
+    second = Project(P2, "Atlas", "Livre")
+    object.__setattr__(second, "title", "")
+    with pytest.raises(ValueError, match="^Invalid project metadata$"):
+        project_catalog((first, second))
