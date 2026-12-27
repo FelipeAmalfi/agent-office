@@ -1,3 +1,5 @@
+import ptSettings from './locales/pt-BR/settings.json';
+import enSettings from './locales/en-US/settings.json';
 import ptCommon from './locales/pt-BR/common.json';
 import ptHome from './locales/pt-BR/home.json';
 import ptConnectivity from './locales/pt-BR/connectivity.json';
@@ -10,8 +12,8 @@ import enFeed from './locales/en-US/feed.json';
 export const DEFAULT_LOCALE = 'pt-BR';
 export type Locale = 'pt-BR' | 'en-US';
 export const catalogs = Object.freeze({
-  'pt-BR': Object.freeze({ common: Object.freeze(ptCommon), home: Object.freeze(ptHome), connectivity: Object.freeze(ptConnectivity), feed: Object.freeze(ptFeed) }),
-  'en-US': Object.freeze({ common: Object.freeze(enCommon), home: Object.freeze(enHome), connectivity: Object.freeze(enConnectivity), feed: Object.freeze(enFeed) }),
+  'pt-BR': Object.freeze({ common: Object.freeze(ptCommon), home: Object.freeze(ptHome), connectivity: Object.freeze(ptConnectivity), feed: Object.freeze(ptFeed), settings: Object.freeze(ptSettings) }),
+  'en-US': Object.freeze({ common: Object.freeze(enCommon), home: Object.freeze(enHome), connectivity: Object.freeze(enConnectivity), feed: Object.freeze(enFeed), settings: Object.freeze(enSettings) }),
 });
 export type Namespace = keyof typeof catalogs['pt-BR'];
 export type MessageKey<N extends Namespace> = keyof typeof catalogs['pt-BR'][N] & string;

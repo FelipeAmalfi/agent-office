@@ -5,27 +5,28 @@ import {
 } from '@agent-office/design-system';
 import type { ThemeConfig } from '@agent-office/design-system';
 import { GalleryShell } from '../shared/GalleryShell';
+import { useTranslation } from '../../i18n/locale-context';
+import { formatSettingsSelection } from './settings-copy';
 import { settingsExamplesFor, parseSettingsPreviewState, resolveSettingsDetail } from './settings-example';
 import type { SettingsExample, SettingsPreviewState } from './settings-example';
 
-const notInformed = 'Não informado';
-
 function SettingsDetail({ example }: { readonly example: SettingsExample }) {
+  const t = useTranslation('settings');
   return (
     <Panel aria-labelledby="settings-detail-title">
       <Stack>
         <PanelHeader>
-          <h2 id="settings-detail-title" className="ao-ui-heading">Detalhe da categoria fictícia</h2>
-          <Badge tone="neutral">Somente leitura</Badge>
+          <h2 id="settings-detail-title" className="ao-ui-heading">{t('detailTitle')}</h2>
+          <Badge tone="neutral">{t('readOnly')}</Badge>
         </PanelHeader>
         <h3 className="ao-ui-heading">{example.title}</h3>
         <Facts items={[
-          { label: 'Categoria ilustrativa', value: example.category },
-          { label: 'Resumo', value: example.summary },
-          { label: 'Tópico ilustrativo', value: example.topic ?? notInformed },
-          { label: 'Nota ilustrativa', value: example.note ?? notInformed },
+          { label: t('category'), value: example.category },
+          { label: t('summary'), value: example.summary },
+          { label: t('topic'), value: example.topic ?? t('notInformed') },
+          { label: t('note'), value: example.note ?? t('notInformed') },
         ]} />
-        <p>Nenhuma configuração pode ser alterada nesta prévia.</p>
+        <p>{t('noChanges')}</p>
       </Stack>
     </Panel>
   );
@@ -36,31 +37,32 @@ export function SettingsContent({ examples, selectedId, onSelect }: {
   readonly selectedId: unknown;
   readonly onSelect: (id: string) => void;
 }) {
+  const t = useTranslation('settings');
   const selected = resolveSettingsDetail(examples, selectedId);
-  if (!selected) return <Feedback kind="error">Prévia indisponível</Feedback>;
+  if (!selected) return <Feedback kind="error">{t('unavailable')}</Feedback>;
   return (
     <Grid>
       <Panel aria-labelledby="settings-catalog-title">
         <Stack>
           <PanelHeader>
-            <h2 id="settings-catalog-title" className="ao-ui-heading">Categorias fictícias</h2>
-            <Badge tone="neutral">Amostra</Badge>
+            <h2 id="settings-catalog-title" className="ao-ui-heading">{t('catalogTitle')}</h2>
+            <Badge tone="neutral">{t('sample')}</Badge>
           </PanelHeader>
           {examples.map((example, index) => (
             <Panel key={example.id} as="div" appearance="subtle">
               <Stack gap="small">
                 <Button
                   variant="selection"
-                  aria-label={`Selecionar ${example.title} — categoria ${String(index + 1)} de ${String(examples.length)}`}
+                  aria-label={formatSettingsSelection(t('selectAccessible'), { title: example.title, ordinal: index + 1, total: examples.length })}
                   aria-pressed={example.id === selected.id}
                   onClick={() => { onSelect(example.id); }}
                 >
                   <span>{example.title}</span>
-                  <span>{example.id === selected.id ? 'Selecionado' : 'Selecionar'}</span>
+                  <span>{example.id === selected.id ? t('selected') : t('select')}</span>
                 </Button>
                 <Facts items={[
-                  { label: 'Categoria ilustrativa', value: example.category },
-                  { label: 'Resumo', value: example.summary },
+                  { label: t('category'), value: example.category },
+                  { label: t('summary'), value: example.summary },
                 ]} />
               </Stack>
             </Panel>
@@ -78,6 +80,7 @@ function initialSelection(state: SettingsPreviewState): string | null {
 
 /** Developer-only descriptions and local viewing selection. */
 export function SettingsPreview({ theme }: { readonly theme: ThemeConfig }) {
+  const t = useTranslation('settings');
   const [selectedTheme, setSelectedTheme] = useState(theme);
   const [state, setState] = useState<SettingsPreviewState>('populated');
   const [selectedId, setSelectedId] = useState<string | null>(() => initialSelection('populated'));
@@ -89,9 +92,9 @@ export function SettingsPreview({ theme }: { readonly theme: ThemeConfig }) {
   }
 
   function content() {
-    if (state === 'loading') return <Feedback kind="status">Carregando prévia local</Feedback>;
-    if (state === 'empty') return <EmptyState title="Nenhuma categoria fictícia">Não há categorias nesta amostra local.</EmptyState>;
-    if (state === 'unavailable') return <Feedback kind="error">Prévia indisponível</Feedback>;
+    if (state === 'loading') return <Feedback kind="status">{t('loading')}</Feedback>;
+    if (state === 'empty') return <EmptyState title={t('emptyTitle')}>{t('emptyDetail')}</EmptyState>;
+    if (state === 'unavailable') return <Feedback kind="error">{t('unavailable')}</Feedback>;
     return <SettingsContent examples={settingsExamplesFor(state)} selectedId={selectedId} onSelect={setSelectedId} />;
   }
 
@@ -103,17 +106,17 @@ export function SettingsPreview({ theme }: { readonly theme: ThemeConfig }) {
       scenarioControlName="settings-state"
       scenario={state}
       scenarioOptions={[
-        { value: 'populated', label: 'Categorias de exemplo' },
-        { value: 'duplicates', label: 'Títulos coincidentes' },
-        { value: 'loading', label: 'Carregando' },
-        { value: 'empty', label: 'Vazio' },
-        { value: 'unavailable', label: 'Indisponível' },
+        { value: 'populated', label: t('exampleCategories') },
+        { value: 'duplicates', label: t('duplicates') },
+        { value: 'loading', label: t('loadingOption') },
+        { value: 'empty', label: t('emptyOption') },
+        { value: 'unavailable', label: t('unavailableOption') },
       ]}
       onScenarioChange={selectScenario}
-      banner="Prévia local — categorias fictícias; sem alteração de configurações reais."
-      eyebrow="Configurações · prévia visual"
-      title="Configurações · demonstração"
-      description="Catálogo estático de categorias inventadas, exclusivamente para leitura local."
+      banner={t('banner')}
+      eyebrow={t('eyebrow')}
+      title={t('title')}
+      description={t('description')}
     >
       {content()}
     </GalleryShell>
