@@ -2,6 +2,8 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import { HashRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { DemoApp } from '../DemoApp';
+import { LocaleContext } from '../../i18n/locale-context';
+import type { Locale } from '../../i18n/catalog';
 import { atlas } from './planning-example';
 import type { PlanningFixture } from './planning-example';
 import { projectMarkdownPreview } from './markdown-preview';
@@ -296,5 +298,95 @@ describe('AO047 comparison of two closed fictional revisions', () => {
     fireEvent.change(scenario, { target: { value: 'populated' } });
     expectComparison();
     expectMarkdown();
+  });
+});
+
+describe('AO063 translates only Whiteboard presentation chrome', () => {
+  function localized(locale: Locale) {
+    return <LocaleContext.Provider value={locale}><HashRouter><DemoApp /></HashRouter></LocaleContext.Provider>;
+  }
+
+  function openLocalized(locale: Locale) {
+    window.history.replaceState(null, '', '/demo.html?vista=whiteboard#/whiteboard');
+    return render(localized(locale));
+  }
+
+  function expectEnglishContent() {
+    expect(screen.getByRole('heading', { level: 1, name: 'Whiteboard · Projeto Atlas fictício' })).toBeVisible();
+    expect(screen.getByRole('complementary', { name: 'Demo mode' })).toBeVisible();
+    expect(screen.getByText('Local preview — fictitious data; no editing or execution.')).toBeVisible();
+    expect(screen.getByText('Build · demonstration')).toBeVisible();
+    expect(screen.getByText('Static planning view. This is not an editable board.')).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Preview scenario' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Preview theme' })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Example flow' })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Empty' })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Unavailable' })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Light' })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Dark' })).toBeVisible();
+    const flow = screen.getByRole('list', { name: 'Planning flow' });
+    expect(within(flow).getAllByRole('listitem').map(item => item.textContent)).toEqual(atlas.steps.map(step => step.title));
+    expect(screen.getByRole('region', { name: 'Description' })).toHaveTextContent('Example version');
+    expect(screen.getByRole('region', { name: 'Description' })).toHaveTextContent('Objective');
+    expect(screen.getByRole('region', { name: 'Description' })).toHaveTextContent(atlas.version);
+    expect(screen.getByRole('region', { name: 'Description' })).toHaveTextContent(atlas.description ?? '');
+    expect(screen.getByRole('region', { name: 'Open questions' })).toHaveTextContent('Open');
+    expect(screen.getByRole('region', { name: 'Open questions' })).toHaveTextContent(atlas.openQuestion?.text ?? '');
+    const markdown = screen.getByRole('region', { name: 'Markdown specification preview' });
+    const comparison = screen.getByRole('region', { name: 'Illustrative revision comparison' });
+    expect(Array.from(markdown.querySelectorAll('p')).map(line => line.textContent)).toEqual([
+      'Fictitious sample, not approved, read-only.', ...expectedMarkdownLines,
+    ]);
+    expect(Array.from(comparison.querySelectorAll('p')).map(line => line.textContent)).toEqual([
+      'Two fictitious revisions, not approved; this does not represent real history.', ...expectedComparisonLines,
+    ]);
+    expect(within(markdown).getByText('Read-only')).toBeVisible();
+    expect(within(comparison).getByText('Read-only')).toBeVisible();
+    expect(screen.getAllByRole('combobox')).toHaveLength(2);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  }
+
+  it('W01 presents English chrome and byte-identical document and comparison lines', () => {
+    openLocalized('en-US');
+    expectEnglishContent();
+  });
+
+  it('W02 translates empty and unavailable states and restores all content without resetting theme or locale', () => {
+    const { rerender } = openLocalized('pt-BR');
+    const scenario = screen.getByRole('combobox', { name: 'Cenário da prévia' });
+    fireEvent.change(scenario, { target: { value: 'empty' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Tema da prévia' }), { target: { value: 'dark' } });
+    rerender(localized('en-US'));
+    expect(screen.getByRole('combobox', { name: 'Preview scenario' })).toHaveValue('empty');
+    expect(screen.getByRole('combobox', { name: 'Preview theme' })).toHaveValue('dark');
+    expect(screen.getByRole('heading', { name: 'No fictitious flow' })).toBeVisible();
+    expect(screen.getByText('There are no steps in this local sample.')).toBeVisible();
+    for (const line of [...expectedMarkdownLines, ...expectedComparisonLines]) expect(screen.queryByText(line)).not.toBeInTheDocument();
+    fireEvent.change(scenario, { target: { value: 'unavailable' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Preview unavailable. No data is being loaded.');
+    for (const line of [...expectedMarkdownLines, ...expectedComparisonLines]) expect(screen.queryByText(line)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('combobox')).toHaveLength(2);
+    fireEvent.change(scenario, { target: { value: 'populated' } });
+    expectEnglishContent();
+    rerender(localized('pt-BR'));
+    expectComparison();
+    expectMarkdown();
+    expect(screen.getByRole('combobox', { name: 'Tema da prévia' })).toHaveValue('dark');
+  });
+
+  it('W03 shows no fixture data while the comparison is unavailable in English', () => {
+    const compare = vi.spyOn(revisionComparison, 'comparePlanningRevisions').mockReturnValue({ kind: 'unavailable' });
+    try {
+      openLocalized('en-US');
+      expect(screen.getByRole('alert')).toHaveTextContent('Preview unavailable. No data is being loaded.');
+      for (const line of [...expectedMarkdownLines, ...expectedComparisonLines]) expect(screen.queryByText(line)).not.toBeInTheDocument();
+    } finally {
+      compare.mockRestore();
+    }
+    fireEvent.change(screen.getByRole('combobox', { name: 'Preview scenario' }), { target: { value: 'empty' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Preview scenario' }), { target: { value: 'populated' } });
+    expectEnglishContent();
   });
 });
