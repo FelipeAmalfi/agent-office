@@ -4,28 +4,29 @@ import {
   LIGHT_THEME, Panel, PanelHeader, Stack,
 } from '@agent-office/design-system';
 import type { ThemeConfig } from '@agent-office/design-system';
+import { useDemoTranslation } from '../i18n/useDemoTranslation';
+import { formatAgentSelection } from './agent-copy';
 import { GalleryShell } from '../shared/GalleryShell';
 import { agentExamplesFor, parseAgentsPreviewState, resolveAgentDetail } from './agents-example';
 import type { AgentExample, AgentsPreviewState } from './agents-example';
 
-const notInformed = 'Não informado';
-
 function AgentDetail({ agent }: { readonly agent: AgentExample }) {
+  const t = useDemoTranslation('agents');
   return (
     <Panel aria-labelledby="agent-detail-title">
       <Stack>
         <PanelHeader>
-          <h2 id="agent-detail-title" className="ao-ui-heading">Detalhe do agente fictício</h2>
-          <Badge tone="neutral">Somente leitura</Badge>
+          <h2 id="agent-detail-title" className="ao-ui-heading">{t('detail')}</h2>
+          <Badge tone="neutral">{t('readOnly')}</Badge>
         </PanelHeader>
         <h3 className="ao-ui-heading">{agent.name}</h3>
         <Facts items={[
-          { label: 'Papel ilustrativo', value: agent.role },
-          { label: 'Resumo', value: agent.summary },
-          { label: 'Especialização textual', value: agent.specialization ?? notInformed },
-          { label: 'Nota ilustrativa', value: agent.note ?? notInformed },
+          { label: t('role'), value: agent.role },
+          { label: t('summary'), value: agent.summary },
+          { label: t('specialization'), value: agent.specialization ?? t('notInformed') },
+          { label: t('note'), value: agent.note ?? t('notInformed') },
         ]} />
-        <p>A descrição não representa uma capacidade operacional.</p>
+        <p>{t('detailDisclaimer')}</p>
       </Stack>
     </Panel>
   );
@@ -36,31 +37,32 @@ export function AgentContent({ examples, selectedId, onSelect }: {
   readonly selectedId: unknown;
   readonly onSelect: (id: string) => void;
 }) {
+  const t = useDemoTranslation('agents');
   const selected = resolveAgentDetail(examples, selectedId);
-  if (!selected) return <Feedback kind="error">Prévia indisponível</Feedback>;
+  if (!selected) return <Feedback kind="error">{t('unavailable')}</Feedback>;
   return (
     <Grid>
       <Panel aria-labelledby="agent-catalog-title">
         <Stack>
           <PanelHeader>
-            <h2 id="agent-catalog-title" className="ao-ui-heading">Catálogo de agentes</h2>
-            <Badge tone="neutral">Amostra</Badge>
+            <h2 id="agent-catalog-title" className="ao-ui-heading">{t('catalogue')}</h2>
+            <Badge tone="neutral">{t('sample')}</Badge>
           </PanelHeader>
           {examples.map((agent, index) => (
             <Panel key={agent.id} as="div" appearance="subtle">
               <Stack gap="small">
                 <Button
                   variant="selection"
-                  aria-label={`Selecionar ${agent.name} — agente ${String(index + 1)} de ${String(examples.length)}`}
+                  aria-label={formatAgentSelection(t('selectionLabel'), { name: agent.name, ordinal: index + 1, total: examples.length })}
                   aria-pressed={agent.id === selected.id}
                   onClick={() => { onSelect(agent.id); }}
                 >
                   <span>{agent.name}</span>
-                  <span>{agent.id === selected.id ? 'Selecionado' : 'Selecionar'}</span>
+                  <span>{agent.id === selected.id ? t('selected') : t('select')}</span>
                 </Button>
                 <Facts items={[
-                  { label: 'Papel ilustrativo', value: agent.role },
-                  { label: 'Resumo', value: agent.summary },
+                  { label: t('role'), value: agent.role },
+                  { label: t('summary'), value: agent.summary },
                 ]} />
               </Stack>
             </Panel>
@@ -78,6 +80,7 @@ function initialSelection(state: AgentsPreviewState): string | null {
 
 /** Developer-only descriptions and local selection. No agent runtime or configuration. */
 export function AgentsPreview({ theme }: { readonly theme: ThemeConfig }) {
+  const t = useDemoTranslation('agents');
   const [selectedTheme, setSelectedTheme] = useState(theme);
   const [state, setState] = useState<AgentsPreviewState>('populated');
   const [selectedId, setSelectedId] = useState<string | null>(() => initialSelection('populated'));
@@ -89,9 +92,9 @@ export function AgentsPreview({ theme }: { readonly theme: ThemeConfig }) {
   }
 
   function content() {
-    if (state === 'loading') return <Feedback kind="status">Carregando prévia local</Feedback>;
-    if (state === 'empty') return <EmptyState title="Nenhum agente fictício">Não há perfis nesta amostra local.</EmptyState>;
-    if (state === 'unavailable') return <Feedback kind="error">Prévia indisponível</Feedback>;
+    if (state === 'loading') return <Feedback kind="status">{t('loading')}</Feedback>;
+    if (state === 'empty') return <EmptyState title={t('emptyTitle')}>{t('emptyDetail')}</EmptyState>;
+    if (state === 'unavailable') return <Feedback kind="error">{t('unavailable')}</Feedback>;
     return <AgentContent examples={agentExamplesFor(state)} selectedId={selectedId} onSelect={setSelectedId} />;
   }
 
@@ -103,17 +106,17 @@ export function AgentsPreview({ theme }: { readonly theme: ThemeConfig }) {
       scenarioControlName="agents-state"
       scenario={state}
       scenarioOptions={[
-        { value: 'populated', label: 'Agentes de exemplo' },
-        { value: 'duplicates', label: 'Nomes coincidentes' },
-        { value: 'loading', label: 'Carregando' },
-        { value: 'empty', label: 'Vazio' },
-        { value: 'unavailable', label: 'Indisponível' },
+        { value: 'populated', label: t('populatedScenario') },
+        { value: 'duplicates', label: t('duplicatesScenario') },
+        { value: 'loading', label: t('loadingScenario') },
+        { value: 'empty', label: t('emptyScenario') },
+        { value: 'unavailable', label: t('unavailableScenario') },
       ]}
       onScenarioChange={selectScenario}
-      banner="Prévia local — agentes fictícios; sem configuração, execução ou acesso real."
-      eyebrow="Agentes · prévia visual"
-      title="Agentes · demonstração"
-      description="Catálogo estático de perfis inventados, exclusivamente para leitura local."
+      banner={t('banner')}
+      eyebrow={t('eyebrow')}
+      title={t('title')}
+      description={t('description')}
     >
       {content()}
     </GalleryShell>
