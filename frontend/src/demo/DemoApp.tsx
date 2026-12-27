@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Label, LIGHT_THEME, Select, ThemeScope } from '@agent-office/design-system';
 import type { ThemeConfig } from '@agent-office/design-system';
 import { App } from '../app/App';
+import { KnowledgePreview } from './knowledge/KnowledgePreview';
 import { PlanningPreview } from './planning/PlanningPreview';
 import './demo.css';
 import { demoSessions, parseDemoKey } from './fixtures';
@@ -21,6 +22,7 @@ function writeParam(name: string, value: string) {
 export function DemoApp({ theme = LIGHT_THEME }: { readonly theme?: ThemeConfig }) {
   const view = new URLSearchParams(window.location.search).getAll('vista');
   if (view.length === 1 && view[0] === 'whiteboard') return <PlanningPreview theme={theme} />;
+  if (view.length === 1 && view[0] === 'conhecimento') return <KnowledgePreview theme={theme} />;
   return <ExistingDemo theme={theme} />;
 }
 
