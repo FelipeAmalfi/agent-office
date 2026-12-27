@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Eyebrow, Label, Select, ThemeScope } from '@agent-office/design-system';
 import type { ThemeConfig } from '@agent-office/design-system';
+import { useTranslation } from '../../i18n/locale-context';
 
 interface ScenarioOption {
   readonly value: string;
@@ -28,21 +29,22 @@ export function GalleryShell({
   scenarioControlName, scenario, scenarioOptions, onScenarioChange,
   banner, eyebrow, title, description, children,
 }: GalleryShellProps) {
+  const common = useTranslation('common');
   return (
     <ThemeScope theme={selectedTheme}>
-      <aside className="demo-banner" aria-label="Modo demonstração">
+      <aside className="demo-banner" aria-label={common('demoMode')}>
         <p><strong>{banner}</strong></p>
         <Label>
-          Cenário da prévia
+          {common('previewScenario')}
           <Select name={scenarioControlName} value={scenario} onChange={event => { onScenarioChange(event.target.value); }}>
             {scenarioOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
           </Select>
         </Label>
         <Label>
-          Tema da prévia
+          {common('previewTheme')}
           <Select name={themeControlName} value={selectedTheme.mode} onChange={event => { onThemeChange(event.target.value); }}>
-            <option value="light">Claro</option>
-            <option value="dark">Escuro</option>
+            <option value="light">{common('lightTheme')}</option>
+            <option value="dark">{common('darkTheme')}</option>
           </Select>
         </Label>
       </aside>

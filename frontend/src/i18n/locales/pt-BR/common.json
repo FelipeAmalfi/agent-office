@@ -6,5 +6,10 @@
   "runWorkflow": "Fluxo",
   "taskResearch": "Pesquisa",
   "taskAnalysis": "Análise",
-  "noRunsInSpace": "Nenhuma execução neste Space"
+  "noRunsInSpace": "Nenhuma execução neste Space",
+  "demoMode": "Modo demonstração",
+  "previewScenario": "Cenário da prévia",
+  "previewTheme": "Tema da prévia",
+  "lightTheme": "Claro",
+  "darkTheme": "Escuro"
 }

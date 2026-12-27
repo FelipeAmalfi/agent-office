@@ -2,16 +2,18 @@ import ptCommon from './locales/pt-BR/common.json';
 import ptHome from './locales/pt-BR/home.json';
 import ptConnectivity from './locales/pt-BR/connectivity.json';
 import ptFeed from './locales/pt-BR/feed.json';
+import ptKnowledge from './locales/pt-BR/knowledge.json';
 import enCommon from './locales/en-US/common.json';
 import enHome from './locales/en-US/home.json';
 import enConnectivity from './locales/en-US/connectivity.json';
 import enFeed from './locales/en-US/feed.json';
+import enKnowledge from './locales/en-US/knowledge.json';
 
 export const DEFAULT_LOCALE = 'pt-BR';
 export type Locale = 'pt-BR' | 'en-US';
 export const catalogs = Object.freeze({
-  'pt-BR': Object.freeze({ common: Object.freeze(ptCommon), home: Object.freeze(ptHome), connectivity: Object.freeze(ptConnectivity), feed: Object.freeze(ptFeed) }),
-  'en-US': Object.freeze({ common: Object.freeze(enCommon), home: Object.freeze(enHome), connectivity: Object.freeze(enConnectivity), feed: Object.freeze(enFeed) }),
+  'pt-BR': Object.freeze({ common: Object.freeze(ptCommon), home: Object.freeze(ptHome), connectivity: Object.freeze(ptConnectivity), feed: Object.freeze(ptFeed), knowledge: Object.freeze(ptKnowledge) }),
+  'en-US': Object.freeze({ common: Object.freeze(enCommon), home: Object.freeze(enHome), connectivity: Object.freeze(enConnectivity), feed: Object.freeze(enFeed), knowledge: Object.freeze(enKnowledge) }),
 });
 export type Namespace = keyof typeof catalogs['pt-BR'];
 export type MessageKey<N extends Namespace> = keyof typeof catalogs['pt-BR'][N] & string;

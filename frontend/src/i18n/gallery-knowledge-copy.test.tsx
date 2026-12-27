@@ -3,7 +3,6 @@ import { DARK_THEME, LIGHT_THEME } from '@agent-office/design-system';
 import { describe, expect, it, vi } from 'vitest';
 import { GalleryShell } from '../demo/shared/GalleryShell';
 import { KnowledgePreview } from '../demo/knowledge/KnowledgePreview';
-import { aurora } from '../demo/knowledge/knowledge-example';
 import { LocaleProvider } from './LocaleProvider';
 
 function knowledge(locale: 'pt-BR' | 'en-US' = 'pt-BR') {
@@ -55,6 +54,12 @@ const en = {
   unavailable: 'Preview unavailable. No data is being loaded.',
 };
 
+const fixtureText = [
+  'Guia da biblioteca Aurora fictícia', 'Space Aurora fictício', 'Revisão 2',
+  'Documento local inventado', 'Exemplo sintético', 'Amostra de atualização',
+  'Capítulo fictício 1, seção 2', 'A biblioteca de exemplo agrupa livros por assunto.',
+] as const;
+
 function expectNoActions() {
   expect(screen.getAllByRole('combobox')).toHaveLength(2);
   for (const role of ['button', 'link', 'textbox']) expect(screen.queryByRole(role)).not.toBeInTheDocument();
@@ -84,12 +89,12 @@ function expectSource(copy: typeof pt) {
   expect(source).toHaveClass('ao-ui-panel');
   expect(reference).toHaveClass('ao-ui-panel');
   for (const value of copy.labels) expect(screen.getByText(value)).toBeVisible();
-  for (const value of Object.values(aurora)) expect(screen.getByText(value)).toBeVisible();
+  for (const value of fixtureText) expect(screen.getByText(value)).toBeVisible();
   return source;
 }
 
 function expectAbsentSource() {
-  for (const value of Object.values(aurora)) expect(screen.queryByText(value)).not.toBeInTheDocument();
+  for (const value of fixtureText) expect(screen.queryByText(value)).not.toBeInTheDocument();
 }
 
 describe('AO059 focused gallery and Knowledge presentation', () => {
