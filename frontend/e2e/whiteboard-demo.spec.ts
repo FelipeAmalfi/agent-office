@@ -74,3 +74,77 @@ test('AO035 invalid or repeated demo query leaves the original viewer unchanged'
     await expect(page.getByRole('combobox', { name: 'Cenário da prévia' })).toHaveCount(0);
   }
 });
+
+test('AO044 Markdown preview is literal ordered text only, responsive and isolated', async ({ page }) => {
+  const unexpected: string[] = [];
+  const errors: string[] = [];
+  page.on('request', request => {
+    const target = new URL(request.url());
+    if (target.origin !== origin || request.method() !== 'GET' ||
+      ['xhr', 'fetch', 'eventsource', 'ping'].includes(request.resourceType()) ||
+      target.pathname.startsWith('/api/')) unexpected.push(request.resourceType());
+  });
+  page.on('websocket', socket => {
+    if (new URL(socket.url()).host !== new URL(origin).host) unexpected.push('websocket');
+  });
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url);
+  const panel = page.getByRole('region', { name: 'Prévia de especificação Markdown' });
+  const boundary = 'Amostra fictícia, não aprovada, somente leitura.';
+  const lines = [
+    boundary,
+    '# Projeto Atlas fictício',
+    'Fonte ilustrativa: atlas-example',
+    'Versão de origem: Revisão 3',
+    '## Objetivo',
+    'Planejamento de uma biblioteca de livros fictícia: organizar as ideias antes de detalhar o projeto.',
+    '## Etapas',
+    '1. atlas-step-objective — Definir objetivo',
+    '2. atlas-step-requirements — Organizar requisitos',
+    '3. atlas-step-decisions — Documentar decisões',
+    '## Pendências',
+    '- atlas-question-categories — Quais categorias de livros serão incluídas no exemplo?',
+  ];
+  await expect(panel.locator('p')).toHaveText(lines);
+  await expect(page.getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('link')).toHaveCount(0);
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByRole('combobox')).toHaveCount(2);
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie])).toEqual([0, 0, '']);
+  const scenario = page.getByRole('combobox', { name: 'Cenário da prévia' });
+  const theme = page.getByRole('combobox', { name: 'Tema da prévia' });
+  for (const mode of ['light', 'dark']) {
+    await theme.selectOption(mode);
+    await expect(page.locator('.ao-ui')).toHaveAttribute('data-ao-theme', mode);
+    await scenario.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('heading', { name: 'Nenhum fluxo fictício' })).toBeVisible();
+    await expect(panel).toHaveCount(0);
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('alert')).toContainText('Prévia indisponível');
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByText('Fonte ilustrativa: atlas-example')).toHaveCount(0);
+    await page.keyboard.press('Home');
+    await expect(panel.locator('p')).toHaveText(lines);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      const panelBox = await panel.boundingBox();
+      if (!panelBox) throw new Error('Missing Markdown panel');
+      const paragraphs = await panel.locator('p').all();
+      for (const paragraph of paragraphs) {
+        const box = await paragraph.boundingBox();
+        if (!box) throw new Error('Missing Markdown line');
+        expect(box.x + box.width).toBeLessThanOrEqual(panelBox.x + panelBox.width);
+      }
+    }
+  }
+  expect(page.url()).toBe(url);
+  await page.reload();
+  await expect(panel.locator('p')).toHaveText(lines);
+  await expect(page.locator('.ao-ui')).toHaveAttribute('data-ao-theme', 'light');
+  expect(page.url()).toBe(url);
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie])).toEqual([0, 0, '']);
+  expect(unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});

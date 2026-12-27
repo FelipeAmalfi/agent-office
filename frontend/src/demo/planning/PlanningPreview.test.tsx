@@ -47,3 +47,65 @@ describe('AO035 isolated planning preview', () => {
     expect(screen.getByRole('heading', { name: 'Whiteboard em preparação' })).toBeVisible();
   });
 });
+
+const markdownRegion = 'Prévia de especificação Markdown';
+const markdownBoundary = 'Amostra fictícia, não aprovada, somente leitura.';
+const expectedMarkdownLines = [
+  '# Projeto Atlas fictício',
+  'Fonte ilustrativa: atlas-example',
+  'Versão de origem: Revisão 3',
+  '## Objetivo',
+  'Planejamento de uma biblioteca de livros fictícia: organizar as ideias antes de detalhar o projeto.',
+  '## Etapas',
+  '1. atlas-step-objective — Definir objetivo',
+  '2. atlas-step-requirements — Organizar requisitos',
+  '3. atlas-step-decisions — Documentar decisões',
+  '## Pendências',
+  '- atlas-question-categories — Quais categorias de livros serão incluídas no exemplo?',
+];
+
+function markdownPanel() {
+  return screen.getByRole('region', { name: markdownRegion });
+}
+
+function expectMarkdown() {
+  const panel = within(markdownPanel());
+  expect(panel.getByText(markdownBoundary)).toBeVisible();
+  expect(expectedMarkdownLines.map(line => panel.getByText(line).textContent)).toEqual(expectedMarkdownLines);
+  expect(panel.queryByRole('link')).not.toBeInTheDocument();
+  expect(panel.queryByRole('button')).not.toBeInTheDocument();
+  expect(panel.queryByRole('heading', { name: '# Projeto Atlas fictício' })).not.toBeInTheDocument();
+}
+
+describe('AO044 deterministic local Markdown specification preview', () => {
+  it('S01/S02 presents literal, ordered lines with fixed source identity and version', () => {
+    open('?vista=whiteboard');
+    const panel = markdownPanel();
+    expectMarkdown();
+    expect(Array.from(panel.querySelectorAll('p')).map(line => line.textContent)).toEqual([
+      markdownBoundary, ...expectedMarkdownLines,
+    ]);
+    expect(screen.getAllByRole('combobox')).toHaveLength(2);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('S03/S04 removes the preview and its lines in empty/unavailable states and restores unchanged source', () => {
+    open('?vista=whiteboard');
+    const initialUrl = window.location.href;
+    const scenario = screen.getByRole('combobox', { name: 'Cenário da prévia' });
+    const theme = screen.getByRole('combobox', { name: 'Tema da prévia' });
+    for (const state of ['empty', 'unavailable']) {
+      fireEvent.change(scenario, { target: { value: state } });
+      expect(screen.queryByRole('region', { name: markdownRegion })).not.toBeInTheDocument();
+      for (const line of expectedMarkdownLines) expect(screen.queryByText(line)).not.toBeInTheDocument();
+      expect(screen.queryByText(markdownBoundary)).not.toBeInTheDocument();
+    }
+    fireEvent.change(theme, { target: { value: 'dark' } });
+    expect(screen.queryByRole('region', { name: markdownRegion })).not.toBeInTheDocument();
+    fireEvent.change(scenario, { target: { value: 'populated' } });
+    expectMarkdown();
+    expect(window.location.href).toBe(initialUrl);
+  });
+});
