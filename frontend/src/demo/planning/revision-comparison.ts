@@ -128,8 +128,8 @@ function describeQuestion(previous: PlanningQuestion | null, next: PlanningQuest
 export function comparePlanningRevisions(previous: unknown, next: unknown): RevisionComparisonResult {
   const before = parseSnapshot(previous);
   const after = parseSnapshot(next);
-  if (before === null || after === null || before.fixture.id !== after.fixture.id
-    || after.revision - before.revision !== 1) return unavailable;
+  if (before === null || after === null || before.fixture.id !== 'atlas-example'
+    || after.fixture.id !== before.fixture.id || after.revision - before.revision !== 1) return unavailable;
 
   const oldFixture = before.fixture;
   const newFixture = after.fixture;
