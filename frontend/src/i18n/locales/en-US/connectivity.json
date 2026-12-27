@@ -1,0 +1,17 @@
+{
+  "localLabel": "Local mode",
+  "localDetail": "The API URL has not been configured.",
+  "checkingLabel": "Checking API",
+  "checkingDetail": "Waiting for the health response.",
+  "onlineLabel": "API responded",
+  "onlineDetail": "Liveness does not prove readiness, authentication or availability of office resources.",
+  "unavailableLabel": "API unavailable",
+  "unavailableDetail": "Could not check the API. Confirm the URL and try again.",
+  "timeoutLabel": "API timeout",
+  "timeoutDetail": "No response was received within five seconds.",
+  "responseLabel": "Invalid response",
+  "responseDetail": "The API response did not match the expected health contract.",
+  "configurationLabel": "Invalid API URL",
+  "configurationDetail": "The configured URL must use HTTP or HTTPS, without credentials.",
+  "retryAccessible": "Try checking the API again"
+}

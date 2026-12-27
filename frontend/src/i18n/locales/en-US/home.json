@@ -1,0 +1,17 @@
+{
+  "office": "YOUR OFFICE",
+  "welcome": "Organize, track and build.",
+  "welcomeDetail": "A place to work with AI agents, keeping your decisions and approvals at the center.",
+  "explore": "Explore office",
+  "desk": "DESK",
+  "visual": "Visual foundation",
+  "priorities": "Priorities",
+  "emptyPriorities": "No priorities loaded",
+  "prioritiesDetail": "Priorities will be displayed when the execution domain is available.",
+  "runs": "Runs",
+  "runsDetail": "The monitoring panel is not connected yet.",
+  "missionControl": "View Mission Control",
+  "planning": "Planning",
+  "planningDetail": "Explore the space reserved for the whiteboard and specifications.",
+  "whiteboard": "View whiteboard"
+}
