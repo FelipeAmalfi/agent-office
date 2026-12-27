@@ -1,17 +1,40 @@
 /** Read-only, invented planning example. Never used in product routes. */
-interface PlanningFixture {
-  readonly version: string;
-  readonly description: string;
-  readonly steps: readonly string[];
-  readonly openQuestion: string;
+export interface PlanningStep {
+  readonly id: string;
+  readonly title: string;
 }
 
-export const atlas: PlanningFixture = {
+export interface PlanningQuestion {
+  readonly id: string;
+  readonly text: string;
+  readonly stepId: string | null;
+}
+
+export interface PlanningFixture {
+  readonly id: string;
+  readonly title: string;
+  readonly version: string;
+  readonly description: string | null;
+  readonly steps: readonly PlanningStep[];
+  readonly openQuestion: PlanningQuestion | null;
+}
+
+export const atlas: PlanningFixture = Object.freeze({
+  id: 'atlas-example',
+  title: 'Projeto Atlas fictício',
   version: 'Revisão 3',
   description: 'Planejamento de uma biblioteca de livros fictícia: organizar as ideias antes de detalhar o projeto.',
-  steps: ['Definir objetivo', 'Organizar requisitos', 'Documentar decisões'],
-  openQuestion: 'Quais categorias de livros serão incluídas no exemplo?',
-};
+  steps: Object.freeze([
+    Object.freeze({ id: 'atlas-step-objective', title: 'Definir objetivo' }),
+    Object.freeze({ id: 'atlas-step-requirements', title: 'Organizar requisitos' }),
+    Object.freeze({ id: 'atlas-step-decisions', title: 'Documentar decisões' }),
+  ]),
+  openQuestion: Object.freeze({
+    id: 'atlas-question-categories',
+    text: 'Quais categorias de livros serão incluídas no exemplo?',
+    stepId: null,
+  }),
+});
 
 export type PreviewState = 'populated' | 'empty' | 'unavailable';
 
