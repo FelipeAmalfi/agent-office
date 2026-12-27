@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { COLOR_ROLES, createTheme } from './theme';
-import type { ThemeConfig } from './theme';
+import { COLOR_ROLES, createTheme } from '../theme';
+import type { ThemeConfig } from '../theme';
 
 export function ThemeScope({theme,children}: {readonly theme:ThemeConfig;readonly children:ReactNode}) {
   const result=createTheme(theme);

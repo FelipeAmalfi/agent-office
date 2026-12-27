@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
-import { BrandMark } from './BrandMark';
+import { BrandMark } from './index';
 it('G1 approved orchestration mark geometry and accessibility', () => {
   const { container } = render(<><BrandMark /><BrandMark variant="light" label="Agent Office" /><BrandMark variant="dark" /></>);
   const svg = container.querySelectorAll('svg');

@@ -1,33 +1,49 @@
 # Agent Office UI — AO-020
 
-Standalone presentation library; **not connected to production pages yet**.
-Review the dev gallery before migrating the shell and all screens through separate
-behavior-preserving PRs. No application state, gateway, auth, routing, business
-rules or IO belongs here.
+Standalone presentation library. AO-038 organizes existing components internally
+without changing their public API, theme, visual behavior, or consumer usage.
+No application state, gateway, auth, routing, business rules or IO belongs here.
 
-## Sole visual source after migration
+## Sole visual source
 
 All visual primitives, iconography, colors, typography, spacing, radius, borders,
 shadows, badges and controls must originate in this design system. Feature modules
 compose UI, own business logic and workflow-specific presentation/layout using
 DS tokens. No new ad-hoc styles, raw icons or duplicate color/font scales.
-An exception requires Guardian review, explicit ADR and human approval. Existing
-legacy components/styles remain untouched temporarily during this standalone PR,
-then migrate all usages; enforce consumption after those migration PRs. The
-current AST guard enforces inward UI dependencies and deliberately does not
-invalidate legacy product screens. No claim that migration is complete.
+An exception requires Guardian review, explicit ADR and human approval.
 
-## Component catalog
+## Atomic organization
 
-| Module | Finite API |
+The taxonomy is pragmatic: foundations contain visual infrastructure and generic
+layout; atoms contain indivisible reusable primitives and native controls;
+molecules group reusable structure, feedback, and data presentation. Organisms,
+templates and pages remain feature-owned compositions until a shared,
+behavior-independent component actually warrants promotion. No empty layers or
+product behavior belong in this library.
+
+Components import other internal modules directly, never through the public
+facade. Atoms remain independent of molecules and foundations; foundations
+remain independent of atoms and molecules, and may use root theme tokens.
+Molecules can compose atoms and foundations. No production module imports tests.
+
+| Internal location (under src/) | Public API |
 | --- | --- |
-| primitives.tsx | Panel (section/article/div), PanelHeader, Eyebrow, Badge (accent/neutral/good/warn/bad) |
-| Button.tsx | primary/quiet/text; native type defaults to button; explicit submit, disabled and ref |
-| Icon.tsx | all nine legacy glyphs unchanged: today, office, build, projects, operate, knowledge, settings, arrow, empty; sizes 16/19/20/22/24/29/32 include all current usage |
-| BrandMark.tsx + brand/ | approved logo 01 orchestration, app/light/dark native SVG and outlined lockup asset; decorative by default, optional explicit meaningful label |
-| fields.tsx | Field, Label, Input, Select, Textarea, Help, ErrorText; native props and refs, caller-owned label/description/invalid IDs |
-| feedback.tsx | Feedback info/static, status/polite atomic, error/alert; EmptyState with h2/h3 |
-| layout.tsx | Stack/Grid small/medium/large gaps; 2/3 columns collapsing to one; native Facts dl |
+| foundations/ThemeScope.tsx + root theme.ts | ThemeScope, theme presets, createTheme, roles and types |
+| foundations/layout.tsx | Stack/Grid, small/medium/large gaps, 2/3 columns collapsing to one; Gap |
+| atoms/Button.tsx | primary/quiet/text/selection; native type defaults to button; explicit submit, disabled and ref |
+| atoms/Icon.tsx | all nine legacy glyphs unchanged: today, office, build, projects, operate, knowledge, settings, arrow, empty; sizes 16/19/20/22/24/29/32 |
+| atoms/BrandMark.tsx + root brand/ | approved logo 01 orchestration, app/light/dark native SVG and outlined lockup asset; decorative by default, optional explicit meaningful label |
+| atoms/primitives.tsx | Eyebrow, Badge (accent/neutral/good/warn/bad), StatusDot (decorative with visible status text); BadgeTone |
+| atoms/fields.tsx | Label, Input, Select, Textarea, Help, ErrorText, FieldMessage; native props and refs, caller-owned label/description/invalid IDs |
+| molecules/Panel.tsx | Panel (section/article/div; default/subtle), PanelHeader |
+| molecules/Field.tsx | Field wrapper; compose native controls and labels |
+| molecules/feedback.tsx | Feedback info/static, status/polite atomic, error/alert; EmptyState with h2/h3 |
+| molecules/data.tsx | Facts (native dl; stack/tiles), ItemList (unordered/ordered) |
+
+Root index.ts remains the public named export facade. Root theme.ts, ui.css and
+brand/*.svg remain at their stable paths for package exports and existing token
+and asset checks. These paths are intentionally not moved into layer folders;
+consumers do not import internal modules by path.
 
 Import the public stylesheet and ThemeScope from the package; do not deep-import source. ThemeScope applies scoped variables only for a validated configuration. Typography classes:
 ao-ui-heading, ao-ui-description, ao-ui-eyebrow; ao-ui-link styles a caller-owned
@@ -85,7 +101,7 @@ keyboard, focus, responsive widths, computed normal text contrast 4.5:1 / large
 These are targeted checks, not a full WCAG certification. AST import guard is
 static, not a runtime sandbox. No new dependency or external provider.
 
-After merge migrate shell/session/budget/chat/runs/feed/home, preserve existing
-state/security contracts, extract run-specific copy/presentation in its feature.
+Preserve state and security contracts when composing feature views; keep
+workflow-specific copy and presentation in its feature.
 Tables, filters, tabs, dialogs, timelines, whiteboard/chat-message primitives
 remain catalog candidates until actual contracts and use cases justify them.

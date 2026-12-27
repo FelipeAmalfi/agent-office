@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { Button } from './Button';
+import { Button } from './index';
 describe('AO-020 G3 — native button semantics', () => {
   it('Given a form, when the default button is activated, then it does not submit', () => {
     const submit = vi.fn((event: React.SubmitEvent) => { event.preventDefault(); });

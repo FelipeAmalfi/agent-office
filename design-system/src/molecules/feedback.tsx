@@ -1,5 +1,5 @@
 import type { ComponentPropsWithRef, ReactNode } from 'react';
-import { Icon } from './Icon';
+import { Icon } from '../atoms/Icon';
 type FeedbackKind = 'info' | 'status' | 'error';
 type FeedbackProps = Omit<ComponentPropsWithRef<'div'>, 'role' | 'aria-live' | 'aria-atomic'> & { readonly kind: FeedbackKind };
 export function Feedback({ kind, className = '', ...props }: FeedbackProps) {
