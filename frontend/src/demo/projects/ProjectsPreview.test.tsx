@@ -2,6 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { HashRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { DemoApp } from '../DemoApp';
+import { ProjectContent } from './ProjectsPreview';
+import { projectExamples, resolveProjectDetail } from './projects-example';
 
 const horizon = 'Projeto Horizonte (exemplo)';
 const farol = 'Projeto Farol (exemplo)';
@@ -61,6 +63,28 @@ describe('AO039 Projects local read-only preview', () => {
     fireEvent.change(scenario, { target: { value: 'no-milestones' } });
     expect(detail().getByText('Não informado')).toBeVisible();
     expect(detail().getByText('Nenhum marco informado')).toBeVisible();
+  });
+
+  it('P08 resolves exact IDs and fails closed for missing, unknown or duplicate IDs', () => {
+    const first = projectExamples[0];
+    expect(resolveProjectDetail(projectExamples, first.id)).toBe(first);
+    expect(Object.isFrozen(projectExamples)).toBe(true);
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(Object.isFrozen(first.milestones)).toBe(true);
+    expect(Object.isFrozen(first.milestones[0])).toBe(true);
+    expect(resolveProjectDetail([{ ...first, id: '' }, first], first.id)).toBeUndefined();
+    expect(resolveProjectDetail([first, projectExamples[1], projectExamples[1]], first.id)).toBeUndefined();
+    const { rerender } = render(<ProjectContent examples={projectExamples} selectedId={first.id} onSelect={() => undefined} />);
+    expect(detail().getByText(horizon)).toBeVisible();
+    for (const id of [null, '', 'example-project-A', 'unknown']) {
+      rerender(<ProjectContent examples={projectExamples} selectedId={id} onSelect={() => undefined} />);
+      expect(screen.getByRole('alert')).toHaveTextContent('Prévia indisponível');
+      expect(screen.queryByText(horizon)).not.toBeInTheDocument();
+    }
+    rerender(<ProjectContent examples={[first, { ...first, objective: 'Outro objetivo' }]} selectedId={first.id} onSelect={() => undefined} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Prévia indisponível');
+    expect(screen.queryByText(horizon)).not.toBeInTheDocument();
+    expect(screen.queryByText('Outro objetivo')).not.toBeInTheDocument();
   });
 
   it.each([
