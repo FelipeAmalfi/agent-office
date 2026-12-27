@@ -7,6 +7,8 @@ import type { ThemeConfig } from '@agent-office/design-system';
 import { atlas, parsePreviewState } from './planning-example';
 import type { PreviewState } from './planning-example';
 import { projectMarkdownPreview } from './markdown-preview';
+import { atlasRevision4 } from './comparison-example';
+import { comparePlanningRevisions } from './revision-comparison';
 
 function PlanningContent({ state }: { readonly state: PreviewState }) {
   if (state === 'empty') {
@@ -17,6 +19,8 @@ function PlanningContent({ state }: { readonly state: PreviewState }) {
   }
   const markdown = projectMarkdownPreview(atlas);
   if (markdown.kind === 'unavailable') return <Feedback kind="error">Prévia indisponível. Nenhum dado está sendo carregado.</Feedback>;
+  const comparison = comparePlanningRevisions(atlas, atlasRevision4);
+  if (comparison.kind === 'unavailable') return <Feedback kind="error">Prévia indisponível. Nenhum dado está sendo carregado.</Feedback>;
   return (
     <Stack>
       <Grid>
@@ -55,6 +59,20 @@ function PlanningContent({ state }: { readonly state: PreviewState }) {
           <Panel as="div" appearance="subtle">
             <Stack gap="small">
               {markdown.lines.map((line, index) => <p key={index}>{line}</p>)}
+            </Stack>
+          </Panel>
+        </Stack>
+      </Panel>
+      <Panel aria-labelledby="planning-comparison-title">
+        <Stack>
+          <PanelHeader>
+            <h2 id="planning-comparison-title" className="ao-ui-heading">Comparação ilustrativa de revisões</h2>
+            <Badge tone="neutral">Somente leitura</Badge>
+          </PanelHeader>
+          <p>Duas revisões fictícias, não aprovadas; não representa histórico real.</p>
+          <Panel as="div" appearance="subtle">
+            <Stack gap="small">
+              {comparison.lines.map((line, index) => <p key={index}>{line}</p>)}
             </Stack>
           </Panel>
         </Stack>
