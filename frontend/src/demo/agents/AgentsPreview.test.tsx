@@ -2,6 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { HashRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { DemoApp } from '../DemoApp';
+import { AgentContent } from './AgentsPreview';
+import { agentExamples, duplicateAgentExamples, resolveAgentDetail } from './agents-example';
 
 const aurora = 'Agente Aurora (exemplo)';
 const brisa = 'Agente Brisa (exemplo)';
@@ -64,6 +66,32 @@ describe('AO040 Agents local read-only preview', () => {
     expect(detail().getByText('Glossário de outro acervo inventado.')).toBeVisible();
     expect(detail().queryByText('Agrupamento de referências fictícias.')).not.toBeInTheDocument();
     expect(detail().queryByText('Vocabulário de uma biblioteca inventada.')).not.toBeInTheDocument();
+  });
+
+  it('A08 accepts exact local identity and hides all content on invalid or repeated IDs', () => {
+    const first = agentExamples[0];
+    expect(resolveAgentDetail(agentExamples, first.id)).toBe(first);
+    expect(Object.isFrozen(agentExamples)).toBe(true);
+    expect(Object.isFrozen(duplicateAgentExamples)).toBe(true);
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(duplicateAgentExamples.every(Object.isFrozen)).toBe(true);
+    expect(resolveAgentDetail([{ ...first, id: '' }, first], first.id)).toBeUndefined();
+    expect(resolveAgentDetail([first, agentExamples[1], agentExamples[1]], first.id)).toBeUndefined();
+    const { rerender } = render(<AgentContent examples={agentExamples} selectedId={first.id} onSelect={() => undefined} />);
+    expect(detail().getByText(aurora)).toBeVisible();
+    for (const id of [undefined, null, '', 1, {}, 'example-agent-A', 'unknown']) {
+      rerender(<AgentContent examples={agentExamples} selectedId={id} onSelect={() => undefined} />);
+      expect(screen.getByRole('alert')).toHaveTextContent('Prévia indisponível');
+      expect(screen.queryByText(aurora)).not.toBeInTheDocument();
+      expect(screen.queryByText(brisa)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    }
+    rerender(<AgentContent examples={[first, { ...first, note: 'Outra nota fictícia.' }]} selectedId={first.id} onSelect={() => undefined} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Prévia indisponível');
+    expect(screen.queryByText(aurora)).not.toBeInTheDocument();
+    expect(screen.queryByText('Outra nota fictícia.')).not.toBeInTheDocument();
+    rerender(<AgentContent examples={[{ ...first, specialization: null, note: null }]} selectedId={first.id} onSelect={() => undefined} />);
+    expect(detail().getAllByText('Não informado')).toHaveLength(2);
   });
 
   it.each([
