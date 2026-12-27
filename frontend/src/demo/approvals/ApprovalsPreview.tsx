@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import {
-  Badge, Button, DARK_THEME, EmptyState, Eyebrow, Facts, Feedback, Grid,
-  Label, LIGHT_THEME, Panel, PanelHeader, Select, Stack, ThemeScope,
+  Badge, Button, DARK_THEME, EmptyState, Facts, Feedback, Grid,
+  LIGHT_THEME, Panel, PanelHeader, Stack,
 } from '@agent-office/design-system';
 import type { ThemeConfig } from '@agent-office/design-system';
+import { GalleryShell } from '../shared/GalleryShell';
 import { approvalExamplesFor, parseApprovalsPreviewState, resolveApprovalDetail } from './approvals-example';
 import type { ApprovalExample, ApprovalsPreviewState } from './approvals-example';
 
@@ -96,37 +97,26 @@ export function ApprovalsPreview({ theme }: { readonly theme: ThemeConfig }) {
   }
 
   return (
-    <ThemeScope theme={selectedTheme}>
-      <aside className="demo-banner" aria-label="Modo demonstração">
-        <p><strong>Prévia local — solicitações fictícias; sem decisão, autorização ou ação real.</strong></p>
-        <Label>
-          Cenário da prévia
-          <Select name="approvals-state" value={state} onChange={event => { selectScenario(event.target.value); }}>
-            <option value="populated">Solicitações de exemplo</option>
-            <option value="duplicates">Nomes coincidentes</option>
-            <option value="loading">Carregando</option>
-            <option value="empty">Vazio</option>
-            <option value="unavailable">Indisponível</option>
-          </Select>
-        </Label>
-        <Label>
-          Tema da prévia
-          <Select name="approvals-theme" value={selectedTheme.mode} onChange={event => {
-            setSelectedTheme(event.target.value === 'dark' ? DARK_THEME : LIGHT_THEME);
-          }}>
-            <option value="light">Claro</option>
-            <option value="dark">Escuro</option>
-          </Select>
-        </Label>
-      </aside>
-      <main className="main-content">
-        <header className="page-heading">
-          <Eyebrow>Aprovações · prévia visual</Eyebrow>
-          <h1>Aprovações · demonstração</h1>
-          <p>Catálogo estático de registros inventados, exclusivamente para leitura local.</p>
-        </header>
-        {content()}
-      </main>
-    </ThemeScope>
+    <GalleryShell
+      selectedTheme={selectedTheme}
+      themeControlName="approvals-theme"
+      onThemeChange={value => { setSelectedTheme(value === 'dark' ? DARK_THEME : LIGHT_THEME); }}
+      scenarioControlName="approvals-state"
+      scenario={state}
+      scenarioOptions={[
+        { value: 'populated', label: 'Solicitações de exemplo' },
+        { value: 'duplicates', label: 'Nomes coincidentes' },
+        { value: 'loading', label: 'Carregando' },
+        { value: 'empty', label: 'Vazio' },
+        { value: 'unavailable', label: 'Indisponível' },
+      ]}
+      onScenarioChange={selectScenario}
+      banner="Prévia local — solicitações fictícias; sem decisão, autorização ou ação real."
+      eyebrow="Aprovações · prévia visual"
+      title="Aprovações · demonstração"
+      description="Catálogo estático de registros inventados, exclusivamente para leitura local."
+    >
+      {content()}
+    </GalleryShell>
   );
 }
