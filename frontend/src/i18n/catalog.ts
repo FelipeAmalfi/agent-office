@@ -1,3 +1,5 @@
+import ptSession from './locales/pt-BR/session.json';
+import enSession from './locales/en-US/session.json';
 import ptBudget from './locales/pt-BR/budget.json';
 import enBudget from './locales/en-US/budget.json';
 import ptCommon from './locales/pt-BR/common.json';
@@ -14,8 +16,8 @@ import enChat from './locales/en-US/chat.json';
 export const DEFAULT_LOCALE = 'pt-BR';
 export type Locale = 'pt-BR' | 'en-US';
 export const catalogs = Object.freeze({
-  'pt-BR': Object.freeze({ common: Object.freeze(ptCommon), home: Object.freeze(ptHome), connectivity: Object.freeze(ptConnectivity), feed: Object.freeze(ptFeed), chat: Object.freeze(ptChat), budget: Object.freeze(ptBudget) }),
-  'en-US': Object.freeze({ common: Object.freeze(enCommon), home: Object.freeze(enHome), connectivity: Object.freeze(enConnectivity), feed: Object.freeze(enFeed), chat: Object.freeze(enChat), budget: Object.freeze(enBudget) }),
+  'pt-BR': Object.freeze({ common: Object.freeze(ptCommon), home: Object.freeze(ptHome), connectivity: Object.freeze(ptConnectivity), feed: Object.freeze(ptFeed), chat: Object.freeze(ptChat), budget: Object.freeze(ptBudget), session: Object.freeze(ptSession) }),
+  'en-US': Object.freeze({ common: Object.freeze(enCommon), home: Object.freeze(enHome), connectivity: Object.freeze(enConnectivity), feed: Object.freeze(enFeed), chat: Object.freeze(enChat), budget: Object.freeze(enBudget), session: Object.freeze(enSession) }),
 });
 export type Namespace = keyof typeof catalogs['pt-BR'];
 export type MessageKey<N extends Namespace> = keyof typeof catalogs['pt-BR'][N] & string;
