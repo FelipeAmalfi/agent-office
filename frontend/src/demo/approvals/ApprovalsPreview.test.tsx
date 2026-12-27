@@ -2,6 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { HashRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { DemoApp } from '../DemoApp';
+import { ApprovalContent } from './ApprovalsPreview';
+import { approvalExamples, duplicateApprovalExamples, resolveApprovalDetail } from './approvals-example';
 
 const aurora = 'Solicitação Aurora (exemplo)';
 const brisa = 'Solicitação Brisa (exemplo)';
@@ -71,6 +73,32 @@ describe('AO041 Approvals local read-only preview', () => {
     expect(detail().queryByText('Nota de uma biblioteca fictícia.')).not.toBeInTheDocument();
   });
 
+  it('B08 accepts exact local identity and hides all content on invalid or repeated IDs', () => {
+    const first = approvalExamples[0];
+    expect(resolveApprovalDetail(approvalExamples, first.id)).toBe(first);
+    expect(Object.isFrozen(approvalExamples)).toBe(true);
+    expect(Object.isFrozen(duplicateApprovalExamples)).toBe(true);
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(duplicateApprovalExamples.every(Object.isFrozen)).toBe(true);
+    expect(resolveApprovalDetail([{ ...first, id: '' }, first], first.id)).toBeUndefined();
+    expect(resolveApprovalDetail([first, approvalExamples[1], approvalExamples[1]], first.id)).toBeUndefined();
+    const { rerender } = render(<ApprovalContent examples={approvalExamples} selectedId={first.id} onSelect={() => undefined} />);
+    expect(detail().getByText(aurora)).toBeVisible();
+    for (const id of [undefined, null, '', 1, {}, 'example-request-A', 'unknown']) {
+      rerender(<ApprovalContent examples={approvalExamples} selectedId={id} onSelect={() => undefined} />);
+      expect(screen.getByRole('alert')).toHaveTextContent('Prévia indisponível');
+      expect(screen.queryByText(aurora)).not.toBeInTheDocument();
+      expect(screen.queryByText(brisa)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    }
+    rerender(<ApprovalContent examples={[first, { ...first, note: 'Outra nota fictícia.' }]} selectedId={first.id} onSelect={() => undefined} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Prévia indisponível');
+    expect(screen.queryByText(aurora)).not.toBeInTheDocument();
+    expect(screen.queryByText('Outra nota fictícia.')).not.toBeInTheDocument();
+    rerender(<ApprovalContent examples={[{ ...first, context: null, note: null }]} selectedId={first.id} onSelect={() => undefined} />);
+    expect(detail().getAllByText('Não informado')).toHaveLength(2);
+  });
+
   it.each([
     ['loading', 'Carregando prévia local', 'status'],
     ['empty', 'Nenhuma solicitação fictícia', 'heading'],
@@ -91,7 +119,7 @@ describe('AO041 Approvals local read-only preview', () => {
     expect(selectRequest(aurora, 1)).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it.each(['', '?vista=Aprovações', '?vista=invalid', '?vista=aprovacoes&vista=aprovacoes', '?vista=aprovacoes&vista=whiteboard', '?vista=conhecimento&vista=aprovacoes', '?vista=projetos&vista=aprovacoes', '?vista=agentes&vista=aprovacoes'])('B06 preserves default for %s', search => {
+  it.each(['', '?vista=Aprovacoes', '?vista=Aprovações', '?vista=invalid', '?vista=aprovacoes&vista=aprovacoes', '?vista=aprovacoes&vista=whiteboard', '?vista=conhecimento&vista=aprovacoes', '?vista=projetos&vista=aprovacoes', '?vista=agentes&vista=aprovacoes'])('B06 preserves default for %s', search => {
     open(search);
     expect(screen.getByRole('heading', { name: 'Aprovações em preparação' })).toBeVisible();
     expect(screen.getByRole('combobox', { name: /^Estado$/ })).toBeVisible();

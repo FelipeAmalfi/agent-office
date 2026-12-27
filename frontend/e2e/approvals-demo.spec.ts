@@ -119,7 +119,7 @@ test('AO041 production excludes invented approval catalogue and preserves other 
   await expect(page.getByText(aurora)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Aprovações em preparação' })).toBeVisible();
   await expect(page.getByRole('heading', { name: heading })).toHaveCount(0);
-  for (const search of ['', '?vista=Aprovações', '?vista=invalid', '?vista=aprovacoes&vista=aprovacoes', '?vista=whiteboard&vista=aprovacoes', '?vista=aprovacoes&vista=projetos', '?vista=aprovacoes&vista=agentes']) {
+  for (const search of ['', '?vista=Aprovacoes', '?vista=Aprovações', '?vista=invalid', '?vista=aprovacoes&vista=aprovacoes', '?vista=whiteboard&vista=aprovacoes', '?vista=aprovacoes&vista=projetos', '?vista=aprovacoes&vista=agentes']) {
     await page.goto(origin + '/demo.html' + search + '#/aprovacoes');
     await expect(page.getByRole('combobox', { name: 'Estado', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: heading })).toHaveCount(0);
