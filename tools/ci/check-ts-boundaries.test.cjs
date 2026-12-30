@@ -188,6 +188,23 @@ for (const css of [".x { color:#ffffff; }", ".x { padding:12px; }", ".x { font-s
 assert.deepEqual(inspectSource(ts,"frontend/src/app/App.tsx",'import { Home } from "../features/home"; import { BrandMark } from "@agent-office/design-system";'),[]);
 assert.ok(inspectSource(ts,"frontend/src/features/chat/LocalScratch.tsx",'export const X = () => <textarea/>;').length);
 console.log("AO026 stage A visual/facade assertions passed (synthetic)");
+// AO050: Projects joins the closed facade list with one named view; nothing else becomes public.
+const projectsIndex = "frontend/src/features/projects/index.ts";
+for (const [file, source] of [
+  ["frontend/src/demo/projects/ProjectsPreview.tsx", 'import { ProjectsView } from "../../features/projects";'],
+  ["frontend/src/app/App.tsx", 'import { ProjectsView } from "../features/projects";'],
+  [projectsIndex, 'export { ProjectsView } from "./ProjectsView";'],
+]) assert.deepEqual(inspectSource(ts, file, source), [], "expected Projects facade acceptance: " + source);
+for (const [file, source] of [
+  ["frontend/src/demo/projects/ProjectsPreview.tsx", 'import { ProjectsView } from "../../features/projects/ProjectsView";'],
+  ["frontend/src/demo/projects/ProjectsPreview.tsx", 'import type { ProjectsState } from "../../features/projects/model";'],
+  ["frontend/src/app/App.tsx", 'import { ProjectDetail } from "../features/projects";'],
+  ["frontend/src/app/App.tsx", 'import * as projects from "../features/projects";'],
+  [projectsIndex, 'export * from "./ProjectsView";'],
+  [projectsIndex, 'export { ProjectsView } from "./ProjectsView"; export type { ProjectsState } from "./model";'],
+  ["frontend/src/features/projects/ProjectsView.tsx", 'import { projectExamples } from "../../demo/projects/projects-example";'],
+]) assert.ok(inspectSource(ts, file, source).length, "expected Projects boundary failure: " + source);
+console.log("AO050 Projects facade assertions passed (synthetic)");
 for (const source of ['export * from "./Home";','export { Secret } from "./Home";','export { Home } from "./Home"; export { Hidden } from "./hidden";','import { Home } from "./Home"; export { Home };']) {
   assert.ok(inspectSource(ts,"frontend/src/features/home/index.ts",source).length,"expected closed feature facade rejection "+source);
 }

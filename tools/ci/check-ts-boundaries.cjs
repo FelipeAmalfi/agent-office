@@ -111,6 +111,7 @@ const MIGRATED_VISUAL = new Set([
 const FEATURE_FACADES = new Map([
   ["home","Home"],["connectivity","ConnectionMonitor"],["budget","BudgetPage"],
   ["chat","ChatPage"],["feed","FeedPage"],["mission-control","MissionControlPage"],["session","SessionPage"],
+  ["projects","ProjectsView"],
 ].map(([feature,entry]) => ["frontend/src/features/"+feature+"/index.ts",entry]));
 const HEALTH_FACADE = "frontend/src/features/connectivity/port.ts";
 const SESSION_ROOT = "frontend/src/features/session/";
