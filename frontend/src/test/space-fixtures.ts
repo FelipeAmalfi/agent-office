@@ -1,5 +1,5 @@
 import type { SpaceResponse } from '../api/space';
-import type { SessionPort, SpaceContext } from '../features/session/session-port';
+import type { SessionPort, SpaceContext } from '../features/session/port';
 
 /** Synthetic values for tests only. The tokens have the right shape and no signature or meaning. */
 export const SPACE_A = '11111111-1111-4111-8111-111111111111';

@@ -1,0 +1,16 @@
+{
+  "office": "SEU ESCRITÓRIO",
+  "welcome": "Organize, acompanhe e construa.",
+  "welcomeDetail": "Um espaço para trabalhar com agentes de IA, mantendo suas decisões e aprovações no centro.",
+  "explore": "Explorar escritório",
+  "desk": "MESA",
+  "visual": "Base visual",
+  "priorities": "Prioridades",
+  "emptyPriorities": "Nenhuma prioridade carregada",
+  "prioritiesDetail": "As prioridades serão exibidas quando o domínio de execução estiver disponível.",
+  "runs": "Execuções",
+  "runsDetail": "O painel de acompanhamento ainda não está conectado.",
+  "planning": "Planejamento",
+  "planningDetail": "Explore o espaço reservado ao whiteboard e às especificações.",
+  "whiteboard": "Ver whiteboard"
+}

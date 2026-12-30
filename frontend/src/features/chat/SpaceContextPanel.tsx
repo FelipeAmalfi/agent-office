@@ -1,22 +1,21 @@
+import { Eyebrow, Facts, Panel, PanelHeader } from '@agent-office/design-system';
+import { useTranslation } from '../../i18n/locale-context';
 import { Link } from 'react-router-dom';
-import { isTerminal, type RunsState } from '../mission-control/runs';
+import { isTerminal, type RunsState } from '../mission-control/model';
 
 function RunsSummary({ runs }: { readonly runs: RunsState }) {
+  const t = useTranslation('chat');
   switch (runs.kind) {
     case 'unavailable':
-      return <p>Execuções indisponíveis: não há uma fonte de execuções para este Space.</p>;
+      return <p className="ao-ui-description">{t('runsUnavailable')}</p>;
     case 'empty':
-      return <p>Nenhuma execução neste Space.</p>;
+      return <p className="ao-ui-description">{t('runsEmpty')}</p>;
     case 'error':
-      return <p>Não foi possível carregar as execuções. Isso não significa que a lista esteja vazia.</p>;
+      return <p className="ao-ui-description">{t('runsError')}</p>;
     case 'ready': {
       const final = runs.runs.filter((run) => isTerminal(run.status)).length;
       return (
-        <dl className="chat-counts">
-          <div><dt>Execuções na lista</dt><dd>{runs.runs.length}</dd></div>
-          <div><dt>Em aberto</dt><dd>{runs.runs.length - final}</dd></div>
-          <div><dt>Em estado final</dt><dd>{final}</dd></div>
-        </dl>
+        <Facts className="chat-counts" items={[{ label: t('runsTotal'), value: runs.runs.length }, { label: t('runsOpen'), value: runs.runs.length - final }, { label: t('runsFinal'), value: final }]} />
       );
     }
   }
@@ -24,14 +23,16 @@ function RunsSummary({ runs }: { readonly runs: RunsState }) {
 
 /** Read-only and independent of the draft. `runs` must already be resolved for this Space. */
 export function SpaceContextPanel({ displayName, runs }: { readonly displayName: string; readonly runs: RunsState }) {
+  const t = useTranslation('chat');
+  const common = useTranslation('common');
   return (
-    <section className="panel" aria-labelledby="chat-context-title">
-      <div className="panel__header"><p className="eyebrow">CONTEXTO</p></div>
-      <h2 id="chat-context-title">Contexto do Space</h2>
-      <p className="space-name">{displayName}</p>
-      <p>As execuções exibidas já existem e não estão ligadas a este rascunho.</p>
+    <Panel aria-labelledby="chat-context-title">
+      <PanelHeader><Eyebrow>{t('contextEyebrow')}</Eyebrow></PanelHeader>
+      <h2 id="chat-context-title" className="ao-ui-heading">{t('contextTitle')}</h2>
+      <p className="ao-ui-description">{displayName}</p>
+      <p className="ao-ui-description">{t('contextDescription')}</p>
       <RunsSummary runs={runs} />
-      <Link className="card-link" to="/execucoes">Ver Mission Control</Link>
-    </section>
+      <Link className="ao-ui-link chat-link" to="/execucoes">{common('missionControl')}</Link>
+    </Panel>
   );
 }

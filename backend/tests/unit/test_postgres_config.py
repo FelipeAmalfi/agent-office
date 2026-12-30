@@ -7,11 +7,11 @@ import psycopg
 import pytest
 from psycopg.conninfo import make_conninfo
 
-from app.adapters.postgres_runs import PostgresRunUnitOfWork
-from app.application.ports.runs import RunPermission
-from app.application.run_service import RunOperationFailed
-from app.domain.identifiers import PrincipalId, SpaceId
-from app.domain.run import RunId, RunScope
+from app.contexts.runs.adapters.postgres_runs import PostgresRunUnitOfWork
+from app.contexts.runs.application.ports.runs import RunPermission
+from app.contexts.runs.application.run_service import RunOperationFailed
+from app.contexts.runs.domain.run import RunId, RunScope
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
 _SCOPE = RunScope(
     PrincipalId.parse("00000000-0000-4000-8000-000000000001"),

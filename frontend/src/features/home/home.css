@@ -1,0 +1,11 @@
+.ao-ui .welcome { background:var(--ao-ui-primary-container); color:var(--ao-ui-on-primary-container); border-color:var(--ao-ui-outline); padding:clamp(var(--ao-ui-space-5),3vw,var(--ao-ui-space-8)); margin-bottom:var(--ao-ui-space-6); }
+.ao-ui .welcome .ao-ui-eyebrow,.ao-ui .welcome .ao-ui-description { color:var(--ao-ui-on-primary-container); }
+.ao-ui .welcome h2 { margin:var(--ao-ui-space-3) 0 var(--ao-ui-space-2); font-size:var(--ao-ui-hero-title); }
+.ao-ui .welcome .ao-ui-description { max-width:49ch; margin:0 0 var(--ao-ui-space-6); }
+.ao-ui .home-grid { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:var(--ao-ui-space-4); }
+.ao-ui .secondary-grid { display:grid; gap:var(--ao-ui-space-4); }
+@media(max-width:1040px) {
+  .ao-ui .home-grid { grid-template-columns:minmax(0,1fr); }
+  .ao-ui .secondary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:700px) { .ao-ui .secondary-grid { grid-template-columns:minmax(0,1fr); } }

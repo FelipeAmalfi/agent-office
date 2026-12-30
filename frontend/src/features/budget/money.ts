@@ -1,5 +1,4 @@
 import { MAX_BUDGET_MINOR } from '../../domain/budget';
-import type { BudgetPreference } from '../../domain/budget';
 
 export { currencies, MAX_BUDGET_MINOR } from '../../domain/budget';
 export type { BudgetPreference, Currency } from '../../domain/budget';
@@ -22,9 +21,7 @@ export function parseLimit(input: string): ParsedLimit {
   return limitMinor > MAX_BUDGET_MINOR ? { ok: false, reason: 'too-large' } : { ok: true, limitMinor };
 }
 
-export function formatBudget({ currency, limitMinor }: BudgetPreference): string {
-  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(limitMinor / 100);
-}
+export { formatBudget } from '../../domain/budget-format';
 
 /** Same amount without the symbol, in the format `parseLimit` accepts. */
 export function formatLimitInput(limitMinor: number): string {

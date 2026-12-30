@@ -21,7 +21,7 @@ export default defineConfig({
   },
   webServer: {
     cwd,
-    command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4174 --strictPort',
+    command: 'node ../node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4174 --strictPort',
     url: 'http://127.0.0.1:4174/e2e/harness/space-session.html',
     reuseExistingServer: false,
     timeout: 15000,

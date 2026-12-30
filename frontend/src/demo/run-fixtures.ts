@@ -1,4 +1,4 @@
-import type { RunView, RunsState } from '../features/mission-control/runs';
+import type { RunView, RunsState } from '../features/mission-control/model';
 
 /** Synthetic runs for tests and demo.html only. Never import from application code. */
 const workflow = 'synthetic-two-specialists@1';

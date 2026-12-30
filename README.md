@@ -18,7 +18,8 @@ Escritório de agentes de IA com colaboração visual, automações e desenvolvi
 - [ADR-0018: Hexagonal, DDD e Clean Code obrigatórios](docs/adr/0018-hexagonal-ddd-clean-code.md)
 - [Auditoria inicial de conformidade](docs/architecture-conformance.md)
 - [Contrato OpenAPI experimental](contracts/openapi.yaml)
-- [Backend](backend/README.md) e [Frontend](frontend/README.md)
+- [Backend](backend/README.md), [Frontend](frontend/README.md) e [Design system](design-system/README.md)
+- [ADR-0020: design system e workspace JS](docs/adr/0020-design-system-workspace.md)
 - [Protótipo visual (53 telas)](docs/prototype/atlas-azul.html): baixe o HTML e abra localmente.
 - [Kit de desenvolvimento compartilhado](tools/devkit/README.md): 23 fontes de skills no lock (16 upstream e 7 próprias), perfis explícitos, verificação offline e configuração MCP.
 

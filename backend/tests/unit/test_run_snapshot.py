@@ -6,15 +6,15 @@ from unittest.mock import Mock
 
 import pytest
 
-from app.application.get_run_snapshot import (
+from app.contexts.identity.domain.principal import Principal
+from app.contexts.runs.application.get_run_snapshot import (
     GetRunSnapshot,
     RunSnapshotFailed,
     RunSnapshotUnavailable,
 )
-from app.application.ports.run_snapshots import RunReadSnapshot
-from app.domain.identifiers import PrincipalId, SpaceId
-from app.domain.identity import Principal
-from app.domain.run import MAX_REVISION, RunId, RunScope, RunStatus, Workflow
+from app.contexts.runs.application.ports.run_snapshots import RunReadSnapshot
+from app.contexts.runs.domain.run import MAX_REVISION, RunId, RunScope, RunStatus, Workflow
+from app.shared.kernel.identifiers import PrincipalId, SpaceId
 
 PRINCIPAL = Principal(PrincipalId.parse("11111111-1111-4111-8111-111111111111"))
 SPACE = SpaceId.parse("22222222-2222-4222-8222-222222222222")

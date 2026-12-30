@@ -1,4 +1,4 @@
-import type { SpaceReader, SpaceReadOutcome } from '../features/session/space-reader';
+import type { SpaceReader, SpaceReadOutcome } from '../features/session/port';
 import { isAccessToken, readSpace, type SpaceApiConfig, type SpaceResult } from './space';
 
 function toOutcome(result: SpaceResult): SpaceReadOutcome {

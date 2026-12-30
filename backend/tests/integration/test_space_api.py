@@ -5,8 +5,8 @@ import logging
 import httpx
 import pytest
 
-from app.api import spaces
 from app.config import Settings
+from app.contexts.spaces.api import spaces
 from app.main import create_app
 
 SPACE = "/api/v1/spaces/11111111-1111-4111-8111-111111111111"
@@ -101,7 +101,7 @@ async def test_unexpected_fault_is_sanitized_and_no_store(
         raise RuntimeError("synthetic-internal-detail-must-not-escape")
 
     monkeypatch.setattr(spaces, "_token", corrupt)
-    with caplog.at_level(logging.ERROR, logger=spaces.__name__):
+    with caplog.at_level(logging.ERROR, logger="app.api.spaces"):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=create_app(Settings(), source={})),
             base_url="http://testserver",

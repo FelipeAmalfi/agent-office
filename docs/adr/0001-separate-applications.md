@@ -24,3 +24,5 @@ Reavaliar se escala ou equipe exigir. Não implica autorização de instalação
 
 
 A separação permanece; [ADR-0018](0018-hexagonal-ddd-clean-code.md) complementa arquitetura interna, DDD, Clean Code e critérios de revisão. Não altera contrato/deploy decididos nem afirma implementação plena das fronteiras.
+
+A [ADR-0020](0020-design-system-workspace.md) propõe a exceção restrita de orquestração npm para frontend e design-system, sem unir aplicações ou locks Python/JS. Backend continua autônomo e não importa o design system.

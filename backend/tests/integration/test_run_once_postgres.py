@@ -22,12 +22,20 @@ from test_postgres import connections as connections
 from test_postgres import db as db
 from test_postgres import run_db as run_db
 
-from app.adapters.postgres_runs import PostgresRunUnitOfWork
-from app.application.durable_runs import DurableRunService
-from app.application.ports.runs import RunPermission, RunTransaction
-from app.application.run_once import run_once
-from app.application.run_service import RunOperationFailed, RunUnavailable
-from app.domain.run import Evidence, Run, RunConflict, RunScope, RunStatus, WorkerId, Workflow
+from app.contexts.runs.adapters.postgres_runs import PostgresRunUnitOfWork
+from app.contexts.runs.application.durable_runs import DurableRunService
+from app.contexts.runs.application.ports.runs import RunPermission, RunTransaction
+from app.contexts.runs.application.run_once import run_once
+from app.contexts.runs.application.run_service import RunOperationFailed, RunUnavailable
+from app.contexts.runs.domain.run import (
+    Evidence,
+    Run,
+    RunConflict,
+    RunScope,
+    RunStatus,
+    WorkerId,
+    Workflow,
+)
 
 pytestmark = pytest.mark.postgres
 

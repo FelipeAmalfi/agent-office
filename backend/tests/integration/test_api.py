@@ -17,6 +17,23 @@ async def test_health_is_public_and_returns_no_details() -> None:
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer invalid"}])
+async def test_health_stays_public_when_services_are_disabled(
+    headers: dict[str, str],
+) -> None:
+    app = create_app(Settings(), source={})
+    assert app.state.space_services is None
+    assert app.state.run_snapshot_service is None
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        response = await client.get("/health", headers=headers)
+        assert response.status_code == 200
+        assert response.json() == {"status": "ok"}
+        assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.anyio
 async def test_no_unimplemented_contract_operations_or_docs_by_default() -> None:
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=create_app(Settings())), base_url="http://testserver"

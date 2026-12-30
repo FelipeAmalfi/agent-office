@@ -1,63 +1,68 @@
+import { Badge, Eyebrow, Panel, PanelHeader } from '@agent-office/design-system';
+import './session.css';
 import type { BlockedSessionKind } from './session';
+import type { MessageKey } from '../../i18n/catalog';
+import { useTranslation } from '../../i18n/locale-context';
 
 interface NoticeCopy {
-  readonly badge: string;
+  readonly badge: MessageKey<'session'>;
   readonly tone: 'neutral' | 'warn' | 'bad';
-  readonly title: string;
-  readonly detail: string;
-  readonly next: string;
+  readonly title: MessageKey<'session'>;
+  readonly detail: MessageKey<'session'>;
+  readonly next: MessageKey<'session'>;
 }
 
 const notices: Record<BlockedSessionKind, NoticeCopy> = {
   unavailable: {
-    badge: 'Indisponível',
+    badge: 'unavailableBadge',
     tone: 'neutral',
-    title: 'Sessão ainda indisponível',
-    detail: 'Esta versão do Agent Office ainda não oferece acesso a contas nem a Spaces.',
-    next: 'Você pode navegar pela estrutura do escritório. Não informe senhas ou chaves em nenhuma tela.',
+    title: 'unavailableTitle',
+    detail: 'unavailableDetail',
+    next: 'unavailableNext',
   },
   unauthenticated: {
-    badge: 'Não autenticada',
+    badge: 'unauthenticatedBadge',
     tone: 'neutral',
-    title: 'Você não está autenticado',
-    detail: 'Nenhuma identidade foi confirmada, por isso nenhum Space foi carregado.',
-    next: 'O acesso precisa ser iniciado pelo provedor de identidade, quando ele estiver disponível.',
+    title: 'unauthenticatedTitle',
+    detail: 'unauthenticatedDetail',
+    next: 'unauthenticatedNext',
   },
   'authorization-pending': {
-    badge: 'Pendente',
+    badge: 'pendingBadge',
     tone: 'warn',
-    title: 'Autorização pendente',
-    detail: 'Seu acesso ao Space ainda não foi confirmado.',
-    next: 'Nenhum dado será exibido até a confirmação.',
+    title: 'pendingTitle',
+    detail: 'pendingDetail',
+    next: 'pendingNext',
   },
   // Absence, revocation and mismatch are indistinguishable by policy (ADR-0002): never say which.
   'authorization-denied': {
-    badge: 'Negada',
+    badge: 'deniedBadge',
     tone: 'bad',
-    title: 'Acesso não autorizado',
-    detail: 'Não foi possível liberar o Space solicitado para esta sessão.',
-    next: 'Se você esperava ter acesso, fale com quem administra o Space.',
+    title: 'deniedTitle',
+    detail: 'deniedDetail',
+    next: 'deniedNext',
   },
   error: {
-    badge: 'Erro',
+    badge: 'errorBadge',
     tone: 'bad',
-    title: 'Não foi possível verificar a sessão',
-    detail: 'Ocorreu uma falha na verificação. Isso não significa que seu acesso foi negado.',
-    next: 'Recarregue a página para tentar novamente. Nenhum dado foi carregado.',
+    title: 'errorTitle',
+    detail: 'errorDetail',
+    next: 'errorNext',
   },
 };
 
 export function SessionNotice({ kind }: { readonly kind: BlockedSessionKind }) {
+  const t = useTranslation('session');
   const notice = notices[kind];
   return (
-    <section className="panel session-notice" aria-labelledby="session-notice-title" aria-live="polite">
-      <div className="panel__header">
-        <p className="eyebrow">SESSÃO</p>
-        <span className={`badge badge--${notice.tone}`}>{notice.badge}</span>
-      </div>
-      <h2 id="session-notice-title">{notice.title}</h2>
-      <p>{notice.detail}</p>
-      <p className="session-notice__next">{notice.next}</p>
-    </section>
+    <Panel className="session-notice" aria-labelledby="session-notice-title" aria-live="polite">
+      <PanelHeader>
+        <Eyebrow>{t('session')}</Eyebrow>
+        <Badge tone={notice.tone}>{t(notice.badge)}</Badge>
+      </PanelHeader>
+      <h2 id="session-notice-title" className="ao-ui-heading">{t(notice.title)}</h2>
+      <p className="ao-ui-description">{t(notice.detail)}</p>
+      <p className="ao-ui-description session-notice__next">{t(notice.next)}</p>
+    </Panel>
   );
 }

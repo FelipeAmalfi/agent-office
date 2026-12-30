@@ -2,8 +2,8 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter } from 'react-router-dom';
 import { App } from '../../src/app/App';
 import { demoSessions } from '../../src/demo/fixtures';
-import type { RunsState } from '../../src/features/mission-control/runs';
-import '../../src/styles.css';
+import type { RunsState } from '../../src/features/mission-control/model';
+import '../../src/document.css';
 
 /** Test-only dev entry: stress synthetic evidence length and escaped display; never a production build input. */
 const runs: RunsState = { kind: 'ready', scopeKey: 'demo-a', runs: [{

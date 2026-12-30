@@ -1,9 +1,10 @@
 import { matchPath } from 'react-router-dom';
+import type { IconName } from '@agent-office/design-system';
 
 export interface NavigationSection {
   readonly id: string;
   readonly label: string;
-  readonly icon: 'today' | 'office' | 'build' | 'projects' | 'operate' | 'knowledge' | 'settings';
+  readonly icon: Exclude<IconName, 'arrow' | 'empty'>;
   readonly pages: readonly NavigationPage[];
 }
 
