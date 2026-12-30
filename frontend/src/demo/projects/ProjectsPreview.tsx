@@ -1,51 +1,51 @@
 import { useState } from 'react';
-import {
-  Badge, Button, DARK_THEME, EmptyState, Facts, Feedback, Grid, ItemList,
-  LIGHT_THEME, Panel, PanelHeader, Stack,
-} from '@agent-office/design-system';
+import type { ComponentProps } from 'react';
+import { DARK_THEME, LIGHT_THEME } from '@agent-office/design-system';
 import type { ThemeConfig } from '@agent-office/design-system';
+import { ProjectsView } from '../../features/projects';
 import { GalleryShell } from '../shared/GalleryShell';
 import { examplesFor, parseProjectsPreviewState, projectCatalogue } from './projects-example';
 import type { ProjectExample, ProjectsPreviewState, ProjectView } from './projects-example';
 
-export function ProjectDetail({ view }: { readonly view: ProjectView }) {
-  const project = view.source;
-  return (
-    <Panel aria-labelledby="project-detail-title">
-      <Stack>
-        <PanelHeader>
-          <h2 id="project-detail-title" className="ao-ui-heading">Detalhe do projeto fictício</h2>
-          <Badge tone="neutral">Somente leitura</Badge>
-        </PanelHeader>
-        <h3 className="ao-ui-heading">{project.title}</h3>
-        <Facts items={[
-          { label: 'Resumo', value: project.summary },
-          { label: 'Estado do projeto', value: project.status },
-          { label: 'Próximo marco', value: view.nextMilestoneLabel },
-          { label: 'Objetivo', value: project.objective },
-          { label: 'Escopo', value: project.scope },
-        ]} />
-        <h3 className="ao-ui-heading">Marcos do projeto</h3>
-        {view.milestones.length === 0 ? (
-          <p>Nenhum marco informado</p>
-        ) : (
-          <ItemList>
-            {view.milestones.map(milestone => <li key={milestone.id}>
-              <Panel as="div" appearance="subtle">
-                <Stack gap="small">
-                  <p><strong>{milestone.title}</strong></p>
-                  <Facts items={[
-                    { label: 'Estado do marco', value: milestone.status },
-                    { label: 'Data ilustrativa', value: milestone.dateLabel },
-                  ]} />
-                </Stack>
-              </Panel>
-            </li>)}
-          </ItemList>
-        )}
-      </Stack>
-    </Panel>
-  );
+type ProjectsViewProps = ComponentProps<typeof ProjectsView>;
+
+/** Gallery wording: it names the content as invented, which product copy must not do. */
+const labels: ProjectsViewProps['labels'] = {
+  catalogue: 'Catálogo de projetos',
+  catalogueBadge: 'Amostra',
+  detail: 'Detalhe do projeto fictício',
+  readOnly: 'Somente leitura',
+  select: 'Selecionar',
+  selected: 'Selecionado',
+  selectProject: (title, ordinal, total) => `Selecionar ${title} — projeto ${String(ordinal)} de ${String(total)}`,
+  summary: 'Resumo',
+  status: 'Estado do projeto',
+  nextMilestone: 'Próximo marco',
+  objective: 'Objetivo',
+  scope: 'Escopo',
+  milestones: 'Marcos do projeto',
+  milestoneStatus: 'Estado do marco',
+  milestoneDate: 'Data ilustrativa',
+  noMilestones: 'Nenhum marco informado',
+  notInformed: 'Não informado',
+  loading: 'Carregando prévia local',
+  emptyTitle: 'Nenhum projeto fictício',
+  emptyDetail: 'Não há projetos nesta amostra local.',
+  unavailable: 'Prévia indisponível',
+};
+
+/** The fixture projection has already validated the example and labelled absent dates and milestones. */
+function toProjectItem({ source, nextMilestoneLabel, milestones }: ProjectView) {
+  return {
+    id: source.id,
+    title: source.title,
+    status: source.status,
+    summary: source.summary,
+    objective: source.objective,
+    scope: source.scope,
+    nextMilestone: nextMilestoneLabel,
+    milestones: milestones.map(({ id, title, status, dateLabel }) => ({ id, title, status, date: dateLabel })),
+  };
 }
 
 export function ProjectContent({ examples, selectedId, onSelect }: {
@@ -54,42 +54,10 @@ export function ProjectContent({ examples, selectedId, onSelect }: {
   readonly onSelect: (id: string) => void;
 }) {
   const catalogue = projectCatalogue(examples);
-  const selected = catalogue?.find(view => view.source.id === selectedId);
-  if (!catalogue || !selected) return <Feedback kind="error">Prévia indisponível</Feedback>;
-  return (
-    <Grid>
-      <Panel aria-labelledby="project-catalog-title">
-        <Stack>
-          <PanelHeader>
-            <h2 id="project-catalog-title" className="ao-ui-heading">Catálogo de projetos</h2>
-            <Badge tone="neutral">Amostra</Badge>
-          </PanelHeader>
-          {catalogue.map((view, index) => {
-            const project = view.source;
-            return <Panel key={project.id} as="div" appearance="subtle">
-              <Stack gap="small">
-                <Button
-                  variant="selection"
-                  aria-label={`Selecionar ${project.title} — projeto ${String(index + 1)} de ${String(catalogue.length)}`}
-                  aria-pressed={project.id === selected.source.id}
-                  onClick={() => { onSelect(project.id); }}
-                >
-                  <span>{project.title}</span>
-                  <span>{project.id === selected.source.id ? 'Selecionado' : 'Selecionar'}</span>
-                </Button>
-                <p>{project.summary}</p>
-                <Facts items={[
-                  { label: 'Estado do projeto', value: <Badge tone="neutral">{project.status}</Badge> },
-                  { label: 'Próximo marco', value: view.nextMilestoneLabel },
-                ]} />
-              </Stack>
-            </Panel>;
-          })}
-        </Stack>
-      </Panel>
-      <ProjectDetail view={selected} />
-    </Grid>
-  );
+  const state: ProjectsViewProps['state'] = catalogue
+    ? { kind: 'ready', projects: catalogue.map(toProjectItem) }
+    : { kind: 'unavailable' };
+  return <ProjectsView state={state} selectedId={selectedId} onSelect={onSelect} labels={labels} />;
 }
 
 function initialSelection(state: ProjectsPreviewState): string | null {
@@ -109,9 +77,9 @@ export function ProjectsPreview({ theme }: { readonly theme: ThemeConfig }) {
   }
 
   function content() {
-    if (state === 'loading') return <Feedback kind="status">Carregando prévia local</Feedback>;
-    if (state === 'empty') return <EmptyState title="Nenhum projeto fictício">Não há projetos nesta amostra local.</EmptyState>;
-    if (state === 'unavailable') return <Feedback kind="error">Prévia indisponível</Feedback>;
+    if (state === 'loading' || state === 'unavailable') {
+      return <ProjectsView state={{ kind: state }} selectedId={null} onSelect={setSelectedId} labels={labels} />;
+    }
     return <ProjectContent examples={examplesFor(state)} selectedId={selectedId} onSelect={setSelectedId} />;
   }
 
