@@ -35,9 +35,9 @@ from test_postgres import (  # noqa: F401
     wait_for_run_lock,
 )
 
-from app.adapters.postgres_runs import PostgresRunUnitOfWork
-from app.application.durable_runs import DurableRunService
-from app.domain.run import MAX_TIME, RunScope, RunStatus, Workflow
+from app.contexts.runs.adapters.postgres_runs import PostgresRunUnitOfWork
+from app.contexts.runs.application.durable_runs import DurableRunService
+from app.contexts.runs.domain.run import MAX_TIME, RunScope, RunStatus, Workflow
 
 pytestmark = pytest.mark.postgres
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
